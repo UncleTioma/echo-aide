@@ -8,7 +8,7 @@
   <a href="README.uk.md">Українською</a>
 </p>
 
-![Echo Bar at the bottom of the screen, with the clipboard history and quick settings open](docs/images/hero.png)
+![A pointer clicks the bar: search, a spoken question, chat, timer, weather, clipboard history, quick settings and three themes](docs/images/demo.webp)
 
 Echo can stand in for the Windows taskbar, or stay out of sight until you press `Alt+Space`. You type or talk; it answers, finds files, starts programs, records meetings and remembers what you copied.
 
