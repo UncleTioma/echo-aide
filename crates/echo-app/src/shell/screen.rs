@@ -1931,22 +1931,26 @@ impl Screen {
 
     /// Shows or hides the hover tooltip of the bar; run after painting, so the record is current.
     pub fn sync_tooltip(&mut self, gfx: &Gfx, theme: &Theme, now_ms: u32) {
-        // Window previews take the place of an app button's tooltip.
-        let allowed = self.bar.shown && !self.editing && !self.is_preview_open();
-        let session = &mut self.bar.session;
-        let hover = session.interaction.hovered().filter(|_| allowed).and_then(|id| session.frame().hit(id));
-        let hover = hover.and_then(|h| h.tooltip.clone().map(|text| (h.id, h.rect, text)));
-        let hover = hover.as_ref().map(|(id, rect, text)| (*id, *rect, text.as_str()));
-        session.tooltip.tick(hover, false, u64::from(now_ms));
+        let tick = |session: &mut Session<Msg>, allowed: bool| -> Option<String> {
+            let hover = session.interaction.hovered().filter(|_| allowed).and_then(|id| session.frame().hit(id));
+            let hover = hover.and_then(|h| h.tooltip.clone().map(|text| (h.id, h.rect, text)));
+            let hover = hover.as_ref().map(|(id, rect, text)| (*id, *rect, text.as_str()));
+            session.tooltip.tick(hover, false, u64::from(now_ms));
+            session.tooltip.visible().map(|(_, text)| text.to_string())
+        };
+        let bar_allowed = self.bar.shown && !self.editing && !self.is_preview_open();
+        let panel_allowed = self.panel.shown && !self.editing;
+        let panel_tip = tick(&mut self.panel.session, panel_allowed);
+        let bar_tip = tick(&mut self.bar.session, bar_allowed);
         let scale = self.scale();
         let root = self._target.root();
-        let shown = match self.bar.session.tooltip.visible() {
-            Some((_, text)) => {
+        let shown = match panel_tip.or(bar_tip) {
+            Some(text) => {
                 let at = (self.pointer_at.0 as f32, self.pointer_at.1 as f32);
                 let area = (0.0, 0.0, self.monitor.rect.width() as f32, self.monitor.rect.height() as f32);
                 let top = self.config.dock == Dock::Top;
-                self.tip
-                    .show(gfx, root, (theme.kind, scale), text, |size| bar_tooltip::place(at, size, area, top, scale))
+                let place = |size| bar_tooltip::place(at, size, area, top, scale);
+                self.tip.show(gfx, root, (theme.kind, scale), &text, place)
             }
             None => self.tip.hide(root),
         };
@@ -1991,6 +1995,7 @@ impl Screen {
             || self.slide.is_some()
             || matches!(self.visibility.phase(), Phase::Hiding | Phase::Revealing)
             || (self.aliases_open() && data.actions.aliases_panel.is_scrolling())
+            || (self.tool_popup() == Some(PanelKind::Calendar) && data.calendar.scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::IpCalc) && data.tools.ip_ui.is_scrolling())
             || (self.tool_popup() == Some(PanelKind::Update) && data.update.is_scrolling())
     }
@@ -2395,7 +2400,7 @@ impl Screen {
                     self.close_panel();
                     changed |= PANEL;
                 }
-                Msg::CalendarShift(_)
+                Msg::Calendar(_)
                 | Msg::OpenUpdate
                 | Msg::Update(_)
                 | Msg::PasswordPopup(_)
@@ -2462,7 +2467,10 @@ impl Screen {
         let slide = slide.map(|s| SLIDE.saturating_sub(s.elapsed()).max(Duration::from_millis(1)));
         let edge = self.edge.map(|e| e.1.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)));
         // One wake to show the tooltip and one to take it away.
-        let tip = self.bar.session.tooltip.next_deadline();
+        let tip = [self.bar.session.tooltip.next_deadline(), self.panel.session.tooltip.next_deadline()]
+            .into_iter()
+            .flatten()
+            .min();
         let tip = tip.map(|at| Duration::from_millis(at.saturating_sub(u64::from(now_ms)).max(1)));
         let hide = self.visibility.left_ms(now_ms).map(|ms| Duration::from_millis(u64::from(ms.max(1))));
         [hover, self.next_reveal_poll(now_ms), slide, edge, tip, hide].into_iter().flatten().min()

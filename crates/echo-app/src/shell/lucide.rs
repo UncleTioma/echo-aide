@@ -90,6 +90,8 @@ pub enum Icon {
     Link,
     Music,
     Ban,
+    Calendar,
+    Plus,
 }
 
 struct Pen<'u, 'a, M> {
@@ -160,6 +162,16 @@ pub fn draw<M: Clone>(ui: &mut Ui<'_, M>, icon: Icon, r: Rect, size: f32, color:
         Icon::Ban => {
             p.circle((12.0, 12.0), 10.0);
             p.path(&[(4.9, 4.9), (19.1, 19.1)]);
+        }
+        Icon::Calendar => {
+            p.rrect((3.0, 4.0, 18.0, 18.0), 2.0);
+            p.path(&[(8.0, 2.0), (8.0, 6.0)]);
+            p.path(&[(16.0, 2.0), (16.0, 6.0)]);
+            p.path(&[(3.0, 10.0), (21.0, 10.0)]);
+        }
+        Icon::Plus => {
+            p.path(&[(12.0, 5.0), (12.0, 19.0)]);
+            p.path(&[(5.0, 12.0), (19.0, 12.0)]);
         }
         Icon::Clipboard => {
             p.rrect((8.0, 2.0, 8.0, 4.0), 1.0);

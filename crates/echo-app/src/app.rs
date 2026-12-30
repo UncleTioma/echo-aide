@@ -135,6 +135,7 @@ struct App {
     next_image: u32,
     app_icons: crate::shell::app_icons::Held,
     weather: Option<crate::shell::weather::WeatherWorker>,
+    calendar: Option<crate::shell::calendar::CalendarWorker>,
     quick: Option<QuickWorker>,
     /// The worker was told to keep the network list fresh.
     quick_watch: bool,
@@ -321,6 +322,10 @@ impl App {
         )
         .map_err(|e| warn!("weather worker: {e}"))
         .ok();
+        let calendar = crate::shell::calendar::CalendarWorker::start().map_err(|e| warn!("calendar worker: {e}")).ok();
+        if let Some(worker) = &calendar {
+            worker.startup();
+        }
         let mode = ShellMode::effective(&settings, try_mode);
         info!("mode: {mode:?}");
         crate::shell::workflow_exec::set_recording_activity(actions.recording_activity());
@@ -364,6 +369,7 @@ impl App {
             next_image: 0,
             app_icons: Default::default(),
             weather,
+            calendar,
             quick: None,
             quick_watch: false,
             sources: Sources::system(dir, settings.clone()),
@@ -1587,11 +1593,48 @@ impl App {
                 if kind == PanelKind::Projects {
                     self.tools.projects(&self.dir, &mut self.data);
                 }
+                if kind == PanelKind::Calendar && self.data.calendar.needs_refresh(self.started.elapsed()) {
+                    if let Some(worker) = &self.calendar {
+                        self.data.calendar.refreshing = true;
+                        worker.refresh(self.data.calendar.seq);
+                    }
+                }
                 // The bar may have been left with a stale timer text.
                 self.scheduler.mark(PANEL);
             }
-            Msg::CalendarShift(delta) => {
-                self.data.calendar.shift(delta, self.data.system.date);
+            Msg::Calendar(msg) => {
+                use popups::CalendarMsg;
+                match msg {
+                    CalendarMsg::Shift(delta) => self.data.calendar.shift(delta, self.data.system.date),
+                    CalendarMsg::SelectDay(day) => self.data.calendar.select_day(day, self.data.system.date),
+                    CalendarMsg::Today => self.data.calendar.go_today(self.data.system.date),
+                    CalendarMsg::OpenConnect => self.data.calendar.open_connect(),
+                    CalendarMsg::OpenSettings => self.data.calendar.open_settings(),
+                    CalendarMsg::OpenNewEvent => {
+                        self.data.calendar.open_new_event(self.data.system.date, &self.data.clock)
+                    }
+                    CalendarMsg::Back => self.data.calendar.back(),
+                    CalendarMsg::OpenGoogle => popups::calendar::launch_google_calendar(),
+                    CalendarMsg::Submit => {
+                        if let Some(cmd) = self.data.calendar.submit() {
+                            if let Some(worker) = &self.calendar {
+                                worker.send(cmd);
+                            }
+                        }
+                    }
+                    CalendarMsg::ToggleAllDay => self.data.calendar.toggle_all_day(),
+                    CalendarMsg::SubmitNewEvent => {
+                        let now = self.started.elapsed();
+                        self.data.calendar.submit_new_event(self.data.system.date, now, unix_now());
+                    }
+                    CalendarMsg::DismissPending(id) => self.data.calendar.dismiss_pending(id),
+                    CalendarMsg::Disconnect => {
+                        let cmd = self.data.calendar.disconnect();
+                        if let Some(worker) = &self.calendar {
+                            worker.send(cmd);
+                        }
+                    }
+                }
                 self.scheduler.mark(PANEL);
             }
             Msg::PasswordPopup(msg) => {
@@ -2524,6 +2567,17 @@ impl Handler for App {
                         self.scheduler.mark(DATA | PANEL);
                     }
                 }
+                if let Some(calendar) = &self.calendar {
+                    let mut changed = false;
+                    let now = self.started.elapsed();
+                    let hhmm = clock_text();
+                    for news in calendar.rx.try_iter() {
+                        changed |= self.data.calendar.apply_news(news, self.data.system.date, now, &hhmm);
+                    }
+                    if changed {
+                        self.scheduler.mark(PANEL);
+                    }
+                }
                 if let Some(city) = self.popups.new_city(&mut self.data) {
                     match settings_store::update(&self.dir, |s| s.default_city = city) {
                         // Restarts the weather worker for the new city. The old reading stays
@@ -2555,6 +2609,7 @@ impl Handler for App {
                 self.feeds.network_back();
                 self.sources.woke(self.started.elapsed());
                 self.weather_due.woke(self.started.elapsed());
+                self.data.calendar.woke();
             }
             // Several windows hear the same broadcast: apply once, in `update`.
             Event::LookChanged => self.look_changed = true,
@@ -2569,6 +2624,10 @@ impl Handler for App {
                 self.clip.check_expiry();
                 self.data.clock = clock_text();
                 self.data.system.date = echo_platform::system_widgets::local_date();
+                if self.data.calendar.calendar.is_some() {
+                    self.data.calendar.events_range = None;
+                }
+                self.data.calendar.sync_date(self.data.system.date);
                 self.scheduler.mark(CLOCK);
             }
             Event::ExplorerRestarted => {
@@ -2746,6 +2805,7 @@ impl Handler for App {
         if clock != self.data.clock {
             self.data.clock = clock;
             self.data.system.date = echo_platform::system_widgets::local_date();
+            self.data.calendar.sync_date(self.data.system.date);
             self.scheduler.mark(CLOCK);
         }
 
@@ -2786,6 +2846,8 @@ impl Handler for App {
         let popup_scrolls = self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::IpCalc))
             && self.data.tools.ip_ui.is_scrolling();
         let popup_scrolls = popup_scrolls
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Calendar))
+                && self.data.calendar.scroll.is_moving()
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update))
                 && self.data.update.is_scrolling();
         if (self.screens.iter().any(Screen::aliases_open) && self.data.actions.aliases_panel.is_scrolling())

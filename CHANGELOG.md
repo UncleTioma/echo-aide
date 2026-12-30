@@ -21,6 +21,11 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
+## [Unreleased]
+
+- **Your calendar under the clock.** The clock's calendar shows your events from Google Calendar or any calendar with an iCal link, read-only. The link is kept in Windows Credential Manager.
+- **Adding events from the clock.** Press `+` in the calendar to fill in an event and open it in Google Calendar, Outlook, or as an `.ics` file to save.
+
 ## [0.52.0] - 2026-12-30
 
 - **The search button opens Spotlight.** Clicking the magnifier on the bar now opens Spotlight, which finds apps, files, commands and settings, not files only.

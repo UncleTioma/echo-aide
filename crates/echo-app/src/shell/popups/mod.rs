@@ -1,7 +1,7 @@
 //! Bar widget popups (timer, password, calendar): state, behaviour and shared drawing.
 
 mod battery;
-mod calendar;
+pub mod calendar;
 mod ipcalc;
 mod music;
 mod network;
@@ -20,7 +20,7 @@ pub use tools::panel as tools_panel;
 use std::time::{Duration, Instant};
 
 pub use battery::battery_panel;
-pub use calendar::{calendar_panel, CalendarState};
+pub use calendar::{calendar_panel, calendar_panel_mut, CalendarMsg, CalendarState};
 use echo_core::{
     bar_actions::{seek_step, MediaCommand},
     i18n::tr,
@@ -81,7 +81,7 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
             let l = data.tools.card.layout(data.tools.projects.len(), data.tools.projects_error.is_some());
             Some((echo_core::bar_projects::WIDTH as i32, l.height.ceil() as i32))
         }
-        PanelKind::Calendar => Some(calendar::SIZE),
+        PanelKind::Calendar => Some(calendar::size(&data.calendar)),
         PanelKind::Timer => Some(timer::size(data)),
         PanelKind::Password => Some(password::size(data)),
         PanelKind::Recorder => Some(recorder::recorder_panel_size(&data.actions)),
@@ -160,7 +160,7 @@ impl Popups {
                 data.tools.ip = Default::default();
                 data.tools.ip_ui = Default::default();
             }
-            PanelKind::Calendar => data.calendar = CalendarState::default(),
+            PanelKind::Calendar => data.calendar.open(data.system.date),
             PanelKind::Timer => data.timer_custom = TextBox::new(),
             PanelKind::Password => {
                 data.password.reopen();
@@ -198,6 +198,7 @@ impl Popups {
     /// Escape that stays inside the popup.
     pub fn escape(&mut self, kind: PanelKind, data: &mut BarData) -> bool {
         match kind {
+            PanelKind::Calendar => calendar::escape(&mut data.calendar),
             PanelKind::Weather => weather::escape(&mut data.weather_card),
             PanelKind::IpCalc => ipcalc::escape(data),
             PanelKind::Player => data.actions.player.escape(),
@@ -220,6 +221,20 @@ impl Popups {
                 }
                 None => KeyOutcome::Panel,
             },
+            PanelKind::Calendar
+                if key == Key::Enter
+                    && data.calendar.pane == calendar::Pane::Connect
+                    && !data.calendar.form_input.text().trim().is_empty() =>
+            {
+                KeyOutcome::Send(Msg::Calendar(CalendarMsg::Submit))
+            }
+            PanelKind::Calendar
+                if key == Key::Enter
+                    && data.calendar.pane == calendar::Pane::NewEvent
+                    && data.calendar.new_event.focused.is_some() =>
+            {
+                KeyOutcome::Send(Msg::Calendar(CalendarMsg::SubmitNewEvent))
+            }
             PanelKind::Weather if key == Key::Enter && data.weather_card.edit.is_some() => {
                 KeyOutcome::Send(Msg::Weather(WeatherMsg::Save))
             }
@@ -231,6 +246,18 @@ impl Popups {
                     KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))))
                 }),
             _ if matches!(key, Key::Tab | Key::Enter) => KeyOutcome::Panel,
+            PanelKind::Calendar if data.calendar.pane == calendar::Pane::Connect => {
+                if !data.calendar.busy && edit_key(&mut data.calendar.form_input, key, shift, ctrl, paste) {
+                    data.calendar.form_error = None;
+                }
+                KeyOutcome::Handled
+            }
+            PanelKind::Calendar
+                if data.calendar.pane == calendar::Pane::NewEvent && data.calendar.new_event.focused.is_some() =>
+            {
+                data.calendar.edit_key_with(|tb| edit_key(tb, key, shift, ctrl, paste));
+                KeyOutcome::Handled
+            }
             PanelKind::Weather if data.weather_card.edit.is_some() => {
                 if let Some(city) = &mut data.weather_card.edit {
                     edit_key(city, key, shift, ctrl, paste);
@@ -256,6 +283,7 @@ impl Popups {
         }
         let text = ch.to_string();
         match kind {
+            PanelKind::Calendar => drop(calendar::typed(&mut data.calendar, &text)),
             PanelKind::Calculator => drop(data.tools.calculator.input.insert(&text)),
             PanelKind::IpCalc => {
                 data.tools.ip.input.insert(&text);

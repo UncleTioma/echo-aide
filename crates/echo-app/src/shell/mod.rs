@@ -16,6 +16,7 @@ mod bar_slide;
 pub mod bar_sources;
 pub mod bar_tools;
 pub mod bar_tray;
+pub mod calendar;
 pub mod canvas;
 pub mod chat;
 pub mod clip;

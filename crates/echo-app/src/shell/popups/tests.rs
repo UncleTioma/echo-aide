@@ -54,7 +54,7 @@ fn every_popup_offers_its_controls() {
         assert!(password.contains(&Msg::PasswordPopup(msg.clone())), "{msg:?}");
     }
     assert!(actions(&data, PanelKind::Timer).contains(&Msg::Action(ActionMsg::PomodoroSkip)));
-    assert!(actions(&data, PanelKind::Calendar).contains(&Msg::CalendarShift(1)));
+    assert!(actions(&data, PanelKind::Calendar).contains(&Msg::Calendar(CalendarMsg::Shift(1))));
 }
 
 #[test]
@@ -112,6 +112,268 @@ fn calendar_moves_from_today_and_reopens_on_it() {
     assert_eq!(data.calendar.resolved(data.system.date), (2027, 1));
     popups.opened(PanelKind::Calendar, &mut data);
     assert_eq!(data.calendar.resolved(data.system.date), (2026, 12));
+}
+
+#[test]
+fn calendar_connect_form_handles_enter_paste_and_escape_order() {
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    data.system.date = (2026, 12, 30, 3);
+    data.calendar.open_connect();
+    assert_eq!(popups.key(PanelKind::Calendar, (Key::Enter, false, false), None, &mut data), KeyOutcome::Panel);
+    let paste = Some("https://calendar.google.com/calendar/ical/secret/basic.ics\n");
+    assert_eq!(popups.key(PanelKind::Calendar, (Key::Char('V'), false, true), paste, &mut data), KeyOutcome::Handled);
+    assert_eq!(data.calendar.form_input.text(), "https://calendar.google.com/calendar/ical/secret/basic.ics");
+    assert_eq!(
+        popups.key(PanelKind::Calendar, (Key::Enter, false, false), None, &mut data),
+        KeyOutcome::Send(Msg::Calendar(CalendarMsg::Submit))
+    );
+    assert!(popups.escape(PanelKind::Calendar, &mut data));
+    assert!(!popups.escape(PanelKind::Calendar, &mut data));
+}
+
+#[test]
+fn calendar_add_button_only_when_connected_and_new_event_tabs_fields_and_uia() {
+    use echo_ui::{Event, KeyPress, Role};
+
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    data.system.date = (2026, 12, 30, 3);
+    data.clock = "14:32".into();
+
+    assert!(!actions(&data, PanelKind::Calendar).contains(&Msg::Calendar(CalendarMsg::OpenNewEvent)));
+
+    data.calendar.set_sample("Work", Vec::new(), data.system.date);
+    assert!(actions(&data, PanelKind::Calendar).contains(&Msg::Calendar(CalendarMsg::OpenNewEvent)));
+
+    data.calendar.open_new_event(data.system.date, &data.clock);
+    let (w, h) = size(PanelKind::Calendar, &data).unwrap();
+    let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+    let mut session = Session::new();
+    let paint_mut = |session: &mut Session<Msg>, data: &mut BarData, input: &Input, events: &[Event<Msg>]| {
+        let mut again = false;
+        let mut canvas = RecordingCanvas::new();
+        session.paint(&mut canvas, &Theme::dark(), 1.0, input, events, bounds, |ui| {
+            again = calendar_panel_mut(ui, data, ui.remaining());
+        });
+        if again {
+            let follow = session.step(&Input::default());
+            let mut canvas2 = RecordingCanvas::new();
+            session.paint(&mut canvas2, &Theme::dark(), 1.0, &Input::default(), &follow, bounds, |ui| {
+                let _ = calendar_panel_mut(ui, data, ui.remaining());
+            });
+        }
+    };
+
+    paint_mut(&mut session, &mut data, &Input::default(), &[]);
+    assert_eq!(data.calendar.new_event.focused, Some(calendar::NewField::Title));
+
+    let edits: Vec<_> = session.frame().a11y_nodes.iter().filter(|n| n.role == Role::Edit).cloned().collect();
+    assert_eq!(edits.len(), 3);
+    assert!(edits.iter().all(|e| !e.password && e.value.is_some()));
+    let tree = super::super::uia_surfaces::bar_tree(
+        &data,
+        None,
+        Some((&session, Default::default(), PanelKind::Calendar)),
+        true,
+        (w as f32, h as f32),
+    );
+    assert!(tree.nodes.iter().any(|n| n.role == Role::Edit && n.name == "Title" && !n.password));
+
+    for ch in "Meet".chars() {
+        popups.typed(PanelKind::Calendar, ch, &mut data);
+    }
+    assert_eq!(
+        popups.key(PanelKind::Calendar, (Key::Char('V'), false, true), Some("ing\n"), &mut data),
+        KeyOutcome::Handled
+    );
+    assert_eq!(data.calendar.new_event.title.text(), "Meeting");
+    assert_eq!(
+        popups.key(PanelKind::Calendar, (Key::Enter, false, false), None, &mut data),
+        KeyOutcome::Send(Msg::Calendar(CalendarMsg::SubmitNewEvent))
+    );
+
+    let tab = Input::default().with_key(KeyPress::plain(Key::Tab));
+    let ev = session.step(&tab);
+    paint_mut(&mut session, &mut data, &tab, &ev);
+    assert_eq!(data.calendar.new_event.focused, None);
+    assert_eq!(popups.key(PanelKind::Calendar, (Key::Space, false, false), None, &mut data), KeyOutcome::Panel);
+
+    let ev = session.step(&tab);
+    paint_mut(&mut session, &mut data, &tab, &ev);
+    assert_eq!(data.calendar.new_event.focused, Some(calendar::NewField::Start));
+
+    let ev = session.step(&tab);
+    paint_mut(&mut session, &mut data, &tab, &ev);
+    assert_eq!(data.calendar.new_event.focused, Some(calendar::NewField::End));
+
+    let back_tab = Input::default().with_key(KeyPress::shift(Key::Tab));
+    let ev = session.step(&back_tab);
+    paint_mut(&mut session, &mut data, &back_tab, &ev);
+    assert_eq!(data.calendar.new_event.focused, Some(calendar::NewField::Start));
+
+    data.calendar.toggle_all_day();
+    paint_mut(&mut session, &mut data, &Input::default(), &[]);
+    let edits_all_day: Vec<_> = session.frame().a11y_nodes.iter().filter(|n| n.role == Role::Edit).collect();
+    assert_eq!(edits_all_day.len(), 1);
+
+    assert!(!popups.escape(PanelKind::Calendar, &mut data));
+    assert_eq!(data.calendar.pane, calendar::Pane::NewEvent);
+    assert_eq!(data.calendar.new_event.title.text(), "Meeting");
+}
+
+#[test]
+fn calendar_new_event_draft_survives_close_and_reopen_across_midnight() {
+    use echo_core::ics::Date;
+    use echo_ui::{Event, Role};
+
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    data.system.date = (2026, 12, 30, 3);
+    data.clock = "14:32".into();
+    data.calendar.set_sample("Work", Vec::new(), data.system.date);
+    data.calendar.open_new_event(data.system.date, &data.clock);
+
+    for ch in "Flight check".chars() {
+        popups.typed(PanelKind::Calendar, ch, &mut data);
+    }
+    data.calendar.new_event.focused = Some(calendar::NewField::Start);
+    data.calendar.new_event.start = echo_core::textbox::TextBox::from_text("16:15");
+    data.calendar.on_new_event_field_changed(calendar::NewField::Start);
+    data.calendar.new_event.focused = Some(calendar::NewField::End);
+    data.calendar.new_event.end = echo_core::textbox::TextBox::from_text("19:45");
+    data.calendar.on_new_event_field_changed(calendar::NewField::End);
+    data.calendar.new_event.focused = Some(calendar::NewField::Title);
+    data.calendar.toggle_all_day();
+    assert!(data.calendar.new_event.all_day);
+    assert!(data.calendar.new_event.end_edited);
+    assert!(!popups.escape(PanelKind::Calendar, &mut data));
+    assert_eq!(data.calendar.pane, calendar::Pane::NewEvent);
+
+    data.calendar.shift(1, data.system.date);
+    assert_eq!(data.calendar.resolved(data.system.date), (2027, 1));
+    assert_eq!(data.calendar.resolved_selected(data.system.date), Date::new(2026, 12, 30));
+
+    data.calendar.select_day(Date::new(2027, 1, 15), data.system.date);
+    assert_eq!(data.calendar.resolved_selected(data.system.date), Date::new(2027, 1, 15));
+
+    data.system.date = (2027, 1, 1, 5);
+    data.clock = "00:10".into();
+    popups.opened(PanelKind::Calendar, &mut data);
+
+    assert_eq!(data.calendar.pane, calendar::Pane::NewEvent);
+    assert_eq!(data.calendar.resolved(data.system.date), (2027, 1));
+    assert_eq!(data.calendar.resolved_selected(data.system.date), Date::new(2027, 1, 15));
+    assert_eq!(data.calendar.new_event.title.text(), "Flight check");
+    assert_eq!(data.calendar.new_event.start.text(), "16:15");
+    assert_eq!(data.calendar.new_event.end.text(), "19:45");
+    assert!(data.calendar.new_event.all_day);
+    assert!(data.calendar.new_event.end_edited);
+
+    let paint_with_focus = |data: &mut BarData| {
+        let (w, h) = size(PanelKind::Calendar, data).unwrap();
+        let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+        let mut session = Session::new();
+        let mut again = false;
+        let mut canvas = RecordingCanvas::new();
+        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            again = calendar_panel_mut(ui, data, ui.remaining());
+        });
+        if again {
+            let follow: Vec<Event<Msg>> = session.step(&Input::default());
+            let mut canvas2 = RecordingCanvas::new();
+            session.paint(&mut canvas2, &Theme::dark(), 1.0, &Input::default(), &follow, bounds, |ui| {
+                let _ = calendar_panel_mut(ui, data, ui.remaining());
+            });
+        }
+        session
+    };
+
+    let session = paint_with_focus(&mut data);
+    assert_eq!(data.calendar.new_event.focused, Some(calendar::NewField::Title));
+    assert_eq!(session.frame().a11y_nodes.iter().filter(|n| n.role == Role::Edit).count(), 1);
+
+    data.calendar.toggle_all_day();
+    data.calendar.new_event.start = echo_core::textbox::TextBox::from_text("17:00");
+    data.calendar.on_new_event_field_changed(calendar::NewField::Start);
+    assert_eq!(data.calendar.new_event.end.text(), "19:45");
+
+    let mut data2 = BarData::default();
+    data2.system.date = (2026, 12, 30, 3);
+    data2.clock = "23:55".into();
+    data2.calendar.set_sample("Work", Vec::new(), data2.system.date);
+    data2.calendar.open_new_event(data2.system.date, &data2.clock);
+    data2.calendar.new_event.focused = Some(calendar::NewField::Start);
+    data2.system.date = (2027, 1, 1, 5);
+    popups.opened(PanelKind::Calendar, &mut data2);
+    assert_eq!(data2.calendar.resolved(data2.system.date), (2026, 12));
+    assert_eq!(data2.calendar.resolved_selected(data2.system.date), Date::new(2026, 12, 30));
+    let _ = paint_with_focus(&mut data2);
+    assert_eq!(data2.calendar.new_event.focused, Some(calendar::NewField::Start));
+}
+
+#[test]
+fn calendar_cancel_button_and_disconnect_clear_new_event_draft() {
+    use echo_ui::Role;
+
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    data.system.date = (2026, 12, 30, 3);
+    data.clock = "14:32".into();
+    data.calendar.set_sample("Work", Vec::new(), data.system.date);
+    data.calendar.open_new_event(data.system.date, &data.clock);
+    data.calendar.new_event.title = echo_core::textbox::TextBox::from_text("Draft");
+    data.calendar.toggle_all_day();
+
+    let f = frame(&data, PanelKind::Calendar);
+    let cancel_hit = f.hits.iter().find(|h| h.action == Some(Msg::Calendar(CalendarMsg::Back))).expect("cancel button");
+    assert_eq!(cancel_hit.name, "Cancel");
+    assert_eq!(cancel_hit.tooltip.as_deref(), Some("Cancel"));
+    assert!(!f.hits.iter().any(|h| h.name == "Back"));
+    let (w, h) = size(PanelKind::Calendar, &data).unwrap();
+    let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+    let mut session = Session::new();
+    let mut canvas = RecordingCanvas::new();
+    session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+        calendar_panel(ui, &data, ui.remaining());
+    });
+    let tree = super::super::uia_surfaces::bar_tree(
+        &data,
+        None,
+        Some((&session, Default::default(), PanelKind::Calendar)),
+        true,
+        (w as f32, h as f32),
+    );
+    assert!(tree.nodes.iter().any(|n| n.role == Role::Button && n.name == "Cancel"));
+
+    data.calendar.back();
+    assert_eq!(data.calendar.pane, calendar::Pane::Agenda);
+    assert!(data.calendar.new_event.title.text().is_empty());
+    assert!(!data.calendar.new_event.all_day);
+
+    data.calendar.open_new_event(data.system.date, &data.clock);
+    data.calendar.new_event.title = echo_core::textbox::TextBox::from_text("Before disconnect");
+    data.calendar.toggle_all_day();
+    let _ = data.calendar.disconnect();
+    assert_eq!(data.calendar.pane, calendar::Pane::Agenda);
+    assert!(data.calendar.new_event.title.text().is_empty());
+    assert!(!data.calendar.new_event.all_day);
+    assert!(!data.calendar.connected);
+    popups.opened(PanelKind::Calendar, &mut data);
+    assert_eq!(data.calendar.pane, calendar::Pane::Agenda);
+}
+
+#[test]
+fn calendar_pending_row_shows_waiting_and_dismiss_button() {
+    let mut data = BarData::default();
+    data.system.date = (2026, 12, 30, 3);
+    data.calendar.set_sample("Work", Vec::new(), data.system.date);
+    let lt = |h: u16, m: u16| echo_core::ics::LocalTime {
+        date: echo_core::ics::Date::new(2026, 12, 30),
+        minute: h * 60 + m,
+    };
+    data.calendar.add_sample_pending("Team sync", lt(16, 0), lt(17, 0), false);
+    let id = data.calendar.pending[0].id;
+
+    let f = frame(&data, PanelKind::Calendar);
+    assert!(f.a11y_nodes.iter().any(|n| n.role == Role::ListItem && n.name.contains("Waiting for the calendar")));
+    assert!(f.hits.iter().any(|h| h.action == Some(Msg::Calendar(CalendarMsg::DismissPending(id)))));
 }
 
 #[test]

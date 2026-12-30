@@ -494,6 +494,18 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.date = (2026, 12, 26, 6);
             Some(PanelKind::Calendar)
         }
+        "popup-calendar-events"
+        | "popup-calendar-empty"
+        | "popup-calendar-many"
+        | "popup-calendar-connect"
+        | "popup-calendar-error"
+        | "popup-calendar-offline"
+        | "popup-calendar-settings"
+        | "popup-calendar-new"
+        | "popup-calendar-pending" => {
+            sample_calendar(&mut data, view, uk);
+            Some(PanelKind::Calendar)
+        }
         "bar-aliases" | "bar-aliases-menu" => Some(PanelKind::Aliases),
         "bar-recorder" => {
             data.actions.recorder = echo_core::bar_actions::RecorderChip::Idle;
@@ -790,6 +802,128 @@ fn sample_icon(icon: &echo_core::spotlight::RowIcon) -> Option<std::sync::Arc<ec
             echo_platform::icons::extract::from_file(&file, 0, 96)?
         }
     }))
+}
+
+fn sample_calendar(data: &mut BarData, view: &str, uk: bool) {
+    use echo_brain::feeds::ical::Problem;
+    use echo_core::ics::{Date, Event, LocalTime};
+
+    data.system.date = (2026, 12, 30, 3);
+    data.clock = "14:32".into();
+    let d = |day: u16| Date::new(2026, 12, day);
+    let lt = |day: u16, h: u16, m: u16| LocalTime { date: d(day), minute: h * 60 + m };
+    let ev = |title: &str, loc: &str, all_day, start, end| Event {
+        title: title.into(),
+        location: loc.into(),
+        all_day,
+        start,
+        end,
+    };
+    let name = if uk { "Робота" } else { "Work" };
+    let base_events = vec![
+        ev(if uk { "Зимові канікули" } else { "Winter break" }, "", true, lt(30, 0, 0), lt(31, 0, 0)),
+        ev(if uk { "Дейлі команди" } else { "Team standup" }, "Google Meet", false, lt(30, 9, 30), lt(30, 10, 30)),
+        ev(
+            if uk { "Огляд дизайну" } else { "Design review" },
+            if uk { "Кімната 3" } else { "Room 3" },
+            false,
+            lt(30, 14, 0),
+            lt(30, 15, 0),
+        ),
+        ev(if uk { "Нічне розгортання" } else { "Overnight deploy" }, "", false, lt(30, 22, 0), lt(31, 9, 0)),
+        ev(if uk { "Планування" } else { "Planning" }, "", false, lt(28, 11, 0), lt(28, 12, 0)),
+        ev(if uk { "Реліз" } else { "Release" }, "", false, lt(29, 15, 0), lt(29, 16, 0)),
+        ev(if uk { "Синхронізація" } else { "Sync" }, "", false, lt(29, 17, 0), lt(29, 17, 30)),
+        ev(
+            if uk { "Новий рік" } else { "New Year's Eve" },
+            "",
+            true,
+            lt(31, 0, 0),
+            LocalTime { date: Date::new(2027, 1, 1), minute: 0 },
+        ),
+    ];
+
+    match view {
+        "popup-calendar-events" => data.calendar.set_sample(name, base_events, data.system.date),
+        "popup-calendar-empty" => {
+            let other_days = vec![
+                ev(if uk { "Реліз" } else { "Release" }, "", false, lt(29, 15, 0), lt(29, 16, 0)),
+                ev(
+                    if uk { "Новий рік" } else { "New Year's Eve" },
+                    "",
+                    true,
+                    lt(31, 0, 0),
+                    LocalTime { date: Date::new(2027, 1, 1), minute: 0 },
+                ),
+            ];
+            data.calendar.set_sample(name, other_days, data.system.date);
+        }
+        "popup-calendar-many" => {
+            let mut many = vec![ev(
+                if uk { "Весь день на конференції" } else { "Conference day" },
+                if uk { "Київ" } else { "Kyiv" },
+                true,
+                lt(30, 0, 0),
+                lt(31, 0, 0),
+            )];
+            let titles = if uk {
+                [
+                    "Ранкова кава",
+                    "Дейлі з розробкою",
+                    "",
+                    "Дзвінок із клієнтом",
+                    "Обід",
+                    "Огляд архітектури",
+                    "Перевірка PR",
+                    "Підсумки тижня",
+                ]
+            } else {
+                [
+                    "Morning coffee",
+                    "Engineering standup",
+                    "",
+                    "Client check-in",
+                    "Lunch break",
+                    "Architecture review",
+                    "PR reviews",
+                    "Weekly wrap-up",
+                ]
+            };
+            for (i, title) in titles.into_iter().enumerate() {
+                let h = 9 + i as u16;
+                many.push(ev(title, if i % 2 == 0 { "Meet" } else { "" }, false, lt(30, h, 0), lt(30, h, 45)));
+            }
+            data.calendar.set_sample(name, many, data.system.date);
+        }
+        "popup-calendar-connect" => {
+            data.calendar.open_connect();
+        }
+        "popup-calendar-error" => {
+            data.calendar.open_connect();
+            data.calendar.form_input =
+                echo_core::textbox::TextBox::from_text("https://calendar.google.com/calendar/ical/secret123/basic.ics");
+            data.calendar.form_error = Some("No calendar at this link");
+        }
+        "popup-calendar-offline" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.problem = Some(Problem::Offline);
+            data.calendar.updated_hhmm = Some("14:05".into());
+        }
+        "popup-calendar-settings" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.open_settings();
+        }
+        "popup-calendar-new" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.open_new_event(data.system.date, &data.clock);
+        }
+        "popup-calendar-pending" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            let title = if uk { "Дзвінок із командою" } else { "Team sync" };
+            data.calendar.add_sample_pending(title, lt(30, 16, 0), lt(30, 17, 0), false);
+        }
+        _ => {}
+    }
 }
 
 fn sample_menu() -> super::app_buttons::AppMenu {

@@ -2,7 +2,7 @@
 use super::actions_view::{self, ActionMsg, ActionsData};
 use super::feature_marks as marks;
 use super::lucide::{self, Icon};
-use super::popups::{self, CalendarState, PasswordMsg};
+use super::popups::{self, CalendarMsg, CalendarState, PasswordMsg};
 use super::quick_view::{self, QuickData, QuickMsg};
 use echo_core::{
     bar_edit::edit::{EditMsg, EditState},
@@ -89,7 +89,7 @@ pub enum Msg {
     Action(ActionMsg),
     Quick(QuickMsg),
     Edit(EditMsg),
-    CalendarShift(i32),
+    Calendar(CalendarMsg),
     PasswordPopup(PasswordMsg),
     Quota(super::quota_view::QuotaMsg),
     Weather(popups::WeatherMsg),
@@ -660,6 +660,14 @@ pub fn panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, kind: PanelKind) -> bool 
         ui.fill(r, t.radius_lg, t.popup_bg);
         ui.stroke(r, t.radius_lg, 1.0, t.line);
         return actions_view::aliases_panel_mut(ui, &mut data.actions, r);
+    }
+    if kind == PanelKind::Calendar {
+        let r = ui.remaining();
+        let t = ui.theme();
+        ui.block(r, tr("Panel"));
+        ui.fill(r, popups::RADIUS, t.popup_bg);
+        ui.stroke(r, popups::RADIUS, 1.0, t.line);
+        return popups::calendar_panel_mut(ui, data, r);
     }
     if kind == PanelKind::IpCalc {
         let r = ui.remaining();

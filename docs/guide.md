@@ -47,6 +47,12 @@ Right-click an empty place on the bar and choose **Widgets…**. Most widgets ha
 | Tools | Calculator · Password · Clipboard · Shelf · IP calculator |
 | Weather & News | Weather · Currency · Crypto · News |
 
+### Calendar
+
+Click the clock on the bar and choose **Connect a calendar**. In Google Calendar, open **Settings**, choose your calendar on the left, copy **Secret address in iCal format**, and paste it into Echo. Outlook, Proton and other calendars with an iCal link work too. The link stays in Windows Credential Manager. Press **+** to fill in a new event and open it in Google Calendar, Outlook, or as an `.ics` file to save; until the calendar feed brings it back, Echo shows it as pending. Closing the popup keeps an unfinished event as a draft until you add or cancel it.
+
+Google can take a while (sometimes hours) to pass new or changed events on to its iCal feed.
+
 ### Quick settings
 
 The **Echo Quick Settings** widget opens a panel with Wi-Fi and its networks, Bluetooth and its devices, airplane mode, hotspot, dark mode, sound output, projection, power mode and HDR, and with sliders for the volume and the brightness of every display. A tile that your PC does not support is not shown. Cast, night light, energy saver and accessibility open their own pages of Windows.
@@ -173,7 +179,7 @@ You can check by hand in **Settings > About**.
 |---|---|
 | Program | `%LOCALAPPDATA%\Programs\EchoAide` |
 | Settings, chats, recordings, log | `%LOCALAPPDATA%\EchoAide` |
-| AI keys | Windows Credential Manager |
+| AI keys and calendar link | Windows Credential Manager |
 
 ## When something does not work
 

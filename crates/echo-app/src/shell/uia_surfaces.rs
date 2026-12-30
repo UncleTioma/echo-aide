@@ -319,6 +319,16 @@ fn quick_frame(frame: &mut Frame<Msg>, data: &BarData) {
 
 fn panel_frame(frame: &mut Frame<Msg>, data: &BarData, kind: PanelKind) {
     match kind {
+        PanelKind::Calendar => {
+            if data.calendar.pane == super::popups::calendar::Pane::Connect {
+                for n in &mut frame.a11y_nodes {
+                    if n.role == Role::Edit {
+                        (n.password, n.value) = (true, None);
+                    }
+                }
+            }
+            list(&mut frame.a11y_nodes, tr("Calendar"));
+        }
         PanelKind::Quick => quick_frame(frame, data),
         PanelKind::Keyboard => {
             for n in frame.a11y_nodes.iter_mut().filter(|n| n.selected) {

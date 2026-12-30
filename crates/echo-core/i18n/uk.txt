@@ -2021,3 +2021,51 @@ The Microsoft Visual C++ library is missing. Get it in Settings > Voice	Брак
 Microsoft Visual C++ library	Бібліотека Microsoft Visual C++
 Speech recognition, voices and the local AI on this PC need it. After installing it nothing has to be restarted	Вона потрібна розпізнаванню мовлення, голосам і локальному ШІ на цьому ПК. Після встановлення нічого перезапускати не треба
 Get it from Microsoft	Завантажити з Microsoft
+
+# Calendar popup
+Monday	Понеділок
+Tuesday	Вівторок
+Wednesday	Середа
+Thursday	Четвер
+Friday	П'ятниця
+Saturday	Субота
+Sunday	Неділя
+Connect a calendar	Підключити календар
+Calendar settings	Налаштування календаря
+No events	Подій немає
+All day	Весь день
+from {time}	з {time}
+until {time}	до {time}
+(No title)	(Без назви)
+Offline, updated {time}	Офлайн, оновлено {time}
+The calendar link no longer works	Посилання на календар більше не працює
+Change link	Змінити посилання
+Open the settings of Google Calendar	Відкрийте налаштування Google Календаря
+Choose your calendar on the left	Виберіть свій календар ліворуч
+Copy “Secret address in iCal format” and paste it here	Скопіюйте «Закриту адресу у форматі iCal» і вставте сюди
+Open Google Calendar	Відкрити Google Календар
+Calendar link	Посилання на календар
+Paste iCal link…	Вставте посилання iCal…
+Outlook and other calendars with an iCal link work too. The link stays on this PC.	Підійдуть також Outlook та інші календарі з посиланням iCal. Посилання лишається на цьому ПК.
+This is not a calendar link	Це не посилання на календар
+The link was refused	Посилання відхилено
+No calendar at this link	За цим посиланням немає календаря
+No connection	Немає з'єднання
+Could not save the link	Не вдалося зберегти посилання
+{n} event	{n} подія|{n} події|{n} подій
+calendar|Disconnect	Від'єднати
+Add event	Додати подію
+New event	Нова подія
+Event title	Назва події
+Start time	Початок
+End time	Кінець
+Add to calendar	Додати в календар
+Your browser will open. Press Save there.	Відкриється браузер. Натисніть там «Зберегти».
+The event file will open.	Відкриється файл події.
+Waiting for the calendar	Очікує на календар
+Dismiss	Прибрати
+Enter a title	Введіть назву
+Invalid start time	Некоректний час початку
+Invalid end time	Некоректний час завершення
+End time must differ from start	Час завершення має відрізнятися від початку
+Could not open the calendar	Не вдалося відкрити календар

@@ -32,6 +32,7 @@ pub mod file_index;
 pub mod fullscreen;
 pub mod hotkeys;
 pub mod i18n;
+pub mod ics;
 pub mod keyboard_lease;
 pub mod keys;
 pub mod math;
