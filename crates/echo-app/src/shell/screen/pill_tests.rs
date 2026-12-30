@@ -222,3 +222,83 @@ fn a_click_elsewhere_on_the_bar_closes_the_field_at_once() {
     rig.pill.leave(echo_core::pill_input::inline::FocusEvent::ClickElsewhere);
     assert!(!rig.pill.input_open());
 }
+
+#[test]
+fn a_finished_currency_card_closes_when_leaving_for_good_or_clicking_elsewhere() {
+    use echo_core::{
+        blur_hide::Front,
+        pill_input::inline::FocusEvent,
+        widgets::{Load, Rates, Widget},
+    };
+    let ms = std::time::Duration::from_millis;
+    let Some(mut rig) = rig("currency_blur", vec![widget("echo")]) else { return };
+    let ready = Widget::Currency {
+        crypto: false,
+        query: (100.0, "USD".into(), "UAH".into()),
+        state: Load::Ready(Rates { headline: "100.00 USD = 4150.00 UAH".into(), ..Rates::default() }),
+    };
+
+    assert_eq!(rig.press(), Ok(()));
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "/currency 100 usd uah", None, Some(ready.clone()));
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+
+    rig.pill.blurred();
+    for (front, at) in [(Front::Other, 0), (Front::Picker, 50), (Front::Picker, 1500), (Front::Other, 1600)] {
+        rig.pill.follow_focus(front, false, ms(at));
+        assert!(rig.pill.input_open() && rig.pill.covers_pill(), "{front:?} {at}");
+    }
+    rig.pill.follow_focus(Front::Here, false, ms(1700));
+    rig.pill.follow_focus(Front::Ours, false, ms(3000));
+    rig.pill.follow_focus(Front::Other, true, ms(5000));
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+
+    rig.pill.follow_focus(Front::Other, false, ms(6000));
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.follow_focus(Front::Other, false, ms(6250));
+    assert!(!rig.pill.input_open() && !rig.pill.covers_pill());
+
+    assert_eq!(rig.press(), Ok(()));
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "/currency 100 usd uah", None, Some(ready));
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.leave(FocusEvent::ClickElsewhere);
+    assert!(!rig.pill.input_open() && !rig.pill.covers_pill());
+
+    let loading = Widget::Currency { crypto: false, query: (100.0, "USD".into(), "UAH".into()), state: Load::Loading };
+    assert_eq!(rig.press(), Ok(()));
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "/currency 100 usd uah", None, Some(loading));
+    rig.pill.leave(FocusEvent::ClickElsewhere);
+    assert!(!rig.pill.input_open() && !rig.pill.covers_pill());
+
+    assert_eq!(rig.press(), Ok(()));
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "2+2", Some("4"), None);
+    rig.pill.leave(FocusEvent::ClickElsewhere);
+    assert!(!rig.pill.input_open() && !rig.pill.covers_pill());
+}
+
+#[test]
+fn streaming_answers_and_running_widgets_stay_when_the_field_lets_go() {
+    use echo_core::{blur_hide::Front, commands::timers::Stopwatch, pill_input::inline::FocusEvent, widgets::Widget};
+    let ms = std::time::Duration::from_millis;
+    let Some(mut rig) = rig("keep_live", vec![widget("echo")]) else { return };
+
+    assert_eq!(rig.press(), Ok(()));
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "why is the sky blue?", None, None);
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.leave(FocusEvent::ClickElsewhere);
+    assert!(!rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.update(&rig.gfx, &rig.theme);
+    assert!(rig.pill.covers_pill());
+
+    rig.pill.close();
+    assert_eq!(rig.press(), Ok(()));
+    let mut watch = Stopwatch::default();
+    watch.act(1_000_000, "start");
+    rig.pill.show_test_answer(&rig.gfx, &rig.theme, "/stopwatch start", None, Some(Widget::Stopwatch { watch }));
+    assert!(rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.blurred();
+    rig.pill.follow_focus(Front::Other, false, ms(0));
+    rig.pill.follow_focus(Front::Other, false, ms(250));
+    assert!(!rig.pill.input_open() && rig.pill.covers_pill());
+    rig.pill.update(&rig.gfx, &rig.theme);
+    assert!(rig.pill.covers_pill());
+}

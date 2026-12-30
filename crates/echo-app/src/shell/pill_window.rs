@@ -323,7 +323,7 @@ pub struct PillWindow {
     open_settings: bool,
     record_action: Option<(RecordAction, String)>,
     settings_changed: bool,
-    /// The field takes the keys; `false` while only an answer stays on screen.
+    /// The field takes the keys; `false` when only a streaming answer, running widget or voice stays on screen.
     focused: bool,
     blur: BlurHide,
     /// The field is the pill on the bar, so this window holds only the panel.
@@ -622,15 +622,52 @@ impl PillWindow {
         self.blur.wait(at).filter(|_| self.focused)
     }
 
-    /// The field lets go; an answer stays until it times out.
+    /// The field lets go; closes the card too unless voice, a streaming answer or a running widget keeps it.
     fn release(&mut self) {
-        if self.live.is_some() || self.voice.is_some() {
+        let keep = self.voice.is_some()
+            || self.live.as_ref().is_some_and(|live| match &live.widget {
+                Some(widget) => widget.runs_here(),
+                None => live.answer.status() == Status::Streaming,
+            });
+        if keep {
             self.focused = false;
             self.input.close();
             self.dirty = true;
         } else {
             self.close();
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn show_test_answer(
+        &mut self,
+        gfx: &Gfx,
+        theme: &Theme,
+        prompt: &str,
+        text: Option<&str>,
+        widget: Option<Widget>,
+    ) {
+        self.next_id += 1;
+        let mut answer = Answer::new(prompt);
+        if let Some(text) = text {
+            answer.finish(text.to_string(), self.started.elapsed());
+        } else if let Some(widget) = &widget {
+            answer.finish(widget.summary(widgets::now_ms()), self.started.elapsed());
+        }
+        let md = Markdown::parse(answer.text());
+        self.live = Some(Live {
+            answer,
+            md,
+            widget,
+            widget_scroll: 0.0,
+            session: None,
+            id: self.next_id,
+            cancel: CancelToken::new(),
+        });
+        if !self.input.list().is_empty() {
+            let _ = self.input.key(NavKey::Escape);
+        }
+        let _ = self.paint(gfx, theme, Input::default());
     }
 
     /// The bar holds the keyboard while this is true.
@@ -1067,7 +1104,7 @@ impl PillWindow {
         for event in textwin::take_events(hwnd) {
             match event {
                 WindowEvent::Blur if self.focused => self.blurred(),
-                // Focus went elsewhere: an answer stays until it times out, the field does not.
+                // The window closed or lost focus: drop the field and whatever does not need to stay.
                 WindowEvent::Close | WindowEvent::Blur => self.release(),
                 WindowEvent::Menu(_) | WindowEvent::Select(_) => {}
                 WindowEvent::Leave => {

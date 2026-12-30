@@ -24,6 +24,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 ## [Unreleased]
 
 - **The password generator remembers.** The last four passwords are still there when you open it again, until Echo closes. They are never written to disk. The window no longer grows as you generate.
+- **Cards over the pill close when you leave.** Rates, weather and other answers go away as soon as you switch to another program or click elsewhere on the bar. A running stopwatch, command or workflow stays, and so does an answer Echo is still writing.
 
 ## [0.51.3] - 2026-12-30
 

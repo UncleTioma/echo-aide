@@ -253,3 +253,47 @@ fn map_and_sudoku_widgets_work_and_settle() {
     assert_eq!(sc.title, "Sudoku");
     assert!(sc.buttons.iter().any(|(_, c)| *c == Cmd::OpenTab("sudoku".into())));
 }
+
+#[test]
+fn runs_here_only_for_live_work() {
+    let (mut watch, _) = widget("/stopwatch start");
+    assert!(watch.runs_here());
+    watch.press(&Cmd::Stopwatch(StopwatchOp::Pause), 1_001_000);
+    assert!(!watch.runs_here());
+
+    let plan = ExecPlan { program: "fake".into(), args: vec![], line_filter: None };
+    let mut t = Widget::Terminal { command: "fake".into(), lines: vec![], status: TermStatus::Ready, plan: Some(plan) };
+    assert!(!t.runs_here());
+    assert!(t.press(&Cmd::Run, 0).is_some());
+    assert!(t.runs_here());
+    t.apply(Update::Exit { code: 0, stopped: false });
+    assert!(!t.runs_here());
+
+    let (currency, _) = widget("/currency 100 usd uah");
+    assert!(!currency.runs_here());
+
+    let (timer, _) = widget("/timer 5m tea");
+    assert!(!timer.runs_here());
+
+    let (list, _) = widget("/workflows");
+    assert!(!list.runs_here());
+
+    let mut flow = Widget::Workflow { flows: Load::Ready(vec![]), run: None, progress: None, confirm: None };
+    assert!(!flow.runs_here());
+    assert!(flow.press(&Cmd::RunWorkflow("a".into()), 0).is_some());
+    assert!(flow.runs_here());
+    flow.apply(Update::WorkflowProgress("Step 1 of 2".into()));
+    assert!(flow.runs_here());
+    flow.apply(Update::WorkflowConfirm(WorkflowConfirmPrompt {
+        step: 2,
+        total: 2,
+        step_label: "Clean".into(),
+        prompt: "Proceed?".into(),
+        is_command: false,
+    }));
+    assert!(flow.runs_here());
+    assert!(flow.press(&Cmd::ConfirmWorkflow(true), 0).is_some());
+    assert!(flow.runs_here());
+    flow.apply(Update::WorkflowDone(Ok("ok".into())));
+    assert!(!flow.runs_here());
+}
