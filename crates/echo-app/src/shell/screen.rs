@@ -1894,18 +1894,20 @@ impl Screen {
                     }
                 }
                 let pos = self.page as f32;
-                let mut extent = (1, 0.0);
+                let mut extent = None;
                 let result = self.bar.paint(cx, scale, |ui, data| {
-                    extent = view::bar(ui, data, vertical, scroll, pos);
+                    extent = Some(view::bar(ui, data, vertical, scroll, pos));
                     false
                 });
                 self.music_at = cx.data.actions.music_at.take();
                 self.update = cx.data.pill.update_available;
-                let page_count = extent.0;
-                self.max_scroll = extent.1;
-                self.scroll = self.scroll.min(f64::from(extent.1));
-                self.page_count = page_count;
-                self.page = self.page.min(page_count - 1);
+                // A hidden bar skips the view closure, so keep the page and scroll where they are.
+                if let Some((page_count, max_scroll)) = extent {
+                    self.max_scroll = max_scroll;
+                    self.scroll = self.scroll.min(f64::from(max_scroll));
+                    self.page_count = page_count;
+                    self.page = self.page.min(page_count - 1);
+                }
                 self.motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
                 result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in())
             }
