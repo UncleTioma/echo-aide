@@ -133,3 +133,77 @@ fn the_menu_knows_the_group_and_closes_on_an_action() {
     let at: Vec<f64> = l.entries.iter().take_while(|e| !e.page).filter_map(|e| e.at).collect();
     assert_eq!(at, [0.0, 0.5, 1.0]);
 }
+
+#[test]
+fn gallery_drops_insert_or_move_and_switch_variant_in_one_step() {
+    for id in ["network", "cpu", "echo"] {
+        for target in [
+            Drop::Before("clock".into()),
+            Drop::After("clock".into()),
+            Drop::Join("ram".into()),
+            Drop::JoinBefore("ram".into()),
+            Drop::Group { screen: 1, at: 0.75 },
+            Drop::Screen(1),
+        ] {
+            // Echo cannot join a capsule; normalization keeps it separate.
+            let (mut l, mut s) = (layout(), EditState::default());
+            let before = l.clone();
+            let variant =
+                if id == "cpu" { "bars" } else { crate::settings::variants(id).first().copied().unwrap_or("") };
+            let msg = EditMsg::GalleryDrop(id.into(), variant.into(), Some(target.clone()));
+            assert!(apply(&mut l, &mut s, &msg), "{msg:?}");
+            assert_eq!(l.entries.iter().filter(|e| e.id == id).count(), 1);
+            assert_eq!(l.entries.iter().find(|e| e.id == id).unwrap().variant, variant);
+            assert_eq!(s.history.len(), 1);
+            if matches!(target, Drop::Screen(1) | Drop::Group { screen: 1, .. }) {
+                let ranges = super::place::screens(&l.entries);
+                assert!(l.entries[ranges[1].clone()].iter().any(|e| e.id == id));
+            }
+            assert!(apply(&mut l, &mut s, &EditMsg::Undo));
+            assert_eq!(l, before);
+            assert!(s.history.is_empty());
+        }
+    }
+}
+
+#[test]
+fn gallery_cancel_and_missing_target_do_not_add_or_change_variant() {
+    for id in ["network", "cpu", "echo"] {
+        for end in [EditMsg::CancelDrag, EditMsg::GalleryDrop(id.into(), "bars".into(), None)] {
+            let (mut l, mut s) = (layout(), EditState::default());
+            let before = l.clone();
+            apply(&mut l, &mut s, &EditMsg::GalleryGrab("bars".into(), 20.0, 40.0));
+            apply(&mut l, &mut s, &EditMsg::Drag(id.into(), 50.0));
+            assert!(!apply(&mut l, &mut s, &end));
+            assert_eq!(l, before);
+            assert!(s.history.is_empty());
+            assert!(s.gallery.is_none());
+            assert!(s.drag.is_none());
+        }
+    }
+}
+
+#[test]
+fn gallery_insert_joins_at_the_planned_target() {
+    let (mut l, mut s) = (layout(), EditState::default());
+    apply(&mut l, &mut s, &EditMsg::GalleryDrop("network".into(), "".into(), Some(Drop::JoinBefore("ram".into()))));
+    let i = l.entries.iter().position(|e| e.id == "network").unwrap();
+    assert_eq!(l.entries[i + 1].id, "ram");
+    assert!(l.entries[i].joined);
+    assert!(l.entries[i + 1].joined);
+}
+
+#[test]
+fn gallery_tile_preserves_its_click_action() {
+    for click in [
+        EditMsg::Select("echo".into()),
+        EditMsg::Remove("cpu".into()),
+        EditMsg::Add { id: "network".into(), variant: "".into(), screen: 1 },
+    ] {
+        let (mut a, mut b) = (layout(), layout());
+        let (mut sa, mut sb) = (EditState::default(), EditState::default());
+        apply(&mut a, &mut sa, &click);
+        apply(&mut b, &mut sb, &EditMsg::Tile("unused".into(), "".into(), Box::new(click)));
+        assert_eq!((a, sa), (b, sb));
+    }
+}

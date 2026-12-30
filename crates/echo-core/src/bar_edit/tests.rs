@@ -351,3 +351,40 @@ fn notifications_widget_is_in_catalog_and_places_as_icon() {
     let password = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
     assert_eq!(widget_width(&icon, CONTENT), widget_width(&password, CONTENT));
 }
+
+#[test]
+fn gallery_plans_a_widget_absent_from_the_layout() {
+    let (layout, slots) = bar();
+    let held = |pos| Held { id: "gpu", pos, grab: 20.0, width: 40.0, group: false };
+    let track = Track { lead: 10.0, room: 600.0, screen: 0 };
+    let p = super::drag::gallery_plan(&layout, &slots, held(30.0), track, "");
+    assert_eq!(p.label, Label::Join);
+    assert!(matches!(p.drop, Drop::Join(_) | Drop::JoinBefore(_)));
+    let p = super::drag::gallery_plan(&layout, &slots, held(174.0), track, "");
+    assert_eq!(p.drop, Drop::Group { screen: 0, at: 0.25 });
+    assert_eq!(p.ghost, Some((150.0, 40.0)));
+    assert!(!layout.entries.iter().any(|e| e.id == "gpu"));
+}
+
+#[test]
+fn gallery_planning_uses_the_tiles_groupability() {
+    let (layout, slots) = bar();
+    let held = Held { id: "clock", pos: 290.0, grab: 20.0, width: 40.0, group: false };
+    let track = Track { lead: 10.0, room: 600.0, screen: 0 };
+    assert_eq!(super::drag::gallery_plan(&layout, &slots, held, track, "digital").label, Label::Join);
+    assert_ne!(super::drag::gallery_plan(&layout, &slots, held, track, "analog").label, Label::Join);
+}
+
+#[test]
+fn gallery_slop_measures_both_axes_from_the_press_and_stays_latched() {
+    use super::drag::gallery_moved;
+    let origin = (200.0, -500.0);
+    assert!(!gallery_moved(origin, origin, 6.0));
+    assert!(!gallery_moved(origin, (203.0, -496.0), 6.0));
+    assert!(gallery_moved(origin, (205.0, -495.0), 6.0));
+    for point in [(207.0, -500.0), (200.0, -507.0)] {
+        let mut moved = gallery_moved(origin, point, 6.0);
+        moved |= gallery_moved(origin, origin, 6.0);
+        assert!(moved);
+    }
+}

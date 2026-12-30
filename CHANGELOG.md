@@ -25,6 +25,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ### Added
 
+- **Drag widgets onto the bar.** Drag a preview from the Widgets page straight to the place you want, or onto a screen card. A click still works, and Undo takes a drag back in one step.
 - **Your calendar under the clock.** The clock's calendar shows your events from Google Calendar or any calendar with an iCal link, read-only. The link is kept in Windows Credential Manager.
 - **Adding events from the clock.** Press `+` in the calendar to fill in an event and open it in Google Calendar, Outlook, or as an `.ics` file to save.
 - **Install with Scoop.** This repository is now a Scoop bucket.

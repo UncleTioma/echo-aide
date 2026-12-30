@@ -209,7 +209,7 @@ fn header(ui: &mut Ui<Msg>, edit: &EditState, total: usize, on_bar: usize, hint:
 }
 
 /// Readings that make every face show something.
-fn sample(data: &BarData) -> BarData {
+pub(super) fn sample(data: &BarData) -> BarData {
     let mut s = BarData { clock: "21:34".into(), ..BarData::default() };
     s.system.date = (2026, 12, 26, 6);
     s.system.volume = Some(0.6);
@@ -272,7 +272,7 @@ fn tiles(id: &str) -> &'static [&'static str] {
 }
 
 /// The width of a face as the bar would give it.
-fn face_width(id: &str, variant: &str) -> f32 {
+pub(super) fn face_width(id: &str, variant: &str) -> f32 {
     match (id, variant) {
         ("echo", _) => 77.0,
         ("pinned", _) => 4.0 * 36.0 + 9.0,
@@ -406,11 +406,16 @@ fn block(ui: &mut Ui<Msg>, page: &mut Page<'_>, w: &Widget, at: Rect, shown: Rec
     for v in tiles(w.id) {
         let tile = Rect::new(x, at.y + 46.0, tile_width(w.id, v), TILE_H);
         let pressed = active.is_some_and(|a| a == *v);
+        let dragging = page
+            .data
+            .edit
+            .as_ref()
+            .is_some_and(|e| e.drag.as_ref().is_some_and(|(id, _)| id == w.id) && e.gallery.as_deref() == Some(*v));
         let hover = pointer.is_some_and(|p| tile.contains(p));
         ui.fill(
             tile,
             14.0,
-            if pressed {
+            if pressed || dragging {
                 t.accent_bg
             } else if hover {
                 t.fill_hover
@@ -431,9 +436,9 @@ fn block(ui: &mut Ui<Msg>, page: &mut Page<'_>, w: &Widget, at: Rect, shown: Rec
                 () if pressed => EditMsg::Remove(w.id.into()),
                 () => EditMsg::Add { id: w.id.into(), variant: (*v).into(), screen: 0 },
             };
-            hot(ui, "tile", tile, &label, action);
+            hot(ui, "tile", tile, &label, EditMsg::Tile(w.id.into(), (*v).into(), Box::new(action)));
         });
-        let line = if pressed {
+        let line = if pressed || dragging {
             t.accent
         } else if hover {
             t.accent_line
@@ -455,7 +460,7 @@ fn block(ui: &mut Ui<Msg>, page: &mut Page<'_>, w: &Widget, at: Rect, shown: Rec
 const HELP: [(&str, &str); 4] = [
     (
         "Add and remove",
-        "Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it.",
+        "Click or drag a preview onto the bar to add it. Click the highlighted one or drag it off to remove it.",
     ),
     (
         "Groups",
@@ -737,7 +742,7 @@ pub fn scroll_spec(data: &BarData, r: Rect, theme: &Theme) -> Option<ScrollSpec>
 
 /// A release of the dragged widget would now take it off the bar, or try to.
 fn removing(edit: &EditState) -> bool {
-    edit.drag.is_some() && matches!(edit.aim, Release::Remove | Release::Cancel)
+    edit.gallery.is_none() && edit.drag.is_some() && matches!(edit.aim, Release::Remove | Release::Cancel)
 }
 
 /// The widgets in the air, by id.
@@ -790,7 +795,7 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         counts[w.family] += 1;
     }
     let on_bar = data.layout.entries.iter().filter(|e| e.r#type == "widget").count();
-    let hint = release::removable(&held(data, edit));
+    let hint = edit.gallery.is_none() && release::removable(&held(data, edit));
     header(ui, edit, catalog::WIDGETS.len(), on_bar, hint, Rect::new(main.x, main.y, main.w, HEADER));
     let active = list(ui, data, edit, scroll, &mut tip);
     sidebar(ui, edit, &counts, active, Rect::new(body.x, body.y, SIDE, body.h));
@@ -814,5 +819,41 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         let above = anchor.y - size.y - 4.0;
         let y = if above > r.y { above } else { anchor.bottom() + 4.0 };
         ui.tooltip_bubble(Rect::new(x, y, size.x, size.y), &text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use echo_ui::{DrawOp, Input, RecordingCanvas, Session};
+
+    #[test]
+    fn gallery_drag_keeps_the_scroll_layer_and_never_shows_removal_ui() {
+        let mut data = super::super::render::sample_data();
+        let bounds = Rect::new(0.0, 0.0, 1120.0, 860.0);
+        let theme = Theme::dark();
+        for aim in [Release::Cancel, Release::OnBar, Release::Screen(0)] {
+            data.edit = Some(EditState {
+                drag: Some(("cpu".into(), 200.0)),
+                gallery: Some("bars".into()),
+                query: "cpu".into(),
+                aim,
+                ..Default::default()
+            });
+            let mut canvas = RecordingCanvas::new();
+            let mut session = Session::new();
+            session.paint(&mut canvas, &theme, 1.0, &Input::default(), &[], bounds, |ui| panel(ui, &data, bounds));
+            assert!(scroll_spec(&data, bounds, &theme).is_some());
+            assert!(!removing(data.edit.as_ref().unwrap()));
+            let tile = session.frame().hits.iter().find(|h| {
+                matches!(&h.action, Some(Msg::Edit(EditMsg::Tile(id, variant, _))) if id == "cpu" && variant == "bars")
+            }).expect("source tile");
+            assert!(canvas.ops.iter().any(|op| {
+                matches!(op, DrawOp::FillRRect { rect, color, .. } if *rect == tile.rect && *color == theme.accent_bg)
+            }));
+            assert!(!canvas.ops.iter().any(|op| {
+                matches!(op, DrawOp::Text { text, .. } if text == tr("Drop here to remove it from the bar"))
+            }));
+        }
     }
 }

@@ -512,6 +512,7 @@ struct Press {
     what: Held,
     /// Screen pixels along the bar: the bar itself moves while being resized.
     start: i32,
+    origin: (f32, f32),
     moved: bool,
     /// What a release would do, as last told.
     aim: Option<Release>,
@@ -523,6 +524,7 @@ struct Press {
 
 enum Held {
     Widget(String),
+    Gallery(String, String),
     /// A whole group, by the members it shows.
     Group(Vec<String>),
     /// A length handle; true at the far end.
@@ -1559,6 +1561,9 @@ impl Screen {
 
     /// Shows the gallery and lets the bar's widgets be moved.
     pub fn set_editing(&mut self, on: bool) {
+        if self.press.as_ref().is_some_and(|p| matches!(p.what, Held::Gallery(..))) {
+            self.cancel_drag();
+        }
         self.editing = on;
         self.press = None;
         self.edge = None;
@@ -1585,8 +1590,10 @@ impl Screen {
         let from = self.position();
         self.page = page;
         // A widget being dragged stays under the pointer only if the screen changes at once.
-        let dragging =
-            self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Group(_)));
+        let dragging = self
+            .press
+            .as_ref()
+            .is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Gallery(..) | Held::Group(_)));
         let still = echo_gfx::motion_prefs().reduced || dragging;
         self.slide = (!still).then_some(Slide { from, since: None });
     }
@@ -1701,6 +1708,15 @@ impl Screen {
     /// Drops a widget, pinned-button or resize drag without changing anything; true if there was one.
     pub fn cancel_drag(&mut self) -> bool {
         self.edge = None;
+        if self.press.as_ref().is_some_and(|p| matches!(p.what, Held::Gallery(..))) {
+            // A later button-up must not turn a cancelled tile drag into a click.
+            self.held = false;
+            self.captured = None;
+            let away = Input::default().release(Button::Left);
+            let _ = self.panel.session.step(&away);
+            self.panel.pending_input = Input::default();
+            self.panel.pending_events.clear();
+        }
         let app_drag = self.apps.cancel_drag();
         if app_drag {
             self.actions.push(Msg::AppDrag(None));
@@ -1708,7 +1724,9 @@ impl Screen {
         let edit_drag = match self.press.take().filter(|p| p.moved) {
             Some(press) => {
                 match press.what {
-                    Held::Widget(_) | Held::Group(_) => self.actions.push(Msg::Edit(EditMsg::CancelDrag)),
+                    Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
+                        self.actions.push(Msg::Edit(EditMsg::CancelDrag))
+                    }
                     Held::Handle(_) => {
                         self.config.length_pct = press.length.1;
                         self.arrange();
@@ -1734,7 +1752,7 @@ impl Screen {
     /// What letting go of the held widget or group at `(x, y)` would do.
     fn release_at(&self, x: i32, y: i32, card: Option<&Msg>, held: &Held) -> Release {
         let ids = match held {
-            Held::Widget(id) => std::slice::from_ref(id),
+            Held::Widget(id) | Held::Gallery(id, _) => std::slice::from_ref(id),
             Held::Group(members) => members,
             Held::Handle(_) => return Release::OnBar,
         };
@@ -1745,7 +1763,14 @@ impl Screen {
         let (scale, bar) = (self.scale(), self.bar.rect);
         let dip = |v: i32| v as f32 / scale;
         let (x, y) = (dip(x - bar.left), dip(y - bar.top));
-        release::release(x, y, dip(bar.width()), dip(bar.height()), card, release::removable(ids))
+        release::release(
+            x,
+            y,
+            dip(bar.width()),
+            dip(bar.height()),
+            card,
+            !matches!(held, Held::Gallery(..)) && release::removable(ids),
+        )
     }
 
     /// The drag of a widget or a length handle.
@@ -1759,22 +1784,29 @@ impl Screen {
             MouseKind::Down(MouseButton::Left) => {
                 let (slots, length) = self.slots();
                 let mut grab = (0.0, 0.0);
-                let what = match under {
-                    Some(Msg::Edit(EditMsg::Select(id))) => {
-                        // Alt picks up the whole group, as in the old bar.
-                        match self.group_of(&id).filter(|_| echo_platform::modifiers::alt_down()) {
-                            Some(members) => Some(Held::Group(members)),
-                            None => {
-                                if let Some(s) = slots.iter().find(|s| s.0 == id) {
-                                    grab = (pos - s.1, s.2 - s.1);
+                let what = match card.as_ref() {
+                    Some(Msg::Edit(EditMsg::Tile(id, variant, _))) => {
+                        let width = if vertical { 36.0 } else { super::gallery_view::face_width(id, variant) };
+                        grab = (width / 2.0, width);
+                        Some(Held::Gallery(id.clone(), variant.clone()))
+                    }
+                    _ => match under {
+                        Some(Msg::Edit(EditMsg::Select(id))) => {
+                            // Alt picks up the whole group, as in the old bar.
+                            match self.group_of(&id).filter(|_| echo_platform::modifiers::alt_down()) {
+                                Some(members) => Some(Held::Group(members)),
+                                None => {
+                                    if let Some(s) = slots.iter().find(|s| s.0 == id) {
+                                        grab = (pos - s.1, s.2 - s.1);
+                                    }
+                                    Some(Held::Widget(id))
                                 }
-                                Some(Held::Widget(id))
                             }
                         }
-                    }
-                    Some(Msg::Edit(EditMsg::SelectGroup(members))) => Some(Held::Group(members)),
-                    Some(Msg::Edit(EditMsg::Handle(end))) => Some(Held::Handle(end)),
-                    _ => None,
+                        Some(Msg::Edit(EditMsg::SelectGroup(members))) => Some(Held::Group(members)),
+                        Some(Msg::Edit(EditMsg::Handle(end))) => Some(Held::Handle(end)),
+                        _ => None,
+                    },
                 };
                 if let Some(Held::Group(members)) = &what {
                     let shown = slots.iter().filter(|s| members.contains(&s.0));
@@ -1782,20 +1814,33 @@ impl Screen {
                     grab = (pos - a, b - a);
                 }
                 let length = (length, self.config.length_pct);
-                self.press = what.map(|what| Press { what, start: along, moved: false, aim: None, grab, length });
+                self.press = what.map(|what| Press {
+                    what,
+                    start: along,
+                    origin: (x as f32 / scale, y as f32 / scale),
+                    moved: false,
+                    aim: None,
+                    grab,
+                    length,
+                });
             }
             MouseKind::Up(MouseButton::Left) => {
                 self.edge = None;
                 let Some(press) = self.press.take().filter(|p| p.moved) else { return Topics::NONE };
                 match press.what {
-                    Held::Widget(_) | Held::Group(_) => {
+                    Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
                         let (id, group) = match &press.what {
-                            Held::Widget(id) => (id.clone(), false),
+                            Held::Widget(id) | Held::Gallery(id, _) => (id.clone(), false),
                             Held::Group(members) => (members[0].clone(), true),
                             Held::Handle(_) => return Topics::NONE,
                         };
-                        let drop =
-                            |id, to| Msg::Edit(if group { EditMsg::DropGroup(id, to) } else { EditMsg::Drop(id, to) });
+                        let drop = |id, to| {
+                            Msg::Edit(match &press.what {
+                                Held::Gallery(_, variant) => EditMsg::GalleryDrop(id, variant.clone(), to),
+                                _ if group => EditMsg::DropGroup(id, to),
+                                _ => EditMsg::Drop(id, to),
+                            })
+                        };
                         let msg = match self.release_at(x, y, card.as_ref(), &press.what) {
                             Release::Screen(i) => drop(id, Some(Drop::Screen(i))),
                             Release::Remove if group => Msg::Edit(EditMsg::RemoveGroup(id)),
@@ -1821,14 +1866,25 @@ impl Screen {
                 // Away from the bar counts as dragging too, so that such a release can cancel.
                 let across = if vertical { x - bar.left } else { y - bar.top };
                 let thick = if vertical { bar.width() } else { bar.height() };
-                press.moved |= (along - press.start).abs() as f32 / scale > DRAG_SLOP || across < 0 || across > thick;
+                press.moved |= if matches!(press.what, Held::Gallery(..)) {
+                    echo_core::bar_edit::drag::gallery_moved(
+                        press.origin,
+                        (x as f32 / scale, y as f32 / scale),
+                        DRAG_SLOP,
+                    )
+                } else {
+                    (along - press.start).abs() as f32 / scale > DRAG_SLOP || across < 0 || across > thick
+                };
                 let mut changed = Topics::NONE;
                 if press.moved {
                     match press.what {
-                        Held::Widget(_) | Held::Group(_) => {
+                        Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
                             let (id, grab) = match &press.what {
                                 Held::Group(members) => (&members[0], EditMsg::GrabGroup(press.grab.0, press.grab.1)),
                                 Held::Widget(id) => (id, EditMsg::Grab(press.grab.0, press.grab.1)),
+                                Held::Gallery(id, variant) => {
+                                    (id, EditMsg::GalleryGrab(variant.clone(), press.grab.0, press.grab.1))
+                                }
                                 Held::Handle(_) => return Topics::NONE,
                             };
                             if !was_moved {
@@ -2317,6 +2373,7 @@ impl Screen {
             _ => None,
         };
         self.seek_pointer(x, line, kind);
+        let gallery_dragged = self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Gallery(..)));
         let under_bar = (target == Some(IslandKind::Bar)).then(|| hit(&self.bar)).flatten().and_then(|h| h.action);
         if self.editing {
             let card = under(&self.panel).then(|| hit(&self.panel)).flatten().and_then(|h| h.action);
@@ -2520,6 +2577,9 @@ impl Screen {
             }
         }
         for action in actions {
+            if gallery_dragged && matches!(action, Msg::Edit(EditMsg::Tile(..))) {
+                continue;
+            }
             // A drag that ends where it began is not a click.
             if dragged && matches!(action, Msg::Activate(_)) {
                 continue;
@@ -2527,6 +2587,10 @@ impl Screen {
             if self.editing && !matches!(action, Msg::Edit(_) | Msg::Notif(_)) {
                 continue;
             }
+            let action = match action {
+                Msg::Edit(EditMsg::Tile(_, _, click)) => Msg::Edit(*click),
+                other => other,
+            };
             match action {
                 // The screen chips only switch what is shown.
                 Msg::Edit(EditMsg::ToScreen(ref id, page)) if id.is_empty() => {

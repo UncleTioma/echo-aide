@@ -916,7 +916,7 @@ on bar	на барі
 On bar	На барі
 Required	Обов'язковий
 Add and remove	Додати й прибрати
-Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it.	Натисніть на вигляд, щоб додати, на підсвічений, щоб прибрати. Або перетягніть його з бару чи натисніть правою кнопкою.
+Click or drag a preview onto the bar to add it. Click the highlighted one or drag it off to remove it.	Натисніть на вигляд або перетягніть його на бар, щоб додати. Щоб прибрати, натисніть підсвічений чи стягніть з бару.
 Drop here to remove it from the bar	Відпустіть тут, щоб прибрати з бару
 Release to remove {name}	Відпустіть, щоб прибрати «{name}»
 Release to remove the group	Відпустіть, щоб прибрати групу

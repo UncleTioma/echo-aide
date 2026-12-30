@@ -138,3 +138,12 @@ fn the_grip_menu_means_the_group_and_the_widget_menu_the_widget() {
     apply(&mut l, &mut s, &EditMsg::OpenMenu("cpu".into(), 0.5));
     assert!(!s.menu_group);
 }
+
+#[test]
+fn gallery_releases_away_cancel_and_screen_cards_still_accept_them() {
+    for (w, h) in BARS {
+        assert_eq!(release(w / 2.0, h / 2.0, w, h, None, false), Release::OnBar);
+        assert_eq!(release(-100.0, -200.0, w, h, None, false), Release::Cancel);
+        assert_eq!(release(-100.0, -200.0, w, h, Some(1), false), Release::Screen(1));
+    }
+}

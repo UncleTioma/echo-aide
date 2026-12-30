@@ -732,6 +732,31 @@ mod tests {
         (session.frame().clone(), canvas.ops)
     }
     #[test]
+    fn gallery_drag_draws_an_absent_widgets_face_only_over_the_bar_in_both_orientations() {
+        use echo_core::bar_edit::{edit::EditState, release::Release};
+        let mut data = super::super::render::sample_data();
+        data.layout.entries.retain(|e| e.id != "cpu");
+        for vertical in [false, true] {
+            for aim in [Release::OnBar, Release::Cancel, Release::Screen(0)] {
+                data.edit = Some(EditState {
+                    drag: Some(("cpu".into(), 200.0)),
+                    gallery: Some("bars".into()),
+                    grab: (20.0, 40.0),
+                    aim,
+                    ..Default::default()
+                });
+                let mut canvas = RecordingCanvas::new();
+                let mut session = Session::new();
+                let bounds =
+                    if vertical { Rect::new(0.0, 0.0, 64.0, 1000.0) } else { Rect::new(0.0, 0.0, 1000.0, 64.0) };
+                session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+                    bar(ui, &data, vertical, 0.0, 0.0);
+                });
+                assert_eq!(canvas.ops.contains(&DrawOp::PushOpacity(0.7)), aim == Release::OnBar);
+            }
+        }
+    }
+    #[test]
     fn weather_without_data_still_opens_its_popup() {
         let mut data = super::super::render::sample_data();
         data.weather = None;

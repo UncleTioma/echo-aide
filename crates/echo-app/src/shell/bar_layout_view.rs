@@ -70,7 +70,10 @@ fn track(length: f32, page: usize) -> Track {
 pub fn drag_plan(layout: &BarLayout, edit: &EditState, slots: &[Slot], length: f32, page: usize) -> Option<Plan> {
     let (id, pos) = edit.drag.as_ref()?;
     let held = Held { id, pos: *pos, grab: edit.grab.0, width: edit.grab.1, group: edit.group };
-    Some(drag::plan(layout, slots, held, track(length, page)))
+    Some(match &edit.gallery {
+        Some(variant) => drag::gallery_plan(layout, slots, held, track(length, page), variant),
+        None => drag::plan(layout, slots, held, track(length, page)),
+    })
 }
 
 /// A dashed box; corners are left open.
@@ -715,6 +718,33 @@ fn group_grips(ui: &mut Ui<Msg>, v: &EditView<'_>, groups: &[drag::Group], hover
 fn drag_image(ui: &mut Ui<Msg>, v: &EditView<'_>) {
     let t = ui.theme();
     let Some((id, pos)) = &v.edit.drag else { return };
+    if let Some(variant) = &v.edit.gallery {
+        if v.edit.aim != Release::OnBar {
+            return;
+        }
+        let mut data = super::gallery_view::sample(v.data);
+        data.layout.entries = vec![echo_core::settings::BarEntry {
+            id: id.clone(),
+            r#type: "widget".into(),
+            variant: variant.clone(),
+            ..Default::default()
+        }];
+        let at = v.inner.at(pos - v.edit.grab.0, v.edit.grab.1);
+        ui.fill(at, t.radius_lg, t.popup_solid.mul_alpha(0.85));
+        ui.opacity(0.7, |ui| {
+            ui.with_id(&"gallery-drag-image", |ui| {
+                unit(
+                    ui,
+                    &data,
+                    Unit { entry: 0, part: Part::Whole, width: at.w, divided: false },
+                    at,
+                    v.content.compact,
+                    v.axis.vertical,
+                );
+            });
+        });
+        return;
+    }
     let layout = &v.data.layout;
     let moving = if v.edit.group { group::members(layout, id) } else { vec![id.clone()] };
     let held = |i: &&place::Placed| moving.contains(&layout.entries[i.unit.entry].id);

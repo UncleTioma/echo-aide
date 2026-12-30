@@ -1,7 +1,7 @@
 //! Free placement while dragging, as the old bar did it: into a capsule, onto a widget,
 //! into a neighbouring group or as a new group anywhere along the free length.
 
-use crate::settings::{groupable, BarLayout};
+use crate::settings::{groupable, BarEntry, BarLayout};
 
 use super::edit::{Drop, Slot, SNAP_POINTS};
 use super::group;
@@ -213,4 +213,25 @@ fn lefts(widths: &[f32], ats: &[f32], room: f32) -> Vec<f32> {
             })
             .collect()
     })
+}
+
+/// Gallery presses measure travel from their source, independently of bar orientation.
+pub fn gallery_moved(start: (f32, f32), point: (f32, f32), slop: f32) -> bool {
+    (point.0 - start.0).hypot(point.1 - start.1) > slop
+}
+
+/// Plan with the tile's variant, including a widget not yet present on the bar.
+pub fn gallery_plan(layout: &BarLayout, slots: &[Slot], held: Held, track: Track, variant: &str) -> Plan {
+    let mut layout = layout.clone();
+    if let Some(entry) = layout.entries.iter_mut().find(|e| e.id == held.id) {
+        entry.variant = variant.into();
+    } else {
+        layout.entries.push(BarEntry {
+            id: held.id.into(),
+            r#type: "widget".into(),
+            variant: variant.into(),
+            ..BarEntry::default()
+        });
+    }
+    plan(&layout, slots, held, track)
 }

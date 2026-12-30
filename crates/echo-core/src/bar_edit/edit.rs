@@ -32,6 +32,8 @@ pub struct EditState {
     pub grab: (f32, f32),
     /// The drag carries the whole group of the widget.
     pub group: bool,
+    /// Variant held from a gallery tile; absent for bar drags.
+    pub gallery: Option<String>,
     /// A length handle is held.
     pub resizing: bool,
     /// Changes of this editing session, newest last; gone with the session.
@@ -76,6 +78,11 @@ pub enum EditMsg {
     Drag(String, f32),
     /// A drag starts: the pointer inside the widget, and the widget's width.
     Grab(f32, f32),
+    GalleryGrab(String, f32, f32),
+    /// Tile metadata wraps its unchanged click action.
+    Tile(String, String, Box<EditMsg>),
+    /// Inserts or moves and changes variant as one history step.
+    GalleryDrop(String, String, Option<Drop>),
     /// The same for a whole group, with the group's width.
     GrabGroup(f32, f32),
     /// The grip of a group was pressed; names what it shows.
@@ -244,6 +251,9 @@ fn swap_screens(entries: &mut Vec<BarEntry>, a: usize, b: usize) {
 
 /// Applies an operation. Returns whether the layout changed and must be saved.
 pub fn apply(layout: &mut BarLayout, state: &mut EditState, msg: &EditMsg) -> bool {
+    if let EditMsg::Tile(_, _, click) = msg {
+        return apply(layout, state, click);
+    }
     match msg {
         EditMsg::OpenMenu(id, along) | EditMsg::OpenGroupMenu(id, along) => {
             state.menu_group = matches!(msg, EditMsg::OpenGroupMenu(..));
@@ -260,7 +270,12 @@ pub fn apply(layout: &mut BarLayout, state: &mut EditState, msg: &EditMsg) -> bo
             return undo(layout, state);
         }
         // A menu belongs to the layout it was opened on.
-        EditMsg::Grab(..) | EditMsg::GrabGroup(..) | EditMsg::Remove(_) | EditMsg::RemoveGroup(_) => state.menu = None,
+        EditMsg::GalleryGrab(..)
+        | EditMsg::GalleryDrop(..)
+        | EditMsg::Grab(..)
+        | EditMsg::GrabGroup(..)
+        | EditMsg::Remove(_)
+        | EditMsg::RemoveGroup(_) => state.menu = None,
         EditMsg::Add { .. } | EditMsg::HideIdleMusic(_) => state.menu = None,
         EditMsg::GroupAt(..) | EditMsg::Distribute(_) | EditMsg::Offset(..) | EditMsg::ToggleJoin(_) => {
             state.menu = None
@@ -270,9 +285,15 @@ pub fn apply(layout: &mut BarLayout, state: &mut EditState, msg: &EditMsg) -> bo
     // The drag is over.
     if matches!(
         msg,
-        EditMsg::CancelDrag | EditMsg::Drop(..) | EditMsg::DropGroup(..) | EditMsg::Remove(_) | EditMsg::RemoveGroup(_)
+        EditMsg::CancelDrag
+            | EditMsg::GalleryDrop(..)
+            | EditMsg::Drop(..)
+            | EditMsg::DropGroup(..)
+            | EditMsg::Remove(_)
+            | EditMsg::RemoveGroup(_)
     ) {
         state.drag = None;
+        state.gallery = None;
         state.aim = Release::OnBar;
     }
     let before = layout.clone();
@@ -286,7 +307,34 @@ pub fn apply(layout: &mut BarLayout, state: &mut EditState, msg: &EditMsg) -> bo
         EditMsg::GroupAt(id, at) => group::set_position(e, id, *at),
         EditMsg::Distribute(id) => group::distribute(e, id),
         EditMsg::Offset(id, px) => group::set_offset(e, id, *px),
+        EditMsg::Tile(..) => unreachable!(),
+        EditMsg::GalleryGrab(variant, at, width) => {
+            state.gallery = Some(variant.clone());
+            state.grab = (*at, *width);
+            state.group = false;
+        }
+        EditMsg::GalleryDrop(id, variant, target) => {
+            if let Some(target) = target {
+                let valid = match target {
+                    Drop::Before(o) | Drop::After(o) | Drop::Join(o) | Drop::JoinBefore(o) => index(e, o).is_some(),
+                    _ => true,
+                };
+                if valid {
+                    let variant =
+                        if variants(id).contains(&variant.as_str()) { variant.clone() } else { String::new() };
+                    match index(e, id) {
+                        Some(i) => e[i].variant = variant,
+                        None => {
+                            e.push(BarEntry { id: id.clone(), r#type: "widget".into(), variant, ..BarEntry::default() })
+                        }
+                    }
+                    drop_at(e, id, target);
+                    state.selected = Some(id.clone());
+                }
+            }
+        }
         EditMsg::Grab(at, width) | EditMsg::GrabGroup(at, width) => {
+            state.gallery = None;
             state.grab = (*at, *width);
             state.group = matches!(msg, EditMsg::GrabGroup(..));
         }
@@ -448,6 +496,7 @@ fn undo(layout: &mut BarLayout, state: &mut EditState) -> bool {
     }
     *layout = step.before;
     state.drag = None;
+    state.gallery = None;
     state.aim = Release::OnBar;
     true
 }

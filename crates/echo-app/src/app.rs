@@ -2001,7 +2001,10 @@ impl App {
             }
             return;
         }
-        if let EditMsg::Drop(_, target @ None) | EditMsg::DropGroup(_, target @ None) = &mut msg {
+        if let EditMsg::Drop(_, target @ None)
+        | EditMsg::DropGroup(_, target @ None)
+        | EditMsg::GalleryDrop(_, _, target @ None) = &mut msg
+        {
             let (list, length) = screen.slots();
             let entries = &self.data.layout.entries;
             let slots: Vec<Slot> = list
@@ -2041,7 +2044,8 @@ impl App {
         }
         // Repaint only what a message can change.
         self.scheduler.mark(match msg {
-            EditMsg::Grab(..) | EditMsg::GrabGroup(..) | EditMsg::Drag(..) | EditMsg::Resize(_) => BAR_INPUT,
+            EditMsg::Grab(..) | EditMsg::GrabGroup(..) | EditMsg::Resize(_) | EditMsg::Drag(..) => BAR_INPUT,
+            EditMsg::GalleryGrab(..) => BAR_INPUT | PANEL_INPUT,
             // The gallery says what a release would do.
             EditMsg::Aim(_) | EditMsg::CancelDrag => BAR_INPUT | PANEL_INPUT,
             EditMsg::Family(_) | EditMsg::Help | EditMsg::Type(_) => PANEL_INPUT,
