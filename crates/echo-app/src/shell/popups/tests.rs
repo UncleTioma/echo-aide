@@ -88,6 +88,28 @@ fn password_messages_change_the_result() {
 }
 
 #[test]
+fn password_popup_keeps_its_size_and_remembers_history_across_reopen() {
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    popups.opened(PanelKind::Password, &mut data);
+    let initial_size = size(PanelKind::Password, &data);
+    let any_copy_history = |data: &BarData| {
+        actions(data, PanelKind::Password).iter().any(|m| matches!(m, Msg::PasswordPopup(PasswordMsg::CopyHistory(_))))
+    };
+    assert!(!any_copy_history(&data));
+
+    for _ in 0..6 {
+        popups.password(PasswordMsg::Refresh, &mut data);
+        assert_eq!(size(PanelKind::Password, &data), initial_size);
+    }
+
+    let previous = data.password.current.clone();
+    popups.opened(PanelKind::Password, &mut data);
+    assert_eq!(size(PanelKind::Password, &data), initial_size);
+    assert_eq!(data.password.history.get(1), Some(&previous));
+    assert!(actions(&data, PanelKind::Password).contains(&Msg::PasswordPopup(PasswordMsg::CopyHistory(1))));
+}
+
+#[test]
 fn calendar_moves_from_today_and_reopens_on_it() {
     let (mut popups, mut data) = (Popups::default(), BarData::default());
     data.system.date = (2026, 12, 26, 6);

@@ -21,6 +21,10 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
+## [Unreleased]
+
+- **The password generator remembers.** The last four passwords are still there when you open it again, until Echo closes. They are never written to disk. The window no longer grows as you generate.
+
 ## [0.51.3] - 2026-12-30
 
 - **You see when the sound is off.** At 0% the speaker is crossed out on the bar, in quick settings and on the pill, not only when muted.

@@ -158,7 +158,7 @@ pub struct Popups {
 }
 
 impl Popups {
-    /// Every opening starts fresh, as the old popups did.
+    /// Every opening starts fresh, except the password history which stays in memory for this session.
     pub fn opened(&mut self, kind: PanelKind, data: &mut BarData) {
         match kind {
             PanelKind::Calculator => data.tools.calculator = Default::default(),
@@ -169,7 +169,7 @@ impl Popups {
             PanelKind::Calendar => data.calendar = CalendarState::default(),
             PanelKind::Timer => data.timer_custom = TextBox::new(),
             PanelKind::Password => {
-                data.password = Default::default();
+                data.password.reopen();
                 self.copied_until = None;
                 password::regenerate(data);
             }
