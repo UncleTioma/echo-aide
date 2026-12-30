@@ -219,6 +219,9 @@ impl Canvas for MeasuredCanvas<'_> {
     fn shadow(&mut self, r: Rect, radius: f32, shadow: &echo_ui::Shadow) {
         self.rec.shadow(r, radius, shadow);
     }
+    fn blur_behind(&mut self, r: Rect, sigma: f32) {
+        self.rec.blur_behind(r, sigma);
+    }
     fn push_opacity(&mut self, opacity: f32) {
         self.rec.push_opacity(opacity);
     }
@@ -293,6 +296,7 @@ mod tests {
 #[cfg(test)]
 mod raster_tests {
     use super::*;
+    use echo_ui::RecordingCanvas;
     #[test]
     fn adapter_matches_painter_for_text_images_clips_lines_and_arc_angles() {
         let image =
@@ -332,5 +336,44 @@ mod raster_tests {
         })
         .unwrap();
         assert_eq!(actual.pbgra, expected.pbgra);
+    }
+
+    #[test]
+    fn measured_canvas_counts_trailing_spaces_and_keeps_empty_height() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let mut canvas = MeasuredCanvas::new(&gfx);
+        let style = TextStyle::new(14.0, 400);
+        assert!(canvas.measure_text("", &style).y > 0.0);
+        assert!(canvas.measure_text("hello ", &style).x > canvas.measure_text("hello", &style).x);
+    }
+
+    #[test]
+    fn measured_canvas_forwards_every_recorded_op() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let r = Rect::new(1.0, 2.0, 30.0, 10.0);
+        let c = Color::rgba(1.0, 0.0, 0.0, 0.5);
+        let shadow = echo_ui::Shadow { dy: 2.0, blur: 6.0, color: c };
+        let draw = |canvas: &mut dyn Canvas| {
+            canvas.fill_rrect(r, 4.0, c);
+            canvas.stroke_rrect(r, 4.0, 1.0, c);
+            canvas.text("x", r, &TextStyle::new(14.0, 400), c, TextOpts::default());
+            canvas.glyph('\u{E767}', r, 16.0, c);
+            canvas.image(ImageId(3), r);
+            canvas.line(Point::new(0.0, 0.0), Point::new(5.0, 5.0), 1.0, c);
+            canvas.arc(Point::new(5.0, 5.0), 4.0, 0.0, 90.0, 1.0, c);
+            canvas.path("M0 0L1 1", r, c);
+            canvas.push_clip(r, 2.0);
+            canvas.push_opacity(0.5);
+            canvas.shadow(r, 4.0, &shadow);
+            canvas.blur_behind(r, 8.0);
+            canvas.math_text("x", Point::new(1.0, 2.0), 14.0, 1.0, c);
+            canvas.pop_opacity();
+            canvas.pop_clip();
+        };
+        let mut expected = RecordingCanvas::new();
+        draw(&mut expected);
+        let mut actual = MeasuredCanvas::new(&gfx);
+        draw(&mut actual);
+        assert_eq!(actual.rec.ops, expected.ops);
     }
 }

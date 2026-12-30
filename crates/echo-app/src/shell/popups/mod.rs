@@ -15,7 +15,7 @@ mod tools;
 pub mod tooltip;
 pub mod update;
 pub mod weather;
-pub use tools::panel as tools_panel;
+pub use tools::{calculator_mut, panel as tools_panel};
 
 use std::time::{Duration, Instant};
 
@@ -31,11 +31,11 @@ pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
 pub use music::music_panel;
 pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
 pub use password::{password_panel, slider_msg, PasswordMsg};
-pub use player::{player_panel, PlayerCard, PlayerMsg};
+pub use player::{player_panel, player_panel_mut, PlayerCard, PlayerMsg};
 pub use recorder::{recorder_panel, recorder_panel_size};
 pub use sysload::system_load_panel;
-pub use timer::timer_panel;
-pub use weather::{weather_panel, WeatherMsg};
+pub use timer::{timer_panel, timer_panel_mut};
+pub use weather::{weather_panel, weather_panel_mut, WeatherMsg};
 
 use super::actions_view::ActionMsg;
 use super::lucide::{self, Icon};
@@ -379,24 +379,31 @@ fn tool_header(ui: &mut Ui<Msg>, r: Rect, icon: Icon, title: &str, close: Msg) -
 }
 
 /// A single-line field drawn with a caret. Its keys and characters arrive through `Popups`.
-fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &TextBox, placeholder: &str, style: TextStyle) {
+fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &mut TextBox, placeholder: &str, style: TextStyle) {
     let t = ui.theme();
     let id = ui.make_id(name);
+    let takes_keys = !ui.is_disabled();
+    let prefix =
+        |ui: &mut Ui<Msg>, value: &str, chars: usize| ui.measure(&value[..char_to_byte(value, chars)], &style).x;
+    let mut shift = (prefix(ui, tb.text(), tb.caret()) - inner.w).max(0.0);
+    if takes_keys {
+        ui.place_caret(id, inner, shift, tb, &style);
+    }
     let mut spec: Spec<Msg> = Spec::focusable(Role::Edit, name);
     spec.cursor = Cursor::IBeam;
+    spec.draggable = true;
     spec.value = Some(tb.text().to_string());
     ui.widget(id, inner, spec);
     let value = tb.text();
-    let prefix = |ui: &mut Ui<Msg>, chars: usize| ui.measure(&value[..char_to_byte(value, chars)], &style).x;
-    let caret_x = prefix(ui, tb.caret());
-    let shift = (caret_x - inner.w).max(0.0);
+    let caret_x = prefix(ui, value, tb.caret());
+    shift = (caret_x - inner.w).max(0.0);
     let line = ui.measure("Ag", &style).y;
     let top = inner.y + (inner.h - line) / 2.0;
     ui.clip(Rect::new(inner.x, inner.y, inner.w + 2.0, inner.h), 0.0, |ui| {
         let origin = inner.x - shift;
         let selected = tb.selection();
-        if !selected.is_empty() {
-            let (a, b) = (prefix(ui, selected.start), prefix(ui, selected.end));
+        if takes_keys && !selected.is_empty() {
+            let (a, b) = (prefix(ui, value, selected.start), prefix(ui, value, selected.end));
             ui.fill(Rect::new(origin + a, top, b - a, line), 2.0, t.selection);
         }
         let opts = TextOpts { align: TextAlign::Start, ellipsis: value.is_empty() };
@@ -405,6 +412,8 @@ fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &TextBox, placeholder: &
         } else {
             let width = ui.measure(value, &style).x.max(inner.w);
             ui.draw_text(value, Rect::new(origin, inner.y, width + 2.0, inner.h), &style, t.text, opts);
+        }
+        if takes_keys {
             ui.fill(Rect::new(origin + caret_x, top, 1.5, line), 0.0, t.text);
         }
     });

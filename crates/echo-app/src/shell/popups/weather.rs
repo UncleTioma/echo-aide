@@ -161,15 +161,38 @@ pub fn size(card: &Card) -> (i32, i32) {
 }
 
 pub fn weather_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut edit = data.weather_card.edit.clone();
+    paint_weather(
+        ui,
+        data.weather_card.now.as_ref(),
+        data.weather_card.busy,
+        data.weather_card.error,
+        edit.as_mut(),
+        r,
+    );
+}
+
+pub fn weather_panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    let card = &mut data.weather_card;
+    paint_weather(ui, card.now.as_ref(), card.busy, card.error, card.edit.as_mut(), r);
+}
+
+fn paint_weather(
+    ui: &mut Ui<Msg>,
+    now: Option<&Now>,
+    busy: bool,
+    error: Option<&'static str>,
+    edit: Option<&mut TextBox>,
+    r: Rect,
+) {
     let t = ui.theme();
-    let card = &data.weather_card;
     let inner = Rect::new(r.x + INSET, r.y + INSET, r.w - 2.0 * INSET, r.h - 2.0 * INSET);
-    let mut y = match &card.edit {
-        Some(field) => city_form(ui, card, field, inner),
-        None => city_row(ui, card, inner),
+    let mut y = match edit {
+        Some(value) => city_form(ui, busy, error, value, inner),
+        None => city_row(ui, now, inner),
     };
     let line = |y: f32, h: f32| Rect::new(inner.x, y, inner.w, h);
-    let Some(now) = &card.now else {
+    let Some(now) = now else {
         text(ui, tr("No weather data"), line(y + 6.0, 20.0), 13.0, 400, t.text, TextAlign::Start);
         return;
     };
@@ -203,9 +226,9 @@ pub fn weather_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
 }
 
 /// The city and its pencil. Returns where the next block starts.
-fn city_row(ui: &mut Ui<Msg>, card: &Card, inner: Rect) -> f32 {
+fn city_row(ui: &mut Ui<Msg>, now: Option<&Now>, inner: Rect) -> f32 {
     let t = ui.theme();
-    let city = card.now.as_ref().map(|n| n.city.as_str()).filter(|c| !c.is_empty());
+    let city = now.map(|n| n.city.as_str()).filter(|c| !c.is_empty());
     let name = Rect::new(inner.x, inner.y, inner.w - 32.0, 24.0);
     text(ui, city.unwrap_or(tr("City not specified")), name, 15.0, 600, t.text, TextAlign::Start);
     let pencil = Rect::new(inner.right() - 24.0, inner.y, 24.0, 24.0);
@@ -215,7 +238,7 @@ fn city_row(ui: &mut Ui<Msg>, card: &Card, inner: Rect) -> f32 {
 }
 
 /// The city field with Save, and why it was refused.
-fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32 {
+fn city_form(ui: &mut Ui<Msg>, busy: bool, error: Option<&'static str>, value: &mut TextBox, inner: Rect) -> f32 {
     let t = ui.theme();
     let width = (ui.measure(tr("Save"), &TextStyle::new(12.0, 400)).x + 22.0).max(44.0);
     let input = Rect::new(inner.x, inner.y, inner.w - width - 6.0, 31.0);
@@ -225,7 +248,7 @@ fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32
     let text_r = Rect::new(input.x + 10.0, input.y, input.w - 20.0, input.h);
     field(ui, text_r, tr("City"), value, tr("City"), TextStyle::new(13.0, 400));
     let save = Rect::new(input.right() + 6.0, inner.y, width, 31.0);
-    let off = card.busy || value.text().trim().is_empty();
+    let off = busy || value.text().trim().is_empty();
     ui.disabled(off, |ui| {
         let id = ui.make_id("save");
         // Busy keeps the name: the dots are only the picture.
@@ -235,10 +258,10 @@ fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32
             ui.stroke(save, 8.0, 2.0, t.accent);
         }
         ui.fill(save, 8.0, if off { t.fill } else { t.accent_bg });
-        let label = if card.busy { "…" } else { tr("Save") };
+        let label = if busy { "…" } else { tr("Save") };
         text(ui, label, save, 12.0, 400, if off { t.text_faint } else { t.text }, TextAlign::Center);
     });
-    let Some(error) = card.error else { return inner.y + 31.0 };
+    let Some(error) = error else { return inner.y + 31.0 };
     let at = Rect::new(inner.x, inner.y + 37.0, inner.w, 17.0);
     text(ui, tr(error), at, 11.0, 400, t.danger, TextAlign::Start);
     inner.y + 54.0

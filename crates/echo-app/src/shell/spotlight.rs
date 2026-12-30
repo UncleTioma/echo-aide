@@ -1,6 +1,6 @@
 //! Spotlight's precreated window and shared live/offscreen view.
 use super::{
-    canvas::{replay, PainterCanvas},
+    canvas::{replay, MeasuredCanvas, PainterCanvas},
     pill_window::ChatHandoff,
     row_icons::{Look, RowIcons},
     spotlight_worker::{ExecOutcome, Operation, Request, Worker},
@@ -37,9 +37,7 @@ use echo_platform::{
     warn,
     windows::info,
 };
-use echo_ui::{
-    Button, Cursor, Input, Key, KeyPress, Mods, Point, RecordingCanvas, Rect, Role, Session, Spec, TextOpts, Theme, Ui,
-};
+use echo_ui::{Button, Cursor, Input, Key, KeyPress, Mods, Point, Rect, Role, Session, Spec, TextOpts, Theme, Ui};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -1053,7 +1051,7 @@ impl Spotlight {
                 }
             }
         }
-        let mut canvas = RecordingCanvas::new();
+        let mut canvas = MeasuredCanvas::new(gfx);
         let mut copied = None;
         let mut caret = Rect::default();
         self.session.paint(&mut canvas, theme, self.scale, &input, &events, Rect::new(0.0, 0.0, WIDTH, HEIGHT), |ui| {
@@ -1142,8 +1140,8 @@ impl Spotlight {
             return Ok(());
         }
         let size = echo_gfx::metrics::surface_px(WIDTH, HEIGHT, self.scale);
-        let same =
-            canvas.ops == self.ops && self.surface.as_ref().is_some_and(|s| s.size_px() == size && !s.is_stale(gfx));
+        let same = canvas.rec.ops == self.ops
+            && self.surface.as_ref().is_some_and(|s| s.size_px() == size && !s.is_stale(gfx));
         // Screen readers hear of a new picture, and of the arrows even when nothing moved.
         if !same || self.told_arrowed != self.state.arrowed {
             self.told_arrowed = self.state.arrowed;
@@ -1154,7 +1152,8 @@ impl Spotlight {
         if same {
             return Ok(());
         }
-        self.ops = canvas.ops.clone();
+        let ops = canvas.rec.ops;
+        self.ops = ops.clone();
         if self.surface.as_ref().is_none_or(|s| s.size_px() != size || s.is_stale(gfx)) {
             self.surface = Some(Surface::new(gfx, WIDTH, HEIGHT, self.scale)?);
         }
@@ -1167,7 +1166,7 @@ impl Spotlight {
             surface.paint(gfx, move |p| {
                 p.clear();
                 let mut c = PainterCanvas::new(p).with_images(&images);
-                replay(&canvas.ops, &mut c);
+                replay(&ops, &mut c);
                 c.error.map_or(Ok(()), Err)
             })?;
             self.glass.content().Children()?.RemoveAll()?;
@@ -1402,5 +1401,35 @@ mod monitor_tests {
         assert_eq!(pick_monitor(Some(1), None), Some(1));
         assert_eq!(pick_monitor::<u8>(None, Some(2)), Some(2));
         assert_eq!(pick_monitor::<u8>(None, None), None);
+    }
+}
+
+#[cfg(test)]
+mod caret_tests {
+    use super::super::canvas::text_style;
+    use super::*;
+    use echo_ui::TextAlign;
+
+    #[test]
+    fn spotlight_view_places_caret_at_directwrite_width_including_spaces() {
+        let gfx = Gfx::new().expect("gfx");
+        let theme = Theme::dark();
+        let paint_caret = |text: &str| {
+            let mut state = State { text: TextBox::from_text(text), ..Default::default() };
+            let mut session = Session::<Msg>::new();
+            let mut canvas = MeasuredCanvas::new(&gfx);
+            let mut caret = Rect::default();
+            session.paint(&mut canvas, &theme, 1.0, &Input::default(), &[], Rect::new(0.0, 0.0, WIDTH, HEIGHT), |ui| {
+                caret = view(ui, &mut state).caret_rect;
+            });
+            caret
+        };
+        let empty = paint_caret("");
+        let narrow = paint_caret("iiiiiiiiii");
+        let expected_narrow = gfx.measure_text("iiiiiiiiii", &text_style(&theme.font_body, TextAlign::Start)).unwrap();
+        assert!((narrow.x - empty.x - expected_narrow.width).abs() < 0.01);
+        let plain = paint_caret("hello");
+        let spaced = paint_caret("hello ");
+        assert!(spaced.x > plain.x);
     }
 }

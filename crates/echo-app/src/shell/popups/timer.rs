@@ -1,6 +1,6 @@
 //! Pomodoro (or plain countdown) popup of the timer widget.
 
-use echo_core::{bar_actions, commands::timers::Phase, i18n::tr};
+use echo_core::{bar_actions, commands::timers::Phase, i18n::tr, textbox::TextBox};
 use echo_ui::{Color, Rect, Role, Spec, TextAlign, TextStyle, Ui};
 
 use super::{button, check_box, custom_secs, field, ghost, lucide, text, ActionMsg, BarData, Icon, Msg};
@@ -25,9 +25,20 @@ pub fn size(data: &BarData) -> (i32, i32) {
 }
 
 pub fn timer_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut tb = data.timer_custom.clone();
+    paint_timer(ui, data, &mut tb, r);
+}
+
+pub fn timer_panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    let mut tb = std::mem::take(&mut data.timer_custom);
+    paint_timer(ui, data, &mut tb, r);
+    data.timer_custom = tb;
+}
+
+fn paint_timer(ui: &mut Ui<Msg>, data: &BarData, tb: &mut TextBox, r: Rect) {
     let inner = Rect::new(r.x + 18.0, r.y + 18.0, r.w - 36.0, r.h - 36.0);
     let y = if plain(data) { countdowns(ui, inner) } else { pomodoro(ui, data, inner) };
-    custom(ui, data, Rect::new(inner.x, y, inner.w, 34.0));
+    custom(ui, tb, Rect::new(inner.x, y, inner.w, 34.0));
     active(ui, data, Rect::new(inner.x, y + 34.0, inner.w, 0.0));
 }
 
@@ -132,7 +143,7 @@ fn header(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
 }
 
 /// "Custom min" and Start.
-fn custom(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+fn custom(ui: &mut Ui<Msg>, tb: &mut TextBox, r: Rect) {
     let t = ui.theme();
     // The button is 48 wide in English and grows with longer words.
     let width = (ui.measure(tr("Start"), &TextStyle::new(12.0, 400)).x + 22.0).max(48.0);
@@ -140,9 +151,9 @@ fn custom(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     ui.fill(input, 10.0, Color::rgba(0.0, 0.0, 0.0, if t.kind == echo_ui::ThemeKind::Light { 0.0 } else { 0.25 }));
     ui.stroke(input, 10.0, 1.0, t.line);
     let inner = Rect::new(input.x + 10.0, input.y, input.w - 20.0, input.h);
-    field(ui, inner, tr("Custom min"), &data.timer_custom, tr("Custom min"), TextStyle::new(13.0, 400));
+    field(ui, inner, tr("Custom min"), tb, tr("Custom min"), TextStyle::new(13.0, 400));
     let start = Rect::new(input.right() + 7.0, r.y, width, r.h);
-    let secs = custom_secs(data.timer_custom.text());
+    let secs = custom_secs(tb.text());
     ui.disabled(secs.is_none(), |ui| {
         let action = Msg::Action(ActionMsg::CustomTimer(secs.unwrap_or(60)));
         let hovered = button(ui, "start", start, tr("Start"), action);

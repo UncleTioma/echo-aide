@@ -77,6 +77,52 @@ impl<A: Clone> Ui<'_, A> {
         count
     }
 
+    fn char_at_offset(&mut self, tb: &TextBox, secret: bool, x: f32, style: &TextStyle) -> usize {
+        if secret {
+            let bullets = "\u{2022}".repeat(tb.text().chars().count());
+            self.char_at(&bullets, x, style)
+        } else {
+            self.char_at(tb.text(), x, style)
+        }
+    }
+
+    /// Moves the caret or selection of `tb` from a left press, drag or click inside `inner`.
+    pub fn place_caret(&mut self, id: WidgetId, inner: Rect, shift_x: f32, tb: &mut TextBox, style: &TextStyle) {
+        self.place_caret_inner(id, inner, shift_x, tb, style, false);
+    }
+
+    fn place_caret_inner(
+        &mut self,
+        id: WidgetId,
+        inner: Rect,
+        shift_x: f32,
+        tb: &mut TextBox,
+        style: &TextStyle,
+        secret: bool,
+    ) {
+        let origin = self.interaction().press_origin(id).map(|(o, _)| o);
+        if let (Some(o), Some(p)) = (origin, self.input().pointer) {
+            let from = self.char_at_offset(tb, secret, o.x - inner.x + shift_x, style);
+            if self.input().pressed(Button::Left) {
+                let shift = self.input().mods.shift;
+                tb.set_selection(if shift { tb.anchor() } else { from }, from);
+            } else if self.interaction().is_dragging(id) {
+                let to = self.char_at_offset(tb, secret, p.x - inner.x + shift_x, style);
+                tb.set_selection(from, to);
+            }
+        } else if self.input().pressed(Button::Left) {
+            // Press and release inside one frame.
+            let click = self.events().iter().find_map(|e| match e {
+                Event::Click { id: c, pos, keyboard: false, .. } if *c == id => Some(*pos),
+                _ => None,
+            });
+            if let Some(p) = click {
+                let at = self.char_at_offset(tb, secret, p.x - inner.x + shift_x, style);
+                tb.set_selection(at, at);
+            }
+        }
+    }
+
     pub fn text_field(&mut self, name: &str, tb: &mut TextBox, placeholder: &str) -> FieldResponse {
         let h = self.theme().control_h;
         let rect = self.alloc(Size::FILL, Size::Fixed(h));
@@ -145,29 +191,7 @@ impl<A: Clone> Ui<'_, A> {
                     _ => {}
                 }
             }
-            let origin = self.interaction().press_origin(id).map(|(o, _)| o);
-            if let (Some(o), Some(p)) = (origin, self.input().pointer) {
-                let text = shown(tb.text());
-                let from = self.char_at(&text, o.x - inner.x + shift_x, &style);
-                if self.input().pressed(Button::Left) {
-                    let shift = self.input().mods.shift;
-                    tb.set_selection(if shift { tb.anchor() } else { from }, from);
-                } else if self.interaction().is_dragging(id) {
-                    let to = self.char_at(&text, p.x - inner.x + shift_x, &style);
-                    tb.set_selection(from, to);
-                }
-            } else if self.input().pressed(Button::Left) {
-                // Press and release inside one frame.
-                let click = self.events().iter().find_map(|e| match e {
-                    Event::Click { id: c, pos, keyboard: false, .. } if *c == id => Some(*pos),
-                    _ => None,
-                });
-                if let Some(p) = click {
-                    let text = shown(tb.text());
-                    let at = self.char_at(&text, p.x - inner.x + shift_x, &style);
-                    tb.set_selection(at, at);
-                }
-            }
+            self.place_caret_inner(id, inner, shift_x, tb, &style, secret);
         }
 
         let (text, preedit) = tb.display_text();

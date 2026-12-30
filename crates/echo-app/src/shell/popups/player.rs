@@ -186,8 +186,16 @@ pub fn size(data: &BarData) -> (i32, i32) {
 }
 
 pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut card = data.actions.player.clone();
+    paint_player(ui, &mut card, r);
+}
+
+pub fn player_panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    paint_player(ui, &mut data.actions.player, r);
+}
+
+fn paint_player(ui: &mut Ui<Msg>, card: &mut PlayerCard, r: Rect) {
     let t = ui.theme();
-    let card = &data.actions.player;
     let send = |m| Msg::Player(m);
     let title = if card.other { tr("Other app") } else { tr("What do you listen with?") };
     let body = tool_header(ui, r, Icon::Music, title, send(PlayerMsg::Close));
@@ -200,7 +208,7 @@ pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         ui.fill(input, 10.0, if t.kind == ThemeKind::Light { t.input_bg } else { Color::rgba(0.0, 0.0, 0.0, 0.4) });
         ui.stroke(input, 10.0, 1.0, t.accent_line);
         let inner = Rect::new(input.x + 12.0, input.y, input.w - 24.0, input.h);
-        field(ui, inner, tr("Search apps"), &card.query, tr("Search apps"), TextStyle::new(13.0, 400));
+        field(ui, inner, tr("Search apps"), &mut card.query, tr("Search apps"), TextStyle::new(13.0, 400));
         at.y = input.bottom() + GAP;
     } else if !card.note.is_empty() {
         let note = Rect::new(at.x, at.y, at.w, NOTE - GAP);

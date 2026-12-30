@@ -3,6 +3,7 @@ use super::sample_icons::Glyph;
 use super::settings_ui::SettingsPage;
 use super::{
     canvas::PainterCanvas,
+    chat::measure::{MeasureCanvas, Widths},
     view::{self, AppButton, BarData, Msg, PanelKind},
 };
 use echo_core::i18n::{set_language, Language};
@@ -192,13 +193,15 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             let mut session = Session::<()>::new();
             let rect = Rect::new(0.0, 0.0, w, h);
             let mut last = Vec::new();
+            let mut widths = Widths::new();
             for _ in 0..2 {
                 let events = session.step(&Input::default());
-                let mut canvas = RecordingCanvas::new();
+                let mut canvas =
+                    MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
                 session.paint(&mut canvas, &theme, scale, &Input::default(), &events, rect, |ui| {
                     let _ = panel.paint(ui, rect, ());
                 });
-                last = canvas.ops;
+                last = canvas.record.ops;
             }
             let mut painter = PainterCanvas::new(p);
             super::canvas::replay(&last, &mut painter);
@@ -238,7 +241,8 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             let border = theme.border;
             p.stroke_rounded_rect(card, 16.0, 1.0, echo_gfx::Color::rgba(border.r, border.g, border.b, border.a))?;
             // Recorded first, as the live window does: the view and the pictures share the state.
-            let mut ops = echo_ui::RecordingCanvas::new();
+            let mut widths = Widths::new();
+            let mut ops = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
             let mut session = Session::<super::spotlight::Msg>::new();
             session.paint(
                 &mut ops,
@@ -252,7 +256,7 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 },
             );
             let mut canvas = PainterCanvas::new(p).with_images(&state.icons.images);
-            super::canvas::replay(&ops.ops, &mut canvas);
+            super::canvas::replay(&ops.record.ops, &mut canvas);
             canvas.error.map_or(Ok(()), Err)
         })
         .map_err(|e| e.to_string())?;
@@ -1830,10 +1834,11 @@ fn render_chat_window(
         let rest = Input::default().with_pointer(pointer);
         // Two passes: the field takes the focus it asked for, so the caret shows. A tooltip
         // needs the pointer to have rested for its delay, hence the second time stamp.
+        let mut widths = Widths::new();
         for time in [0, echo_ui::TOOLTIP_DELAY_MS] {
             let input = rest.clone().at_time(time);
             let events = session.step(&input);
-            let mut unused = echo_ui::RecordingCanvas::new();
+            let mut unused = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
             session.paint(&mut unused, theme, scale, &input, &events, bounds, |ui| {
                 view.view(ui, &data);
             });

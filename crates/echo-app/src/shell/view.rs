@@ -474,9 +474,9 @@ fn pill_field(ui: &mut Ui<Msg>, at: Rect, data: &BarData, state: PillView) {
             ui.fill(Rect::new(origin + a, top, b - a, line_h), 2.0, t.selection);
         }
         if !ask.text.is_empty() {
-            let w = ui.measure(&ask.text, &style).x + 2.0;
+            let w = ui.measure(&ask.text, &style).x.max(at.w) + 2.0;
             let clip = if ask.focused { Rect::new(origin, at.y, w, at.h) } else { at };
-            let opts = if ask.focused { TextOpts::default() } else { ellipsis };
+            let opts = if ask.focused { TextOpts { ellipsis: false, ..TextOpts::default() } } else { ellipsis };
             ui.draw_text(&ask.text, clip, &style, t.text, opts);
         } else {
             // Beside a focused field the volume is only a line.
@@ -572,7 +572,7 @@ fn bar_menu(ui: &mut Ui<Msg>, data: &BarData, of: MenuOf, update: bool, r: Rect)
     });
 }
 
-pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
+fn panel_chrome(ui: &mut Ui<Msg>, kind: PanelKind) -> Rect {
     let r = ui.remaining();
     let t = ui.theme();
     ui.block(r, tr(if matches!(kind, PanelKind::BarMenu { .. }) { "Bar menu" } else { "Panel" }));
@@ -587,6 +587,15 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
     };
     ui.fill(r, radius, t.popup_bg);
     ui.stroke(r, radius, 1.0, t.line);
+    r
+}
+
+pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
+    let r = panel_chrome(ui, kind);
+    panel_body(ui, data, kind, r);
+}
+
+fn panel_body(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind, r: Rect) {
     let title = Rect::new(r.x + 16.0, r.y + 12.0, r.w - 32.0, 30.0);
     match kind {
         PanelKind::Calculator | PanelKind::IpCalc | PanelKind::Projects => popups::tools_panel(ui, data, kind, r),
@@ -653,38 +662,36 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
 }
 
 pub fn panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, kind: PanelKind) -> bool {
-    if kind == PanelKind::Aliases {
-        let r = ui.remaining();
-        let t = ui.theme();
-        ui.block(r, tr("Panel"));
-        ui.fill(r, t.radius_lg, t.popup_bg);
-        ui.stroke(r, t.radius_lg, 1.0, t.line);
-        return actions_view::aliases_panel_mut(ui, &mut data.actions, r);
+    let r = panel_chrome(ui, kind);
+    match kind {
+        PanelKind::Aliases => actions_view::aliases_panel_mut(ui, &mut data.actions, r),
+        PanelKind::Calendar => popups::calendar_panel_mut(ui, data, r),
+        PanelKind::IpCalc => popups::ipcalc_panel_mut(ui, data, r),
+        PanelKind::Update => {
+            popups::update::card(ui, &mut data.update, r, Msg::Update);
+            false
+        }
+        PanelKind::Calculator => {
+            popups::calculator_mut(ui, data, r);
+            false
+        }
+        PanelKind::Timer => {
+            popups::timer_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Player => {
+            popups::player_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Weather => {
+            popups::weather_panel_mut(ui, data, r);
+            false
+        }
+        _ => {
+            panel_body(ui, data, kind, r);
+            false
+        }
     }
-    if kind == PanelKind::Calendar {
-        let r = ui.remaining();
-        let t = ui.theme();
-        ui.block(r, tr("Panel"));
-        ui.fill(r, popups::RADIUS, t.popup_bg);
-        ui.stroke(r, popups::RADIUS, 1.0, t.line);
-        return popups::calendar_panel_mut(ui, data, r);
-    }
-    if kind == PanelKind::IpCalc {
-        let r = ui.remaining();
-        let t = ui.theme();
-        ui.block(r, tr("Panel"));
-        ui.fill(r, popups::RADIUS, t.popup_bg);
-        ui.stroke(r, popups::RADIUS, 1.0, t.line);
-        return popups::ipcalc_panel_mut(ui, data, r);
-    }
-    if kind == PanelKind::Update {
-        panel(ui, data, kind);
-        let r = ui.remaining();
-        popups::update::card(ui, &mut data.update, r, Msg::Update);
-        return false;
-    }
-    panel(ui, data, kind);
-    false
 }
 
 #[cfg(test)]
@@ -969,5 +976,34 @@ mod tests {
         let hit = f.hits.iter().find(|h| h.action == Some(Msg::Spotlight)).unwrap();
         assert_eq!(hit.name, "Search");
         assert_eq!(hit.tooltip.as_deref(), Some("Search"));
+    }
+    #[test]
+    fn focused_pill_field_keeps_caret_past_trailing_space_without_ellipsis() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let mut data = super::super::render::sample_data();
+        let mut paint = |text: &str| {
+            data.ask = FieldView::of(&TextBox::from_text(text), true, false);
+            let mut canvas = super::super::canvas::MeasuredCanvas::new(&gfx);
+            let mut session = Session::new();
+            session.paint(
+                &mut canvas,
+                &Theme::dark(),
+                1.0,
+                &Input::default(),
+                &[],
+                Rect::new(0.0, 0.0, 236.0, 44.0),
+                |ui| {
+                    let r = ui.remaining();
+                    draw_pill(ui, r, &data, false);
+                },
+            );
+            (data.ask_at.get().1, canvas.rec.ops)
+        };
+        let (caret_a, ops) = paint("hello");
+        let (caret_b, _) = paint("hello ");
+        assert!(caret_b > caret_a);
+        assert!(ops
+            .iter()
+            .any(|op| matches!(op, DrawOp::Text { text, opts, .. } if text == "hello" && !opts.ellipsis)));
     }
 }

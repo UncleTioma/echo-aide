@@ -776,3 +776,159 @@ fn the_player_chooser_works_from_the_keyboard() {
     assert!(popups.escape(kind, &mut data) && !popups.escape(kind, &mut data));
     assert_eq!(names(&data).len(), 5);
 }
+
+#[test]
+fn popup_field_caret_moves_past_trailing_space() {
+    let gfx = echo_gfx::Gfx::new().expect("gfx");
+    let caret_x = |text: &str| {
+        let mut data = BarData::default();
+        data.tools.calculator.input = echo_core::textbox::TextBox::from_text(text);
+        let (w, h) = size(PanelKind::Calculator, &data).expect("calculator popup");
+        let mut session = Session::new();
+        let mut canvas = crate::shell::canvas::MeasuredCanvas::new(&gfx);
+        let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            super::super::view::panel(ui, &data, PanelKind::Calculator);
+        });
+        canvas
+            .rec
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                echo_ui::DrawOp::FillRRect { rect, .. } if (rect.w - 1.5).abs() < 0.01 => Some(rect.x),
+                _ => None,
+            })
+            .expect("caret rect")
+    };
+    assert!(caret_x("12 ") > caret_x("12"));
+}
+
+#[test]
+fn empty_popup_fields_draw_caret_at_start_with_placeholder() {
+    let inspect = |data: &BarData, kind: PanelKind| {
+        let (w, h) = size(kind, data).expect("popup size");
+        let mut session = Session::new();
+        let mut canvas = RecordingCanvas::new();
+        let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            super::super::view::panel(ui, data, kind);
+        });
+        let field_rect = session.frame().hits.iter().find(|h| h.role == Role::Edit).expect("field hit").rect;
+        let caret = canvas.ops.iter().find_map(|op| match op {
+            echo_ui::DrawOp::FillRRect { rect, .. } if (rect.w - 1.5).abs() < 0.01 => Some(*rect),
+            _ => None,
+        });
+        let texts: Vec<_> = canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                echo_ui::DrawOp::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        (field_rect, caret, texts)
+    };
+
+    let mut data = BarData::default();
+    for (kind, placeholder) in
+        [(PanelKind::Timer, tr("Custom min")), (PanelKind::Calculator, tr("Enter expression (e.g., 145 * 12 / 4)"))]
+    {
+        let (field_rect, caret, texts) = inspect(&data, kind);
+        let caret = caret.expect("caret when empty");
+        assert!((caret.x - field_rect.x).abs() < 0.01, "{kind:?}");
+        assert!(texts.iter().any(|t| t == placeholder), "{kind:?}: {texts:?}");
+    }
+
+    data.actions.player.apply(PlayerMsg::Other);
+    let (field_rect, caret, texts) = inspect(&data, PanelKind::Player);
+    assert!((caret.expect("player empty caret").x - field_rect.x).abs() < 0.01);
+    assert!(texts.iter().any(|t| t == tr("Search apps")));
+
+    data.weather_card.edit = Some(TextBox::new());
+    let (field_rect, caret, texts) = inspect(&data, PanelKind::Weather);
+    assert!((caret.expect("weather empty caret").x - field_rect.x).abs() < 0.01);
+    assert!(texts.iter().any(|t| t == tr("City")));
+}
+
+#[test]
+fn disabled_popup_field_draws_no_caret() {
+    for initial in ["", "123"] {
+        let mut tb = TextBox::from_text(initial);
+        let mut session = Session::<Msg>::new();
+        let mut canvas = RecordingCanvas::new();
+        let bounds = Rect::new(0.0, 0.0, 200.0, 40.0);
+        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            ui.disabled(true, |ui| {
+                field(ui, Rect::new(10.0, 5.0, 180.0, 30.0), "Disabled", &mut tb, "Hint", TextStyle::new(13.0, 400));
+            });
+        });
+        assert!(!canvas
+            .ops
+            .iter()
+            .any(|op| matches!(op, echo_ui::DrawOp::FillRRect { rect, .. } if (rect.w - 1.5).abs() < 0.01)));
+    }
+}
+
+#[test]
+fn clicking_and_dragging_in_popup_field_moves_caret_to_nearest_character() {
+    use echo_ui::{Button, Point};
+
+    let run = |data: &mut BarData, kind: PanelKind, tb: fn(&BarData) -> &TextBox| {
+        let (w, h) = size(kind, data).expect("popup size");
+        let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+        let mut session = Session::new();
+        let paint_with = |session: &mut Session<Msg>, data: &mut BarData, input: &Input| {
+            let events = session.step(input);
+            let mut canvas = RecordingCanvas::new();
+            session.paint(&mut canvas, &Theme::dark(), 1.0, input, &events, bounds, |ui| {
+                super::super::view::panel_mut(ui, data, kind);
+            });
+            canvas.ops
+        };
+
+        paint_with(&mut session, data, &Input::default());
+        let field_rect = session.frame().hits.iter().find(|h| h.role == Role::Edit).expect("field hit").rect;
+
+        let p2 = Point::new(field_rect.x + 14.0, field_rect.center().y);
+        let ops = paint_with(&mut session, data, &Input::at(p2).press(Button::Left));
+        assert_eq!(tb(data).caret(), 2, "{kind:?}");
+        assert_eq!(tb(data).selection(), 2..2, "{kind:?}");
+        let caret_x = ops
+            .iter()
+            .find_map(|op| match op {
+                echo_ui::DrawOp::FillRRect { rect, .. } if (rect.w - 1.5).abs() < 0.01 => Some(rect.x),
+                _ => None,
+            })
+            .expect("caret rect");
+        assert!((caret_x - (field_rect.x + 13.0)).abs() < 0.01, "{kind:?}");
+        paint_with(&mut session, data, &Input::at(p2).release(Button::Left));
+        assert_eq!(tb(data).caret(), 2, "{kind:?}");
+
+        let p1 = Point::new(field_rect.x + 6.5, field_rect.center().y);
+        let p4 = Point::new(field_rect.x + 26.0, field_rect.center().y);
+        paint_with(&mut session, data, &Input::at(p1).press(Button::Left));
+        assert_eq!(tb(data).caret(), 1, "{kind:?}");
+        paint_with(&mut session, data, &Input::at(p4).hold(Button::Left));
+        assert_eq!(tb(data).selection(), 1..4, "{kind:?}");
+        paint_with(&mut session, data, &Input::at(p4).release(Button::Left));
+        assert_eq!(tb(data).selection(), 1..4, "{kind:?}");
+
+        let p3 = Point::new(field_rect.x + 20.0, field_rect.center().y);
+        paint_with(&mut session, data, &Input::at(p3).press(Button::Left).release(Button::Left));
+        assert_eq!(tb(data).caret(), 3, "{kind:?}");
+        assert_eq!(tb(data).selection(), 3..3, "{kind:?}");
+    };
+
+    let mut data = BarData { timer_custom: TextBox::from_text("12345"), ..Default::default() };
+    run(&mut data, PanelKind::Timer, |d| &d.timer_custom);
+
+    data.tools.calculator.input = TextBox::from_text("12345");
+    run(&mut data, PanelKind::Calculator, |d| &d.tools.calculator.input);
+
+    data.actions.player.apply(PlayerMsg::Other);
+    data.actions.player.query = TextBox::from_text("12345");
+    run(&mut data, PanelKind::Player, |d| &d.actions.player.query);
+
+    data.weather_card.edit = Some(TextBox::from_text("12345"));
+    run(&mut data, PanelKind::Weather, |d| d.weather_card.edit.as_ref().unwrap());
+}

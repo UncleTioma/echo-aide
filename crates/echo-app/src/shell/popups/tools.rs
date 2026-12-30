@@ -5,14 +5,14 @@ use crate::shell::{
     lucide::Icon,
     view::{BarData, Msg, PanelKind},
 };
-use echo_core::i18n::tr;
+use echo_core::{bar_tools::Calculator, i18n::tr};
 use echo_ui::{Rect, TextAlign, TextStyle, Ui};
 
-fn copy(ui: &mut Ui<Msg>, data: &BarData, r: Rect, value: &str) {
+fn copy(ui: &mut Ui<Msg>, copied: bool, r: Rect, value: &str) {
     let t = ui.theme();
-    let name = tr(if data.tools.copied { "Copied!" } else { "Copy result" });
+    let name = tr(if copied { "Copied!" } else { "Copy result" });
     ghost(ui, "copy", r, name, Msg::Tool(ToolMsg::Copy(value.into())));
-    crate::shell::lucide::draw(ui, if data.tools.copied { Icon::Check } else { Icon::Copy }, r, 14.0, t.text_dim);
+    crate::shell::lucide::draw(ui, if copied { Icon::Check } else { Icon::Copy }, r, 14.0, t.text_dim);
 }
 
 fn button(ui: &mut Ui<Msg>, name: &str, r: Rect, msg: ToolMsg) {
@@ -42,6 +42,15 @@ fn button(ui: &mut Ui<Msg>, name: &str, r: Rect, msg: ToolMsg) {
 }
 
 pub fn calculator(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut calc = Calculator { input: data.tools.calculator.input.clone() };
+    paint_calculator(ui, &mut calc, data.tools.copied, r);
+}
+
+pub fn calculator_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    paint_calculator(ui, &mut data.tools.calculator, data.tools.copied, r);
+}
+
+fn paint_calculator(ui: &mut Ui<Msg>, calc: &mut Calculator, copied: bool, r: Rect) {
     let t = ui.theme();
     let body = tool_header(ui, r, Icon::Calculator, tr("Calculator"), Msg::Tool(ToolMsg::Close));
     let card = Rect::new(body.x + 16.0, body.y + 16.0, body.w - 32.0, 112.0);
@@ -53,7 +62,7 @@ pub fn calculator(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         ui,
         input.inflate(-6.0),
         tr("Expression to calculate"),
-        &data.tools.calculator.input,
+        &mut calc.input,
         tr("Enter expression (e.g., 145 * 12 / 4)"),
         TextStyle::new(13.0, 400),
     );
@@ -66,7 +75,7 @@ pub fn calculator(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         t.text_dim,
         TextAlign::Start,
     );
-    let result = data.tools.calculator.result();
+    let result = calc.result();
     text(
         ui,
         result.as_deref().unwrap_or("—"),
@@ -77,7 +86,7 @@ pub fn calculator(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         TextAlign::End,
     );
     if let Some(result) = result {
-        copy(ui, data, Rect::new(card.right() - 38.0, card.y + 64.0, 28.0, 30.0), &result);
+        copy(ui, copied, Rect::new(card.right() - 38.0, card.y + 64.0, 28.0, 30.0), &result);
     }
     let keys = ["(", ")", "%", "C", "7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "0", ".", "sqrt", "+"];
     let w = (body.w - 50.0) / 4.0;

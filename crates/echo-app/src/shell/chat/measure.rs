@@ -70,8 +70,12 @@ impl Canvas for MeasureCanvas<'_> {
         if let Some(size) = self.widths.get(&key) {
             return *size;
         }
-        let size = echo_gfx::measure_text(self.dwrite, text, &text_style(style, TextAlign::Start), None)
-            .map_or_else(|_| self.record.measure_text(text, style), |m| Point::new(m.width, m.height));
+        let size = if text.is_empty() {
+            self.record.measure_text(text, style)
+        } else {
+            echo_gfx::measure_text(self.dwrite, text, &text_style(style, TextAlign::Start), None)
+                .map_or_else(|_| self.record.measure_text(text, style), |m| Point::new(m.width, m.height))
+        };
         if self.widths.len() >= 4096 {
             self.widths.clear();
         }
@@ -125,5 +129,23 @@ mod tests {
         c.pop_clip();
         c.fill_rrect(Rect::new(0.0, 500.0, 10.0, 10.0), 0.0, color);
         assert_eq!(visible_ops(c.ops).len(), 4);
+    }
+
+    #[test]
+    fn measure_canvas_measures_trailing_whitespace_empty_height_and_style_keys() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let mut widths = Widths::new();
+        let mut canvas = MeasureCanvas { record: RecordingCanvas::new(), dwrite: gfx.dwrite(), widths: &mut widths };
+        let base = TextStyle::new(14.0, 400);
+        assert!(canvas.measure_text("", &base).y > 0.0);
+        let plain = canvas.measure_text("hello", &base).x;
+        let spaced = canvas.measure_text("hello ", &base).x;
+        assert!(spaced > plain);
+        let bigger = canvas.measure_text("hello", &TextStyle::new(18.0, 400)).x;
+        let bold = canvas.measure_text("hello", &TextStyle::new(14.0, 700)).x;
+        let mono = canvas.measure_text("hello", &TextStyle { size: 14.0, weight: 400, mono: true }).x;
+        assert!(bigger > plain);
+        assert_ne!(mono, plain);
+        assert!(bold >= plain);
     }
 }
