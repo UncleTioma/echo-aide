@@ -1250,6 +1250,15 @@ impl Screen {
         }
     }
 
+    pub fn close_dismissible(&mut self) -> bool {
+        if self.dismissible() {
+            self.close_panel();
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn outside_click(&mut self, x: i32, y: i32, work: bool) -> bool {
         let hold = Hold { work: self.works(work), tray_menu: self.tray_menu };
         if !self.dismissible() || !popup_closes(FocusLoss::OutsideClick, hold) {
@@ -2378,8 +2387,7 @@ impl Screen {
                     changed |= PANEL;
                     self.actions.push(Msg::BarMenu(item));
                 }
-                Msg::PasswordPopup(super::popups::PasswordMsg::Close)
-                | Msg::FileSearch(super::popups::FileSearchMsg::Close) => {
+                Msg::PasswordPopup(super::popups::PasswordMsg::Close) => {
                     self.close_panel();
                     changed |= PANEL;
                 }
@@ -2391,7 +2399,6 @@ impl Screen {
                 | Msg::OpenUpdate
                 | Msg::Update(_)
                 | Msg::PasswordPopup(_)
-                | Msg::FileSearch(_)
                 | Msg::AskChat(_)
                 | Msg::TrayClick { .. }
                 | Msg::Layout(_)
@@ -2399,6 +2406,7 @@ impl Screen {
                 | Msg::OpenSettings
                 | Msg::OpenPowerSettings
                 | Msg::Clipboard { .. }
+                | Msg::Spotlight
                 | Msg::Card(_)
                 | Msg::PillClick(_)
                 | Msg::PillVoice

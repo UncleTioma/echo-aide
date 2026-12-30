@@ -206,10 +206,7 @@ pub(super) fn draw(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: R
     let t = ui.theme();
     match item.kind {
         ActionKind::Start => start_tile(ui, r),
-        ActionKind::Files => {
-            let ink = data.ink(PanelKind::FileSearch, t);
-            icon_button(ui, "files", r, Icon::Search, tr("File Search"), ink, Msg::Open(PanelKind::FileSearch))
-        }
+        ActionKind::Files => icon_button(ui, "files", r, Icon::Search, tr("Search"), t.icon, Msg::Spotlight),
         ActionKind::Terminal => {
             icon_button(ui, "terminal", r, Icon::Terminal, tr("Terminal"), t.icon, msg(ActionMsg::Terminal))
         }

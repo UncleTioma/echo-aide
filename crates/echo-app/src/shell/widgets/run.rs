@@ -707,7 +707,7 @@ mod settings_tests {
     }
 }
 
-/// The index behind the chat's file widget and the bar's search popup.
+/// The index behind the chat's file widget and Spotlight.
 pub(crate) fn file_index(dir: &std::path::Path) -> echo_platform::scan::files::FileIndexService {
     echo_platform::scan::files::FileIndexService::new(
         dir.join("files.idx"),

@@ -250,7 +250,6 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::Battery => "Battery",
         PanelKind::Timer => "Timer",
         PanelKind::Password => "Password Generator",
-        PanelKind::FileSearch => "File Search",
         PanelKind::Aliases => "Aliases",
         PanelKind::Recorder => "Recorder",
         PanelKind::Quick => "Quick panel",

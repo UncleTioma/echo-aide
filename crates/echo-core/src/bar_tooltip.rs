@@ -48,7 +48,7 @@ pub fn text(id: &str, variant: &str, f: &Facts) -> Option<String> {
     let readings = f.readings;
     let out: String = match id {
         "start" => tr_in("widget", "Start").into(),
-        "filesearch" => tr("File Search").into(),
+        "filesearch" => tr("Search").into(),
         "password" => tr("Password Generator").into(),
         "calculator" => tr("Calculator").into(),
         "clipboard" => tr("Clipboard history").into(),
@@ -194,7 +194,7 @@ mod tests {
     fn tool_buttons_say_their_names() {
         let f = Facts::default();
         assert_eq!(say("password", &f), "Password Generator");
-        assert_eq!(say("filesearch", &f), "File Search");
+        assert_eq!(say("filesearch", &f), "Search");
         assert_eq!(say("tray", &f), "Tray apps");
         assert_eq!(say("recycle_bin", &f), "Recycle Bin");
         assert_eq!(text("no-such-widget", "", &f), None);

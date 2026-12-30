@@ -40,7 +40,7 @@ Right-click an empty place on the bar and choose **Widgets…**. Most widgets ha
 |---|---|
 | Time | Clock with a calendar · Timer with Pomodoro |
 | Echo & AI | Echo pill · Aliases · Recorder · Claude and ChatGPT quotas |
-| Apps & Files | Start · Apps · Search files · Projects · Terminal · Recycle Bin |
+| Apps & Files | Start · Apps · Search · Projects · Terminal · Recycle Bin |
 | System | Echo Quick Settings · Quick Settings · Quick toggles · System Tray · Keyboard Layout · System Load · CPU, RAM and GPU usage (GPU: NVIDIA only) · Battery · Windows Theme |
 | Network | Network throughput · Ping · Speed test · Wi-Fi · Bluetooth · Hotspot · Airplane mode |
 | Audio & Media | Music, for any player · Volume |
@@ -99,7 +99,7 @@ The names of installed programs work as commands too: `/steam`.
 
 ## Search
 
-With the bar on, press `Win` or `Win+S`. Type the name of an app, a file, a Windows setting (`display`, `bluetooth`), a calculation (`12% of 3400`) or a web address.
+With the bar on, press `Win` or `Win+S`, or click **Search** on the bar. Type the name of an app, a file, a Windows setting (`display`, `bluetooth`), a calculation (`12% of 3400`) or a web address.
 
 `Enter` opens the selected line. `Shift+F10` shows other actions, such as running as administrator or showing the file in its folder.
 

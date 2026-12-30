@@ -641,6 +641,17 @@ impl App {
         }
     }
 
+    fn toggle_spotlight(&mut self, index: Option<usize>, requested: Instant) {
+        self.close_menus();
+        if self.screens.iter_mut().fold(false, |closed, s| s.close_dismissible() | closed) {
+            self.scheduler.mark(PANEL);
+        }
+        if let Some(s) = &mut self.spotlight {
+            let monitor = index.and_then(|i| self.screens.get(i)).map(Screen::monitor);
+            s.toggle(&self.gfx, &self.theme, requested, monitor);
+        }
+    }
+
     /// The focus went somewhere: popups close as in Echo 0.50.
     fn focus_moved(&mut self) {
         use echo_core::bar_focus::Front;
@@ -1603,10 +1614,6 @@ impl App {
                 self.popups.weather(msg, &mut self.data);
                 self.scheduler.mark(PANEL);
             }
-            Msg::FileSearch(msg) => {
-                self.popups.file_search(&msg, &mut self.data);
-                self.scheduler.mark(PANEL);
-            }
             Msg::AskChat(line) => {
                 if let Some(s) = self.screens.get_mut(index) {
                     s.close_panel();
@@ -1635,6 +1642,7 @@ impl App {
             Msg::Open(_) => {}
             Msg::Card(msg) => self.card_message(index, msg),
             Msg::Clipboard { shelf } => self.show_clipboard(shelf, Some(index)),
+            Msg::Spotlight => self.toggle_spotlight(Some(index), Instant::now()),
             Msg::PillClick(x) => self.click_pill(x),
             Msg::OpenUpdate => self.open_update(Some(popups::update::Shown::Offer)),
             Msg::Update(popups::update::UpdateMsg::Install) => updater::install(),
@@ -2042,9 +2050,6 @@ impl App {
             .or(self.data.edit.is_some().then_some(0))
             .or_else(|| self.screens.iter().position(Screen::bar_menu_open))
             .or_else(|| self.screens.iter().position(|s| s.tool_popup().is_some()));
-        if !self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::FileSearch)) {
-            self.popups.search_closed();
-        }
         if watch != self.quick_watch {
             if let Some(worker) = &self.quick {
                 if watch {
@@ -2056,6 +2061,8 @@ impl App {
         }
         let pill = self.pill.as_ref().is_some_and(|p| p.keyboard_wanted());
         let keyboard = if pill { Some(0) } else { keyboard };
+        // Keep WS_EX_NOACTIVATE on the bar while Spotlight is open so bar clicks do not steal focus.
+        let keyboard = if self.spotlight.as_ref().is_some_and(|s| s.visible) { None } else { keyboard };
         let caret = pill.then(|| self.data.ask_at.get().1);
         let mut refused = false;
         for (i, screen) in self.screens.iter_mut().enumerate() {
@@ -2100,7 +2107,7 @@ impl App {
             let paste = (ctrl && key == echo_ui::Key::Char('V'))
                 .then(|| echo_platform::screen::get_clipboard_text().ok().flatten())
                 .flatten();
-            match self.popups.key(kind, (key, shift, ctrl), paste.as_deref(), &mut self.data, &self.dir) {
+            match self.popups.key(kind, (key, shift, ctrl), paste.as_deref(), &mut self.data) {
                 KeyOutcome::Handled => {}
                 KeyOutcome::Send(msg) => self.action(index, msg),
                 KeyOutcome::Panel => {
@@ -2329,7 +2336,7 @@ impl Handler for App {
                     let t = s.popup_char(ch);
                     self.scheduler.mark(t);
                 } else if let Some(kind) = self.screens.iter().find_map(Screen::tool_popup) {
-                    self.popups.typed(kind, ch, &mut self.data, &self.dir);
+                    self.popups.typed(kind, ch, &mut self.data);
                     self.scheduler.mark(PANEL);
                 } else {
                     self.data.quick.typed(ch.encode_utf8(&mut [0; 4]));
@@ -2376,12 +2383,7 @@ impl Handler for App {
                 self.close_menus();
                 self.open_chat(anchor, toggle);
             }
-            Event::SpotlightToggle(requested) => {
-                self.close_menus();
-                if let Some(s) = &mut self.spotlight {
-                    s.toggle(&self.gfx, &self.theme, requested);
-                }
-            }
+            Event::SpotlightToggle(requested) => self.toggle_spotlight(None, requested),
             Event::ClipboardShow { shelf } => self.show_clipboard(shelf, None),
             Event::PillInputToggle => self.text_hotkey(),
             Event::VoiceToggle => {
@@ -2492,9 +2494,6 @@ impl Handler for App {
                         }
                     }
                     None => {}
-                }
-                if self.popups.receive(&mut self.data) {
-                    self.scheduler.mark(PANEL);
                 }
                 self.receive_player();
                 if self.actions.receive(&mut self.data.actions, &mut self.data.images) {

@@ -1,4 +1,4 @@
-//! Bar widget popups (timer, password, file search, calendar): state, behaviour and shared drawing.
+//! Bar widget popups (timer, password, calendar): state, behaviour and shared drawing.
 
 mod battery;
 mod calendar;
@@ -9,7 +9,6 @@ mod password;
 mod player;
 mod projects;
 mod recorder;
-mod search;
 mod sysload;
 mod timer;
 mod tools;
@@ -18,7 +17,6 @@ pub mod update;
 pub mod weather;
 pub use tools::panel as tools_panel;
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub use battery::battery_panel;
@@ -35,7 +33,6 @@ pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, Sp
 pub use password::{password_panel, slider_msg, PasswordMsg};
 pub use player::{player_panel, PlayerCard, PlayerMsg};
 pub use recorder::{recorder_panel, recorder_panel_size};
-pub use search::{search_panel, FileHitRow, FileSearchMsg, FileSearchState};
 pub use sysload::system_load_panel;
 pub use timer::timer_panel;
 pub use weather::{weather_panel, WeatherMsg};
@@ -56,7 +53,6 @@ pub fn is_popup(kind: PanelKind) -> bool {
             | PanelKind::Calendar
             | PanelKind::Timer
             | PanelKind::Password
-            | PanelKind::FileSearch
             | PanelKind::Calculator
             | PanelKind::IpCalc
             | PanelKind::Projects
@@ -88,7 +84,6 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
         PanelKind::Calendar => Some(calendar::SIZE),
         PanelKind::Timer => Some(timer::size(data)),
         PanelKind::Password => Some(password::size(data)),
-        PanelKind::FileSearch => Some(search::size(data)),
         PanelKind::Recorder => Some(recorder::recorder_panel_size(&data.actions)),
         PanelKind::Weather => Some(weather::size(&data.weather_card)),
         PanelKind::Quota(i) => Some(super::quota_view::size(data, usize::from(i).min(2))),
@@ -152,7 +147,6 @@ pub enum KeyOutcome {
 /// Behaviour behind the popups; the state they show lives in `BarData`.
 #[derive(Default)]
 pub struct Popups {
-    search: search::Searcher,
     city: weather::CityCheck,
     copied_until: Option<Instant>,
 }
@@ -173,7 +167,6 @@ impl Popups {
                 self.copied_until = None;
                 password::regenerate(data);
             }
-            PanelKind::FileSearch => data.file_search.reset(),
             PanelKind::Weather => {
                 data.weather_card = weather::Card { now: data.weather_card.now.take(), ..Default::default() };
             }
@@ -212,17 +205,12 @@ impl Popups {
         }
     }
 
-    pub fn file_search(&mut self, msg: &FileSearchMsg, data: &mut BarData) {
-        search::apply(msg, data);
-    }
-
     pub fn key(
         &mut self,
         kind: PanelKind,
         (key, shift, ctrl): (Key, bool, bool),
         paste: Option<&str>,
         data: &mut BarData,
-        dir: &Path,
     ) -> KeyOutcome {
         match kind {
             PanelKind::Timer if key == Key::Enter => match custom_secs(data.timer_custom.text()) {
@@ -232,9 +220,6 @@ impl Popups {
                 }
                 None => KeyOutcome::Panel,
             },
-            PanelKind::FileSearch if key == Key::Enter && !data.file_search.results.is_empty() => {
-                KeyOutcome::Send(Msg::FileSearch(FileSearchMsg::Open(0)))
-            }
             PanelKind::Weather if key == Key::Enter && data.weather_card.edit.is_some() => {
                 KeyOutcome::Send(Msg::Weather(WeatherMsg::Save))
             }
@@ -260,18 +245,12 @@ impl Popups {
                 edit_key(&mut data.timer_custom, key, shift, ctrl, paste);
                 KeyOutcome::Handled
             }
-            PanelKind::FileSearch => {
-                if edit_key(&mut data.file_search.query, key, shift, ctrl, paste) {
-                    self.search.query(data, dir);
-                }
-                KeyOutcome::Handled
-            }
             _ if key == Key::Space => KeyOutcome::Panel,
             _ => KeyOutcome::Handled,
         }
     }
 
-    pub fn typed(&mut self, kind: PanelKind, ch: char, data: &mut BarData, dir: &Path) {
+    pub fn typed(&mut self, kind: PanelKind, ch: char, data: &mut BarData) {
         if ch.is_control() {
             return;
         }
@@ -285,16 +264,8 @@ impl Popups {
             PanelKind::Player => data.actions.player.typed(&text),
             PanelKind::Timer => drop(data.timer_custom.insert(&text)),
             PanelKind::Weather => drop(weather::typed(&mut data.weather_card, &text)),
-            PanelKind::FileSearch if data.file_search.query.insert(&text) == Changed::Text => {
-                self.search.query(data, dir)
-            }
             _ => {}
         }
-    }
-
-    /// Search results that arrived from the worker.
-    pub fn receive(&mut self, data: &mut BarData) -> bool {
-        self.search.receive(data)
     }
 
     /// Takes "Copied!" back once its time is over.
@@ -308,11 +279,6 @@ impl Popups {
 
     pub fn next_wake(&self) -> Option<Duration> {
         self.copied_until.map(|at| at.saturating_duration_since(Instant::now()))
-    }
-
-    /// No search popup is open: the worker and its file index are dropped.
-    pub fn search_closed(&mut self) {
-        self.search = Default::default();
     }
 }
 

@@ -490,17 +490,6 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             }
             Some(PanelKind::Projects)
         }
-        "popup-search" => Some(PanelKind::FileSearch),
-        "popup-search-results" => {
-            data.file_search.query.insert("report");
-            data.file_search.results = ["report.pdf", "report-2026.xlsx"]
-                .map(|name| super::popups::FileHitRow {
-                    name: name.into(),
-                    path: format!(r"C:\Users\you\Documents\{name}"),
-                })
-                .into();
-            Some(PanelKind::FileSearch)
-        }
         "popup-calendar" => {
             data.system.date = (2026, 12, 26, 6);
             Some(PanelKind::Calendar)

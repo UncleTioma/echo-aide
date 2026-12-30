@@ -59,7 +59,7 @@ Quick settings hold Wi-Fi, Bluetooth, hotspot, airplane mode, sound output, proj
 
 ### Search
 
-With the bar on, `Win` or `Win+S` opens Spotlight: one field for apps, files, commands, Windows settings, calculations and web addresses.
+With the bar on, `Win`, `Win+S` or the search button on the bar opens Spotlight: one field for apps, files, commands, Windows settings, calculations and web addresses.
 
 ![Spotlight with an app, a folder and a file found by one word](docs/images/spotlight.png)
 
