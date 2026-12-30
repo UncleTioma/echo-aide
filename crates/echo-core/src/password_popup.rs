@@ -4,8 +4,10 @@ use crate::widgets::password::{
     generate_passphrase, generate_password, PassMode, PassPreset, PassphraseOptions, PasswordOptions,
 };
 
-/// The current result plus the four shown under "Recently generated".
-const HISTORY: usize = 5;
+/// Rows shown under "Recently generated".
+pub const HISTORY_ROWS: usize = 4;
+/// The current result plus the rows shown under "Recently generated".
+const HISTORY: usize = HISTORY_ROWS + 1;
 /// Separator value and its English label, in the order of the old select.
 pub const SEPARATORS: [(&str, &str); 5] =
     [("-", "Hyphen (-)"), ("_", "Underscore (_)"), (".", "Dot (.)"), (" ", "Space ( )"), ("", "No separator")];
@@ -31,17 +33,44 @@ pub struct PasswordPopup {
     pub current: String,
     pub copied: bool,
     pub history: Vec<String>,
+    sliding: bool,
 }
 
 impl PasswordPopup {
+    /// Resets the options for a new opening while keeping recent passwords.
+    /// Kept in memory only, never written to disk, gone when Echo exits.
+    pub fn reopen(&mut self) {
+        *self = Self { history: std::mem::take(&mut self.history), ..Default::default() };
+    }
+
     /// Replaces the shown password; `random` should hold 256 bytes of system randomness.
     pub fn regenerate(&mut self, random: &[u8]) {
+        self.generate(random, false);
+    }
+
+    /// Dragging the slider fires at every step; replace the drag's own entry so earlier ones survive.
+    pub fn regenerate_sliding(&mut self, random: &[u8]) {
+        self.generate(random, true);
+    }
+
+    /// Ends the drag run so later dragging keeps the copied password even after `copied` expires.
+    pub fn mark_copied(&mut self) {
+        self.copied = true;
+        self.sliding = false;
+    }
+
+    fn generate(&mut self, random: &[u8], sliding: bool) {
         let next = match self.mode {
             PassMode::Password => generate_password(random, &self.pass),
             PassMode::Passphrase => generate_passphrase(random, &self.phrase),
         };
         let Some(next) = next else { return };
+        let replace = sliding && self.sliding;
+        self.sliding = sliding;
         self.copied = false;
+        if replace && !self.history.is_empty() {
+            self.history.remove(0);
+        }
         self.history.retain(|h| h != &next);
         self.history.insert(0, next.clone());
         self.history.truncate(HISTORY);
@@ -133,9 +162,10 @@ mod tests {
     fn no_randomness_keeps_the_old_password() {
         let mut p = PasswordPopup::default();
         p.regenerate(&bytes(1));
-        let before = p.current.clone();
+        let before = p.history.clone();
         p.regenerate(&[]);
-        assert_eq!(p.current, before);
+        p.regenerate_sliding(&[]);
+        assert_eq!((&p.current, &p.history), (&before[0], &before));
     }
 
     #[test]
@@ -162,5 +192,77 @@ mod tests {
             p.next_separator();
         }
         assert_eq!((p.phrase.separator.as_str(), p.separator_label()), ("-", "Hyphen (-)"));
+    }
+
+    #[test]
+    fn reopen_keeps_history_and_resets_options() {
+        let mut p = PasswordPopup { mode: PassMode::Passphrase, ..Default::default() };
+        p.preset(PassPreset::Pin);
+        p.regenerate(&bytes(1));
+        p.regenerate_sliding(&bytes(2));
+        p.copied = true;
+        let prev = p.current.clone();
+        let kept = p.history.clone();
+
+        p.reopen();
+        assert_eq!((p.mode, p.pass.length, p.copied, p.sliding), (PassMode::Password, 16, false, false));
+        assert!(p.current.is_empty());
+        assert_eq!(p.history, kept);
+
+        p.regenerate(&bytes(3));
+        assert_eq!((&p.history[0], &p.history[1]), (&p.current, &prev));
+    }
+
+    #[test]
+    fn drag_adds_one_entry_and_keeps_earlier_ones() {
+        let mut p = PasswordPopup::default();
+        p.regenerate(&bytes(1));
+        p.regenerate(&bytes(2));
+        let earlier = p.history.clone();
+
+        for step in 0..10 {
+            p.pass.length = 8 + step;
+            p.regenerate_sliding(&bytes(10 + step as u8));
+        }
+
+        assert_eq!((p.history.len(), &p.history[0], &p.history[1..]), (earlier.len() + 1, &p.current, &earlier[..]));
+    }
+
+    #[test]
+    fn copied_password_during_drag_is_kept() {
+        let mut p = PasswordPopup::default();
+        p.regenerate(&bytes(1));
+        p.pass.length = 10;
+        p.regenerate_sliding(&bytes(2));
+        p.pass.length = 12;
+        p.regenerate_sliding(&bytes(3));
+        let mid = p.current.clone();
+        p.mark_copied();
+        p.copied = false;
+
+        p.pass.length = 14;
+        p.regenerate_sliding(&bytes(4));
+        p.pass.length = 16;
+        p.regenerate_sliding(&bytes(5));
+
+        assert!(!p.copied);
+        assert_eq!((&p.history[0], &p.history[1]), (&p.current, &mid));
+    }
+
+    #[test]
+    fn two_drags_with_regenerate_between_add_separate_entries() {
+        let mut p = PasswordPopup::default();
+        p.regenerate_sliding(&bytes(1));
+        p.regenerate_sliding(&bytes(2));
+        let drag1 = p.current.clone();
+
+        p.regenerate(&bytes(3));
+        let plain = p.current.clone();
+
+        p.regenerate_sliding(&bytes(4));
+        p.regenerate_sliding(&bytes(5));
+        let drag2 = p.current.clone();
+
+        assert_eq!(p.history, [drag2, plain, drag1]);
     }
 }

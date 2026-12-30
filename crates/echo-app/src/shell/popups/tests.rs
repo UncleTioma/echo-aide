@@ -6,10 +6,6 @@ use crate::shell::bar_tools::ToolMsg;
 
 use super::*;
 
-fn dir() -> std::path::PathBuf {
-    std::env::temp_dir().join("echo-popups-test")
-}
-
 fn frame(data: &BarData, kind: PanelKind) -> echo_ui::Frame<Msg> {
     let (w, h) = size(kind, data).expect("a popup kind");
     let mut session = Session::new();
@@ -39,12 +35,12 @@ fn enter_starts_the_typed_timer_once() {
     let (mut popups, mut data) = (Popups::default(), BarData::default());
     popups.opened(PanelKind::Timer, &mut data);
     for ch in "12".chars() {
-        popups.typed(PanelKind::Timer, ch, &mut data, &dir());
+        popups.typed(PanelKind::Timer, ch, &mut data);
     }
     let enter = (Key::Enter, false, false);
-    let sent = popups.key(PanelKind::Timer, enter, None, &mut data, &dir());
+    let sent = popups.key(PanelKind::Timer, enter, None, &mut data);
     assert_eq!(sent, KeyOutcome::Send(Msg::Action(ActionMsg::CustomTimer(720))));
-    assert_eq!(popups.key(PanelKind::Timer, enter, None, &mut data, &dir()), KeyOutcome::Panel);
+    assert_eq!(popups.key(PanelKind::Timer, enter, None, &mut data), KeyOutcome::Panel);
 }
 
 #[test]
@@ -59,7 +55,6 @@ fn every_popup_offers_its_controls() {
     }
     assert!(actions(&data, PanelKind::Timer).contains(&Msg::Action(ActionMsg::PomodoroSkip)));
     assert!(actions(&data, PanelKind::Calendar).contains(&Msg::CalendarShift(1)));
-    assert!(actions(&data, PanelKind::FileSearch).contains(&Msg::FileSearch(FileSearchMsg::Close)));
 }
 
 #[test]
@@ -88,6 +83,28 @@ fn password_messages_change_the_result() {
 }
 
 #[test]
+fn password_popup_keeps_its_size_and_remembers_history_across_reopen() {
+    let (mut popups, mut data) = (Popups::default(), BarData::default());
+    popups.opened(PanelKind::Password, &mut data);
+    let initial_size = size(PanelKind::Password, &data);
+    let any_copy_history = |data: &BarData| {
+        actions(data, PanelKind::Password).iter().any(|m| matches!(m, Msg::PasswordPopup(PasswordMsg::CopyHistory(_))))
+    };
+    assert!(!any_copy_history(&data));
+
+    for _ in 0..6 {
+        popups.password(PasswordMsg::Refresh, &mut data);
+        assert_eq!(size(PanelKind::Password, &data), initial_size);
+    }
+
+    let previous = data.password.current.clone();
+    popups.opened(PanelKind::Password, &mut data);
+    assert_eq!(size(PanelKind::Password, &data), initial_size);
+    assert_eq!(data.password.history.get(1), Some(&previous));
+    assert!(actions(&data, PanelKind::Password).contains(&Msg::PasswordPopup(PasswordMsg::CopyHistory(1))));
+}
+
+#[test]
 fn calendar_moves_from_today_and_reopens_on_it() {
     let (mut popups, mut data) = (Popups::default(), BarData::default());
     data.system.date = (2026, 12, 26, 6);
@@ -95,21 +112,6 @@ fn calendar_moves_from_today_and_reopens_on_it() {
     assert_eq!(data.calendar.resolved(data.system.date), (2027, 1));
     popups.opened(PanelKind::Calendar, &mut data);
     assert_eq!(data.calendar.resolved(data.system.date), (2026, 12));
-}
-
-#[test]
-fn search_card_grows_with_results_and_shrinks_on_reopen() {
-    let (mut popups, mut data) = (Popups::default(), BarData::default());
-    let empty = size(PanelKind::FileSearch, &data);
-    data.file_search.query.insert("plan");
-    data.file_search.results = vec![FileHitRow { name: "plan.md".into(), path: r"C:\plan.md".into() }];
-    assert!(size(PanelKind::FileSearch, &data) > empty);
-    assert!(actions(&data, PanelKind::FileSearch).contains(&Msg::FileSearch(FileSearchMsg::Reveal(0))));
-    let enter = (Key::Enter, false, false);
-    let sent = popups.key(PanelKind::FileSearch, enter, None, &mut data, &dir());
-    assert_eq!(sent, KeyOutcome::Send(Msg::FileSearch(FileSearchMsg::Open(0))));
-    popups.opened(PanelKind::FileSearch, &mut data);
-    assert_eq!(size(PanelKind::FileSearch, &data), empty);
 }
 
 #[test]
@@ -136,12 +138,12 @@ fn bar_buttons_have_tooltips_and_light_up_while_their_popup_is_open() {
     };
     let (frame, closed) = paint(&data);
     let tips: Vec<_> = frame.hits.iter().filter_map(|h| h.tooltip.as_deref()).collect();
-    for tip in ["File Search", "Password Generator", "Tray apps", "Calendar"] {
+    for tip in ["Search", "Password Generator", "Tray apps", "Calendar"] {
         assert!(tips.contains(&tip), "{tip} in {tips:?}");
     }
     // A widget that is not clickable has one too.
     assert!(tips.iter().any(|t| t.starts_with("CPU usage")), "{tips:?}");
-    for kind in [PanelKind::FileSearch, PanelKind::Password, PanelKind::Tray] {
+    for kind in [PanelKind::Password, PanelKind::Tray] {
         data.actions.open = Some(kind);
         assert_ne!(paint(&data).1, closed, "{kind:?}");
     }
@@ -364,10 +366,10 @@ fn arrows_move_the_track_five_seconds() {
     let (mut popups, mut data) = (Popups::default(), playing(true));
     let seek = |at| KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))));
     for (key, at) in [(Key::Right, 105_000), (Key::Left, 95_000), (Key::Home, 0), (Key::End, 200_000)] {
-        assert_eq!(popups.key(PanelKind::Music, (key, false, false), None, &mut data, &dir()), seek(at));
+        assert_eq!(popups.key(PanelKind::Music, (key, false, false), None, &mut data), seek(at));
     }
     let mut data = playing(false);
-    assert_eq!(popups.key(PanelKind::Music, (Key::Right, false, false), None, &mut data, &dir()), KeyOutcome::Handled);
+    assert_eq!(popups.key(PanelKind::Music, (Key::Right, false, false), None, &mut data), KeyOutcome::Handled);
 }
 
 #[test]
@@ -473,41 +475,41 @@ fn the_player_chooser_works_from_the_keyboard() {
     let kind = PanelKind::Player;
     let key = |k| (k, false, false);
     let pick = |i| KeyOutcome::Send(Msg::Player(PlayerMsg::Pick(i)));
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), KeyOutcome::Panel);
-    popups.key(kind, key(Key::Down), None, &mut data, &dir());
-    popups.key(kind, key(Key::Down), None, &mut data, &dir());
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), pick(1));
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
+    popups.key(kind, key(Key::Down), None, &mut data);
+    popups.key(kind, key(Key::Down), None, &mut data);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), pick(1));
     // "Don't open anything" is the last row, with players and without.
     for _ in 0..9 {
-        popups.key(kind, key(Key::Down), None, &mut data, &dir());
+        popups.key(kind, key(Key::Down), None, &mut data);
     }
     let nothing = KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing));
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), nothing);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
     // Picked while the players were still looked for: the row under it is another one now.
     let (found, apps) = (data.actions.player.found.take().unwrap(), data.actions.player.apps.clone());
-    popups.key(kind, key(Key::Down), None, &mut data, &dir());
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), nothing);
+    popups.key(kind, key(Key::Down), None, &mut data);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
     data.actions.player.loaded(found, apps);
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), KeyOutcome::Panel);
-    popups.key(kind, key(Key::Down), None, &mut data, &dir());
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
+    popups.key(kind, key(Key::Down), None, &mut data);
     // After Tab, Enter belongs to the focused button.
-    popups.key(kind, key(Key::Tab), None, &mut data, &dir());
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), KeyOutcome::Panel);
+    popups.key(kind, key(Key::Tab), None, &mut data);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
 
     data.actions.player.apply(PlayerMsg::Other);
     assert_eq!(names(&data).len(), 7, "the rest by the wheel");
     data.actions.player.apply(PlayerMsg::Wheel(9.0));
     assert_eq!(names(&data).last().map(String::as_str), Some("Terminal"));
     for ch in "note".chars() {
-        popups.typed(kind, ch, &mut data, &dir());
+        popups.typed(kind, ch, &mut data);
     }
     assert_eq!(names(&data), ["Notepad"]);
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), pick(0));
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), pick(0));
     let picked = crate::shell::music_player::picked(&data.actions.player, PlayerMsg::Pick(0));
     assert_eq!(picked.unwrap().name, "Notepad");
-    popups.typed(kind, 'x', &mut data, &dir());
+    popups.typed(kind, 'x', &mut data);
     assert!(names(&data).is_empty());
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data, &dir()), KeyOutcome::Panel);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
     // Escape goes back first, then closes.
     assert!(popups.escape(kind, &mut data) && !popups.escape(kind, &mut data));
     assert_eq!(names(&data).len(), 5);

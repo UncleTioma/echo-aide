@@ -562,6 +562,18 @@ impl Widget {
         }
     }
 
+    /// Runs inside this panel, so closing would lose it.
+    pub fn runs_here(&self) -> bool {
+        match self {
+            Widget::Stopwatch { watch } => watch.running,
+            Widget::Terminal { status, .. } => *status == TermStatus::Running,
+            Widget::Workflow { run, progress, confirm, .. } => {
+                matches!(run, Some((_, Load::Loading))) || progress.is_some() || confirm.is_some()
+            }
+            _ => false,
+        }
+    }
+
     /// A widget read back from disk has no worker any more.
     pub fn settle(&mut self) {
         let gone = || tr("Interrupted").to_string();

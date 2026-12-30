@@ -2,7 +2,7 @@
 
 use echo_core::{
     i18n::{self, tr, Language},
-    password_popup::Toggle,
+    password_popup::{Toggle, HISTORY_ROWS},
     widgets::password::{PassMode, PassPreset},
 };
 use echo_platform::warn;
@@ -34,7 +34,12 @@ pub fn slider_msg(name: &str, frac: f32) -> Option<Msg> {
 }
 
 pub fn regenerate(data: &mut BarData) {
+    generate(data, false);
+}
+
+fn generate(data: &mut BarData, sliding: bool) {
     match bar_metrics::random_bytes::<256>() {
+        Some(bytes) if sliding => data.password.regenerate_sliding(&bytes),
         Some(bytes) => data.password.regenerate(&bytes),
         None => warn!("password: no system randomness"),
     }
@@ -43,6 +48,7 @@ pub fn regenerate(data: &mut BarData) {
 /// Returns true when something was copied.
 pub fn apply(msg: PasswordMsg, data: &mut BarData) -> bool {
     let p = &mut data.password;
+    let mut sliding = false;
     match msg {
         PasswordMsg::Copy => return copy(data, None),
         PasswordMsg::CopyHistory(i) => return copy(data, Some(i)),
@@ -57,10 +63,11 @@ pub fn apply(msg: PasswordMsg, data: &mut BarData) -> bool {
             if !p.slide(f32::from(at) / 1000.0) {
                 return false;
             }
+            sliding = true;
         }
         PasswordMsg::NextSeparator => p.next_separator(),
     }
-    regenerate(data);
+    generate(data, sliding);
     false
 }
 
@@ -77,13 +84,8 @@ fn copy(data: &mut BarData, history: Option<usize>) -> bool {
             return false;
         }
     }
-    p.copied = true;
+    p.mark_copied();
     true
-}
-
-/// History entries listed under the options (the newest one is the shown password).
-fn listed(data: &BarData) -> usize {
-    data.password.history.len().saturating_sub(1).min(4)
 }
 
 pub fn size(data: &BarData) -> (i32, i32) {
@@ -91,8 +93,7 @@ pub fn size(data: &BarData) -> (i32, i32) {
         PassMode::Password => 443,
         PassMode::Passphrase => 355,
     };
-    let history = listed(data) as i32;
-    (WIDTH, if history > 0 { base + 48 + history * 26 } else { base })
+    (WIDTH, base + 48 + HISTORY_ROWS as i32 * 26)
 }
 
 /// Colours the old popup had beyond the theme's.
@@ -127,9 +128,7 @@ pub fn password_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         words(ui, data, &ink, Rect::new(x, y, w, 136.0));
         y += 152.0;
     }
-    if listed(data) > 0 {
-        history(ui, data, &ink, Rect::new(x, y, w, 32.0 + listed(data) as f32 * 26.0));
-    }
+    history(ui, data, &ink, Rect::new(x, y, w, 32.0 + HISTORY_ROWS as f32 * 26.0));
 }
 
 fn card(ui: &mut Ui<Msg>, r: Rect, radius: f32, fill: Color) {
@@ -327,10 +326,11 @@ fn history(ui: &mut Ui<Msg>, data: &BarData, ink: &Ink, r: Rect) {
     let title = Rect::new(r.x + 12.0, r.y + 7.0, r.w - 24.0, 16.0);
     text(ui, tr("Recently generated:"), title, 10.0, 600, t.text_dim, TextAlign::Start);
     let style = TextStyle { size: 11.0, weight: 400, mono: true };
-    for (i, item) in data.password.history.iter().enumerate().skip(1).take(4) {
+    for i in 1..=HISTORY_ROWS {
         let row = Rect::new(r.x + 12.0, r.y + 26.0 + (i - 1) as f32 * 26.0, r.w - 24.0, 22.0);
+        ui.fill(row, 4.0, t.fill);
+        let Some(item) = data.password.history.get(i) else { continue };
         ui.with_id(&("history", i), |ui| {
-            ui.fill(row, 4.0, t.fill);
             let item_r = Rect::new(row.x + 8.0, row.y, row.w - 34.0, row.h);
             ui.draw_text(item, item_r, &style, t.text_dim, Default::default());
             let at = Rect::new(row.right() - 22.0, row.y + 1.0, 20.0, 20.0);

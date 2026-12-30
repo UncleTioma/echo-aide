@@ -1250,6 +1250,15 @@ impl Screen {
         }
     }
 
+    pub fn close_dismissible(&mut self) -> bool {
+        if self.dismissible() {
+            self.close_panel();
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn outside_click(&mut self, x: i32, y: i32, work: bool) -> bool {
         let hold = Hold { work: self.works(work), tray_menu: self.tray_menu };
         if !self.dismissible() || !popup_closes(FocusLoss::OutsideClick, hold) {
@@ -1894,18 +1903,20 @@ impl Screen {
                     }
                 }
                 let pos = self.page as f32;
-                let mut extent = (1, 0.0);
+                let mut extent = None;
                 let result = self.bar.paint(cx, scale, |ui, data| {
-                    extent = view::bar(ui, data, vertical, scroll, pos);
+                    extent = Some(view::bar(ui, data, vertical, scroll, pos));
                     false
                 });
                 self.music_at = cx.data.actions.music_at.take();
                 self.update = cx.data.pill.update_available;
-                let page_count = extent.0;
-                self.max_scroll = extent.1;
-                self.scroll = self.scroll.min(f64::from(extent.1));
-                self.page_count = page_count;
-                self.page = self.page.min(page_count - 1);
+                // A hidden bar skips the view closure, so keep the page and scroll where they are.
+                if let Some((page_count, max_scroll)) = extent {
+                    self.max_scroll = max_scroll;
+                    self.scroll = self.scroll.min(f64::from(max_scroll));
+                    self.page_count = page_count;
+                    self.page = self.page.min(page_count - 1);
+                }
                 self.motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
                 result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in())
             }
@@ -2376,8 +2387,7 @@ impl Screen {
                     changed |= PANEL;
                     self.actions.push(Msg::BarMenu(item));
                 }
-                Msg::PasswordPopup(super::popups::PasswordMsg::Close)
-                | Msg::FileSearch(super::popups::FileSearchMsg::Close) => {
+                Msg::PasswordPopup(super::popups::PasswordMsg::Close) => {
                     self.close_panel();
                     changed |= PANEL;
                 }
@@ -2389,7 +2399,6 @@ impl Screen {
                 | Msg::OpenUpdate
                 | Msg::Update(_)
                 | Msg::PasswordPopup(_)
-                | Msg::FileSearch(_)
                 | Msg::AskChat(_)
                 | Msg::TrayClick { .. }
                 | Msg::Layout(_)
@@ -2397,6 +2406,7 @@ impl Screen {
                 | Msg::OpenSettings
                 | Msg::OpenPowerSettings
                 | Msg::Clipboard { .. }
+                | Msg::Spotlight
                 | Msg::Card(_)
                 | Msg::PillClick(_)
                 | Msg::PillVoice

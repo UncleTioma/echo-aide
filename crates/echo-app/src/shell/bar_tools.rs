@@ -936,10 +936,9 @@ mod tests {
             assert_eq!(ids.len(), session.frame().hits.len(), "duplicate controls in {kind:?}");
             assert!(session.frame().hits.iter().any(|h| h.action == Some(Msg::Tool(ToolMsg::Close))));
         }
-        let dir = std::env::temp_dir().join("echo-bar-tools-headless");
         popups.opened(PanelKind::Calculator, &mut data);
         for ch in "2+2".chars() {
-            popups.typed(PanelKind::Calculator, ch, &mut data, &dir);
+            popups.typed(PanelKind::Calculator, ch, &mut data);
         }
         assert_eq!(data.tools.calculator.result().as_deref(), Some("4"));
         popups.opened(PanelKind::Calculator, &mut data);

@@ -2,7 +2,7 @@
 use super::actions_view::{self, ActionMsg, ActionsData};
 use super::feature_marks as marks;
 use super::lucide::{self, Icon};
-use super::popups::{self, CalendarState, FileSearchMsg, FileSearchState, PasswordMsg};
+use super::popups::{self, CalendarState, PasswordMsg};
 use super::quick_view::{self, QuickData, QuickMsg};
 use echo_core::{
     bar_edit::edit::{EditMsg, EditState},
@@ -47,7 +47,6 @@ pub enum PanelKind {
     Battery,
     Timer,
     Password,
-    FileSearch,
     Aliases,
     Recorder,
     Quick,
@@ -93,7 +92,6 @@ pub enum Msg {
     CalendarShift(i32),
     PasswordPopup(PasswordMsg),
     Quota(super::quota_view::QuotaMsg),
-    FileSearch(FileSearchMsg),
     Weather(popups::WeatherMsg),
     /// The idle music widget and its chooser.
     Player(popups::PlayerMsg),
@@ -121,6 +119,8 @@ pub enum Msg {
     Clipboard {
         shelf: bool,
     },
+    /// The search button on the bar.
+    Spotlight,
     /// Opens the update card.
     OpenUpdate,
     Update(popups::update::UpdateMsg),
@@ -168,7 +168,6 @@ pub struct BarData {
     pub calendar: CalendarState,
     pub timer_custom: TextBox,
     pub password: PasswordPopup,
-    pub file_search: FileSearchState,
     pub menu: Option<super::app_buttons::AppMenu>,
     pub app_drop: Option<usize>,
     pub media_window: Option<u64>,
@@ -228,7 +227,6 @@ impl Default for BarData {
             calendar: CalendarState::default(),
             timer_custom: TextBox::default(),
             password: PasswordPopup::default(),
-            file_search: FileSearchState::default(),
             menu: None,
             app_drop: None,
             media_window: None,
@@ -647,7 +645,6 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
         PanelKind::Card => super::clip::pill::panel(ui, data, r),
         PanelKind::Timer => popups::timer_panel(ui, data, r),
         PanelKind::Password => popups::password_panel(ui, data, r),
-        PanelKind::FileSearch => popups::search_panel(ui, data, r),
         PanelKind::Aliases => actions_view::aliases_panel(ui, &data.actions, r),
         PanelKind::Recorder => actions_view::recorder_panel(ui, &data.actions, r),
         PanelKind::Weather => popups::weather_panel(ui, data, r),
@@ -950,5 +947,19 @@ mod tests {
 
         data.pill.error = None;
         assert_eq!(texts(&pill_only(&data).1), vec!["weather"]);
+    }
+
+    #[test]
+    fn search_button_toggles_spotlight_with_search_labels() {
+        let mut data = super::super::render::sample_data();
+        data.layout.entries = vec![echo_core::settings::BarEntry {
+            id: "filesearch".into(),
+            r#type: "widget".into(),
+            ..Default::default()
+        }];
+        let (f, _) = frame(&data, 1100.0);
+        let hit = f.hits.iter().find(|h| h.action == Some(Msg::Spotlight)).unwrap();
+        assert_eq!(hit.name, "Search");
+        assert_eq!(hit.tooltip.as_deref(), Some("Search"));
     }
 }

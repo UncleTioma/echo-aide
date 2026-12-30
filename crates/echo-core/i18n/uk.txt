@@ -422,7 +422,6 @@ See the attached files.	Дивись прикріплені файли.
 Continue exactly from where you stopped, without repeating anything.	Продовж точно з того місця, де зупинився, нічого не повторюючи.
 # Bar action widgets
 Start menu	Пуск
-Search files	Пошук файлів
 Terminal	Термінал
 Music	Музика
 
@@ -868,7 +867,7 @@ Gemini Quota	Квота Gemini
 Used Antigravity model quotas	Використані квоти моделей Antigravity
 Windows Start menu	Меню запуску Windows
 Pinned apps: drag outside the bar to unpin	Закріплені програми: перетягніть за межі бару, щоб відкріпити
-File search	Пошук файлів
+Apps, files, commands and settings	Програми, файли, команди й налаштування
 Work projects	Робочі проєкти
 Command line	Командний рядок
 Recycle Bin	Кошик
@@ -1156,8 +1155,6 @@ Capitalize	З великої літери
 Append number	Додати число в кінці
 Recently generated:	Нещодавно згенеровані:
 Generate new	Згенерувати новий
-Enter file name (e.g., main.go or report.pdf)...	Введіть назву файлу (наприклад: main.go або report.pdf)...
-Searching files...	Пошук файлів...
 Last known weather (offline)	Остання відома погода (немає зв'язку)
 Close popup	Закрити попап
 # Chat panels and model menu

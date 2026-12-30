@@ -251,7 +251,6 @@ fn tooltip(data: &BarData, u: Unit) -> Option<String> {
 fn opens(kind: PanelKind, id: &str) -> bool {
     match kind {
         PanelKind::Password => id == "password",
-        PanelKind::FileSearch => id == "filesearch",
         PanelKind::Recorder => id == "recorder",
         PanelKind::Tray => id == "tray",
         PanelKind::Volume => id == "volume",

@@ -562,6 +562,11 @@ fn complete_row(row: &Row) -> Option<String> {
     }
 }
 
+/// Monitor for an opening of Spotlight: a bar click uses its screen without replacing the default.
+fn pick_monitor<T: Copy>(default: Option<T>, override_monitor: Option<T>) -> Option<T> {
+    override_monitor.or(default)
+}
+
 impl Spotlight {
     pub fn new(
         gfx: &Gfx,
@@ -631,12 +636,18 @@ impl Spotlight {
 
         Ok(s)
     }
-    pub fn toggle(&mut self, gfx: &Gfx, theme: &Theme, started: Instant) {
+    pub fn toggle(
+        &mut self,
+        gfx: &Gfx,
+        theme: &Theme,
+        started: Instant,
+        monitor: Option<echo_platform::monitors::Monitor>,
+    ) {
         if self.visible {
             self.close();
             return;
         }
-        let Some(m) = self.monitor else {
+        let Some(m) = pick_monitor(self.monitor, monitor) else {
             return;
         };
         self.scale = echo_gfx::metrics::dpi_scale(m.dpi);
@@ -1257,7 +1268,7 @@ mod icon_tests {
     #[test]
     fn late_icons_of_an_old_query_are_dropped_and_closing_frees_the_rest() {
         let Some(mut rig) = Rig::new("icons") else { return };
-        rig.2.toggle(&rig.0, &rig.1, Instant::now());
+        rig.2.toggle(&rig.0, &rig.1, Instant::now(), None);
         let (replies, rx) = std::sync::mpsc::channel();
         rig.2.worker.rx = rx;
         let icon = |kind: &str| {
@@ -1308,7 +1319,7 @@ mod icon_tests {
         };
         println!("window made {:.1} MB", mb(&rig));
         for round in 1..=4 {
-            rig.2.toggle(&rig.0, &rig.1, Instant::now());
+            rig.2.toggle(&rig.0, &rig.1, Instant::now(), None);
             rig.2.state.text = TextBox::from_text("/");
             rig.2.query();
             rig.wait(|s| s.rows.first().is_some_and(|r| r.title.starts_with('/')));
@@ -1358,7 +1369,7 @@ mod focus_tests {
         let (gfx, theme) = (Gfx::new().expect("gfx"), Theme::dark());
         let monitor = echo_platform::monitors::enumerate().into_iter().find(|m| m.primary);
         let mut s = Spotlight::new(&gfx, &theme, &dir, false, monitor).expect("spotlight");
-        s.toggle(&gfx, &theme, Instant::now());
+        s.toggle(&gfx, &theme, Instant::now(), None);
         let ms = Duration::from_millis;
         s.state.text = TextBox::from_text("wea");
         // SAFETY: what Windows sends when the picker takes the focus, to our own window.
@@ -1378,5 +1389,18 @@ mod focus_tests {
         assert!(!s.visible && s.next_deadline().is_none());
         drop(s);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod monitor_tests {
+    use super::pick_monitor;
+
+    #[test]
+    fn bar_override_wins_for_one_opening_without_dropping_default() {
+        assert_eq!(pick_monitor(Some(1), Some(2)), Some(2));
+        assert_eq!(pick_monitor(Some(1), None), Some(1));
+        assert_eq!(pick_monitor::<u8>(None, Some(2)), Some(2));
+        assert_eq!(pick_monitor::<u8>(None, None), None);
     }
 }
