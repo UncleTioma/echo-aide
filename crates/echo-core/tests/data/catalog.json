@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "slug": "spotify",
+      "name": "Spotify",
+      "aliases": [
+        "спотік",
+        "спотіфай"
+      ]
+    },
+    {
+      "slug": "steam",
+      "name": "Steam",
+      "aliases": [
+        "стім",
+        "стим"
+      ]
+    },
+    {
+      "slug": "sid-meiers-civilization-v",
+      "name": "Sid Meier's Civilization V"
+    },
+    {
+      "slug": "sid-meiers-civilization-vii",
+      "name": "Sid Meier's Civilization VII"
+    },
+    {
+      "slug": "telegram",
+      "name": "Telegram",
+      "aliases": [
+        "телеграм",
+        "тг"
+      ]
+    },
+    {
+      "slug": "discord",
+      "name": "Discord",
+      "aliases": [
+        "дискорд",
+        "діскорд"
+      ]
+    },
+    {
+      "slug": "google-chrome",
+      "name": "Google Chrome",
+      "aliases": [
+        "гугл хром"
+      ]
+    },
+    {
+      "slug": "vscode",
+      "name": "Visual Studio Code",
+      "aliases": [
+        "vs code",
+        "код"
+      ]
+    },
+    {
+      "slug": "obs-studio",
+      "name": "OBS Studio"
+    },
+    {
+      "slug": "notepad-plus-plus",
+      "name": "Notepad++",
+      "aliases": [
+        "ноутпад",
+        "нотпад",
+        "npp"
+      ]
+    },
+    {
+      "slug": "docker-desktop",
+      "name": "Docker Desktop"
+    },
+    {
+      "slug": "photoshop",
+      "name": "Adobe Photoshop"
+    },
+    {
+      "slug": "word",
+      "name": "Microsoft Word"
+    },
+    {
+      "slug": "excel",
+      "name": "Microsoft Excel"
+    },
+    {
+      "slug": "visual-studio",
+      "name": "Visual Studio 2022"
+    },
+    {
+      "slug": "firefox",
+      "name": "Firefox"
+    },
+    {
+      "slug": "vlc",
+      "name": "VLC media player"
+    },
+    {
+      "slug": "7zip",
+      "name": "7-Zip"
+    },
+    {
+      "slug": "postman",
+      "name": "Postman"
+    },
+    {
+      "slug": "slack",
+      "name": "Slack"
+    },
+    {
+      "slug": "zoom",
+      "name": "Zoom"
+    },
+    {
+      "slug": "skype",
+      "name": "Skype"
+    },
+    {
+      "slug": "whatsapp",
+      "name": "WhatsApp"
+    },
+    {
+      "slug": "viber",
+      "name": "Viber"
+    },
+    {
+      "slug": "total-commander",
+      "name": "Total Commander"
+    },
+    {
+      "slug": "gimp",
+      "name": "GIMP"
+    },
+    {
+      "slug": "blender",
+      "name": "Blender"
+    },
+    {
+      "slug": "unity-hub",
+      "name": "Unity Hub"
+    },
+    {
+      "slug": "epic-games",
+      "name": "Epic Games Launcher"
+    },
+    {
+      "slug": "battle-net",
+      "name": "Battle.net"
+    },
+    {
+      "slug": "dota-2",
+      "name": "Dota 2"
+    },
+    {
+      "slug": "counter-strike-2",
+      "name": "Counter-Strike 2"
+    },
+    {
+      "slug": "notion",
+      "name": "Notion"
+    },
+    {
+      "slug": "obsidian",
+      "name": "Obsidian"
+    },
+    {
+      "slug": "figma",
+      "name": "Figma"
+    },
+    {
+      "slug": "anydesk",
+      "name": "AnyDesk"
+    },
+    {
+      "slug": "qbittorrent",
+      "name": "qBittorrent"
+    },
+    {
+      "slug": "foobar2000",
+      "name": "Foobar2000"
+    },
+    {
+      "slug": "calc",
+      "name": "Calculator"
+    },
+    {
+      "slug": "wt",
+      "name": "Windows Terminal"
+    },
+    {
+      "slug": "instagram",
+      "name": "Instagram"
+    },
+    {
+      "slug": "grammarly",
+      "name": "Grammarly"
+    },
+    {
+      "slug": "cursor",
+      "name": "Cursor",
+      "aliases": [
+        "курсор"
+      ]
+    },
+    {
+      "slug": "mirrors-edge",
+      "name": "Mirror's Edge"
+    },
+    {
+      "slug": "dns-jumper",
+      "name": "DNS Jumper"
+    },
+    {
+      "slug": "windows-powershell",
+      "name": "Windows PowerShell"
+    },
+    {
+      "slug": "msedge",
+      "name": "Microsoft Edge",
+      "aliases": [
+        "едж"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "alias": "work",
+      "name": "Робочий день"
+    }
+  ]
+}

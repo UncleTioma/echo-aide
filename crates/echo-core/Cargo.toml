@@ -1,0 +1,16 @@
+[package]
+name = "echo-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# The user's commands.yaml: maintained, pure Rust, no unsafe.
+serde-saphyr = { version = "3.2", default-features = false, features = ["deserialize"] }
+unicode-segmentation.workspace = true
+echo-motion.workspace = true
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-gencat", "unicode-perl"] }

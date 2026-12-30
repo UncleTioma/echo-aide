@@ -1,0 +1,15 @@
+text "•" [0 0 20 19] size=13 weight=400 Center #a3a8c3
+text "Bullet one" [20 0 65 19] size=13 weight=400 Start #e6e8f6
+text "1." [20 27 15 19] size=13 weight=400 End #a3a8c3
+text "Sub A" [41 27 32.5 19] size=13 weight=400 Start #e6e8f6
+text "2." [20 50 15 19] size=13 weight=400 End #a3a8c3
+text "Sub B" [41 50 32.5 19] size=13 weight=400 Start #e6e8f6
+fill_rrect [2 79.5 14 14] r=3 #818cf8
+glyph U+E73E [2 79.5 14 14] size=10 #0f1029
+text "Done" [20 77 26 19] size=13 weight=400 Start #e6e8f6
+fill_rrect [2 106.5 14 14] r=3 #0d0d0d
+stroke_rrect [2 106.5 14 14] r=3 w=1 #737373
+text "Todo" [20 104 26 19] size=13 weight=400 Start #e6e8f6
+fill_rrect [0 131 300 23] r=6 #ffffff@0.05
+fill_rrect [0 131 3 23] r=1.5 #818cf8
+text "Quoted line" [12 133 71.5 19] size=13 weight=400 Start #a3a8c3

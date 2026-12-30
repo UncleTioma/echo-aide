@@ -1,0 +1,34 @@
+{
+  "bitcoin": {
+    "usd": 95000,
+    "usd_24h_change": 2.5,
+    "eur": 86000,
+    "eur_24h_change": 2.1,
+    "uah": 3942500,
+    "uah_24h_change": 2.4
+  },
+  "ethereum": {
+    "usd": 3200,
+    "usd_24h_change": -1.2,
+    "eur": 2900,
+    "eur_24h_change": -1,
+    "uah": 132800,
+    "uah_24h_change": -1.1
+  },
+  "solana": {
+    "usd": 180,
+    "usd_24h_change": 4,
+    "eur": 163,
+    "eur_24h_change": 3.8,
+    "uah": 7470,
+    "uah_24h_change": 4.1
+  },
+  "kaspa": {
+    "usd": 0.15,
+    "usd_24h_change": 5.5,
+    "eur": 0.136,
+    "eur_24h_change": 5.2,
+    "uah": 6.2,
+    "uah_24h_change": 5.4
+  }
+}

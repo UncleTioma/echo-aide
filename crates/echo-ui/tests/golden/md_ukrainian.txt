@@ -1,0 +1,4 @@
+text "Привіт! Це перевірка" [0 0 130 19] size=13 weight=400 Start #e6e8f6
+text "переносу рядків" [0 19 97.5 19] size=13 weight=400 Start #e6e8f6
+text "кирилицею та 🇺🇦" [0 38 97.5 19] size=13 weight=400 Start #e6e8f6
+text "емодзі." [0 57 45.5 19] size=13 weight=400 Start #e6e8f6

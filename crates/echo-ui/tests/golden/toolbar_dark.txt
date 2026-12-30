@@ -1,0 +1,8 @@
+text "Volume" [8 8 284 17] size=13 weight=400 Start ellipsis #e6e8f6
+glyph U+E767 [8 33 32 32] size=16 #a5b4fc
+fill_rrect [48 33 48 32] r=8 #262626
+stroke_rrect [48 33 48 32] r=8 w=1 #404040
+text "Save" [48 33 48 32] size=12 weight=500 Center ellipsis #e6e8f6
+fill_rrect [104 33 60 32] r=8 #262626
+stroke_rrect [104 33 60 32] r=8 w=1 #404040
+text "Cancel" [104 33 60 32] size=12 weight=500 Center ellipsis #e6e8f6

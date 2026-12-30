@@ -1,0 +1,697 @@
+{
+  "cases": [
+    {
+      "q": "steam",
+      "kind": "app",
+      "target": "steam"
+    },
+    {
+      "q": "стім",
+      "kind": "app",
+      "target": "steam"
+    },
+    {
+      "q": "запусти стім",
+      "kind": "app",
+      "target": "steam"
+    },
+    {
+      "q": "сті",
+      "kind": "app",
+      "target": "steam",
+      "voice_kind": "ask"
+    },
+    {
+      "q": "відкрий telegram",
+      "kind": "app",
+      "target": "telegram"
+    },
+    {
+      "q": "відкрий obsidian",
+      "kind": "app",
+      "target": "obsidian"
+    },
+    {
+      "q": "фотошоп",
+      "kind": "app",
+      "target": "photoshop"
+    },
+    {
+      "q": "civilization v",
+      "kind": "app",
+      "target": "sid-meiers-civilization-v"
+    },
+    {
+      "q": "civilization",
+      "kind": "app",
+      "target": "sid-meiers-civilization-v"
+    },
+    {
+      "q": "відкрий https://example.com",
+      "kind": "url",
+      "target": "https://example.com"
+    },
+    {
+      "q": "github.com",
+      "kind": "url",
+      "target": "https://github.com"
+    },
+    {
+      "q": "загугли рецепт борщу",
+      "kind": "web",
+      "target": "google",
+      "query": "рецепт борщу"
+    },
+    {
+      "q": "знайди рецепт пасти",
+      "kind": "web",
+      "target": "google",
+      "query": "рецепт пасти"
+    },
+    {
+      "q": "знайди в ютубі lo-fi",
+      "kind": "web",
+      "target": "youtube",
+      "query": "lo-fi"
+    },
+    {
+      "q": "пошукай в інтернеті ціни на ноутбуки",
+      "kind": "web",
+      "target": "google",
+      "query": "ціни на ноутбуки"
+    },
+    {
+      "q": "work",
+      "kind": "workflow",
+      "target": "work"
+    },
+    {
+      "q": "запусти воркфлоу work",
+      "kind": "workflow",
+      "target": "work"
+    },
+    {
+      "q": "робочий день",
+      "kind": "workflow",
+      "target": "work"
+    },
+    {
+      "q": "привіт",
+      "kind": "ask"
+    },
+    {
+      "q": "дякую",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке steam",
+      "kind": "ask"
+    },
+    {
+      "q": "запусти",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи про Місяць",
+      "kind": "ask"
+    },
+    {
+      "q": "напиши програму на python",
+      "kind": "ask"
+    },
+    {
+      "q": "як зробити скріншот у windows",
+      "kind": "ask"
+    },
+    {
+      "q": "запусти telegram",
+      "kind": "app",
+      "target": "telegram"
+    },
+    {
+      "q": "відкрий instagram",
+      "kind": "app",
+      "target": "instagram"
+    },
+    {
+      "q": "запусти grammarly",
+      "kind": "app",
+      "target": "grammarly"
+    },
+    {
+      "q": "відкрий курсор",
+      "kind": "app",
+      "target": "cursor"
+    },
+    {
+      "q": "запусти mirror's edge",
+      "kind": "app",
+      "target": "mirrors-edge"
+    },
+    {
+      "q": "запусти dns jumper",
+      "kind": "app",
+      "target": "dns-jumper"
+    },
+    {
+      "q": "wtf is this",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке dns",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи про курс історії",
+      "kind": "ask"
+    },
+    {
+      "q": "курсова робота з економіки",
+      "kind": "ask"
+    },
+    {
+      "q": "температура тіла 38 що робити",
+      "kind": "ask"
+    },
+    {
+      "q": "сніг це вода?",
+      "kind": "ask"
+    },
+    {
+      "q": "дощова вода корисна?",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи про method в java",
+      "kind": "ask"
+    },
+    {
+      "q": "яка ціна eth зараз",
+      "kind": "ask"
+    },
+    {
+      "q": "переклади слово edge",
+      "kind": "ask"
+    },
+    {
+      "q": "firefox чи chrome краще",
+      "kind": "ask"
+    },
+    {
+      "q": "chrome extension як написати",
+      "kind": "ask"
+    },
+    {
+      "q": "напиши лист на gmail від імені компанії",
+      "kind": "ask"
+    },
+    {
+      "q": "пошта україни відділення",
+      "kind": "ask"
+    },
+    {
+      "q": "github actions приклад workflow",
+      "kind": "ask"
+    },
+    {
+      "q": "підключись до бази даних postgres як",
+      "kind": "ask"
+    },
+    {
+      "q": "чи доступний цей api безкоштовно",
+      "kind": "ask"
+    },
+    {
+      "q": "карта лояльності сільпо",
+      "kind": "ask"
+    },
+    {
+      "q": "мапа сайту що це",
+      "kind": "ask"
+    },
+    {
+      "q": "скільки буде коштувати ремонт",
+      "kind": "ask"
+    },
+    {
+      "q": "порахуй калорії в борщі",
+      "kind": "ask"
+    },
+    {
+      "q": "що на екрані у мене зараз робиться не так з кодом",
+      "kind": "ask"
+    },
+    {
+      "q": "наступного разу нагадування про зустріч поставлю сам",
+      "kind": "ask"
+    },
+    {
+      "q": "чому програма жере багато ram",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке ресурси в android",
+      "kind": "ask"
+    },
+    {
+      "q": "моніторинг у grafana як налаштувати",
+      "kind": "ask"
+    },
+    {
+      "q": "процесорна архітектура arm проти x86",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке корутини в Go?",
+      "kind": "ask"
+    },
+    {
+      "q": "Я прочитав запис у нотатнику",
+      "kind": "ask"
+    },
+    {
+      "q": "де лежать записи диктофона?",
+      "kind": "ask"
+    },
+    {
+      "q": "як працює диктофон",
+      "kind": "ask"
+    },
+    {
+      "q": "підбери найкращу, щоб я міг використати фото і назву на скріншоті до цього додатку у віджеті музики",
+      "kind": "ask"
+    },
+    {
+      "q": "як зробити скріншот у Windows?",
+      "kind": "ask"
+    },
+    {
+      "q": "чим відрізняється screen від monitor",
+      "kind": "ask"
+    },
+    {
+      "q": "powershell",
+      "kind": "app",
+      "target": "windows-powershell"
+    },
+    {
+      "q": "спотіфай",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "відкрий спотіфай",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "запусти спотік",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "відкрий телеграм",
+      "kind": "app",
+      "target": "telegram"
+    },
+    {
+      "q": "дискорд",
+      "kind": "app",
+      "target": "discord"
+    },
+    {
+      "q": "пошукай в ютубі трейлер фільму",
+      "kind": "web",
+      "target": "youtube",
+      "query": "трейлер фільму"
+    },
+    {
+      "q": "загугли новини штучного інтелекту",
+      "kind": "web",
+      "target": "google",
+      "query": "новини штучного інтелекту"
+    },
+    {
+      "q": "як побудувати піраміди в цивілізації 5?",
+      "kind": "ask"
+    },
+    {
+      "q": "хто такий Сід Меєр?",
+      "kind": "ask"
+    },
+    {
+      "q": "поясни різницю між TCP та UDP",
+      "kind": "ask"
+    },
+    {
+      "q": "напиши функцію на Go для сортування масиву",
+      "kind": "ask"
+    },
+    {
+      "q": "привіт, як твої справи?",
+      "kind": "ask"
+    },
+    {
+      "q": "відкрий фотошоп",
+      "kind": "app",
+      "target": "photoshop"
+    },
+    {
+      "q": "відкрий ексель",
+      "kind": "app",
+      "target": "excel"
+    },
+    {
+      "q": "відкрий ворд",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "ворд",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "відкрий зум",
+      "kind": "app",
+      "target": "zoom"
+    },
+    {
+      "q": "відкрий слак",
+      "kind": "app",
+      "target": "slack"
+    },
+    {
+      "q": "відкрий епік геймс",
+      "kind": "app",
+      "target": "epic-games"
+    },
+    {
+      "q": "запусти обс",
+      "kind": "app",
+      "target": "obs-studio"
+    },
+    {
+      "q": "тест",
+      "kind": "ask"
+    },
+    {
+      "q": "добре",
+      "kind": "ask"
+    },
+    {
+      "q": "так",
+      "kind": "ask"
+    },
+    {
+      "q": "ок",
+      "kind": "ask"
+    },
+    {
+      "q": "ну і що",
+      "kind": "ask"
+    },
+    {
+      "q": "visual studio code",
+      "kind": "app",
+      "target": "vscode"
+    },
+    {
+      "q": "obs",
+      "kind": "app",
+      "target": "obs-studio"
+    },
+    {
+      "q": "Відкрій Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрій, ворд.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Пустий ворд.",
+      "kind": "ask"
+    },
+    {
+      "q": "Веткры, Эксэль.",
+      "kind": "ask"
+    },
+    {
+      "q": "Що означає відкрій Word?",
+      "kind": "ask"
+    },
+    {
+      "q": "Відкрій невідому програму.",
+      "kind": "ask"
+    },
+    {
+      "q": "Відкрий програму Microsoft Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий програму Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий, будь ласка, програму Microsoft Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий програму Microsoft Word, будь ласка.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Запусти застосунок Microsoft Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий додаток Microsoft Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Open application Microsoft Word.",
+      "kind": "app",
+      "target": "word"
+    },
+    {
+      "q": "Відкрий програму.",
+      "kind": "ask"
+    },
+    {
+      "q": "Відкрий програму невідомий додаток.",
+      "kind": "ask"
+    },
+    {
+      "q": "Що таке програма Microsoft Word?",
+      "kind": "ask"
+    },
+    {
+      "q": "Яка столиця Франції?",
+      "kind": "ask"
+    },
+    {
+      "q": "hello",
+      "kind": "ask"
+    },
+    {
+      "q": "увімкни Spotify",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "поясни що таке goroutine",
+      "kind": "ask"
+    },
+    {
+      "q": "увімкни спотіфай",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "spotify",
+      "kind": "app",
+      "target": "spotify"
+    },
+    {
+      "q": "запусти телеграм",
+      "kind": "app",
+      "target": "telegram"
+    },
+    {
+      "q": "відкрий діскорд",
+      "kind": "app",
+      "target": "discord"
+    },
+    {
+      "q": "увімкни хром",
+      "kind": "app",
+      "target": "google-chrome"
+    },
+    {
+      "q": "відкрий вес код",
+      "kind": "ask"
+    },
+    {
+      "q": "відкрий нотпад плюс плюс",
+      "kind": "ask"
+    },
+    {
+      "q": "запусти докер",
+      "kind": "app",
+      "target": "docker-desktop"
+    },
+    {
+      "q": "запусти вайбер",
+      "kind": "app",
+      "target": "viber"
+    },
+    {
+      "q": "відкрий обсідіан",
+      "kind": "app",
+      "target": "obsidian"
+    },
+    {
+      "q": "запусти доту",
+      "kind": "app",
+      "target": "dota-2"
+    },
+    {
+      "q": "увімкни відеоплеєр vlc",
+      "kind": "ask"
+    },
+    {
+      "q": "увімкни цивку",
+      "kind": "ask"
+    },
+    {
+      "q": "відкрий civilization",
+      "kind": "app",
+      "target": "sid-meiers-civilization-v"
+    },
+    {
+      "q": "запусти гру цивілізація",
+      "kind": "ask"
+    },
+    {
+      "q": "пошукай в ютубі огляд айфона",
+      "kind": "web",
+      "target": "youtube",
+      "query": "огляд айфона"
+    },
+    {
+      "q": "загугли як заварити каву",
+      "kind": "web",
+      "target": "google",
+      "query": "як заварити каву"
+    },
+    {
+      "q": "знайди в гуглі рецепт борщу",
+      "kind": "web",
+      "target": "google",
+      "query": "рецепт борщу"
+    },
+    {
+      "q": "пошукай в ютубі музику для роботи",
+      "kind": "web",
+      "target": "youtube",
+      "query": "музику для роботи"
+    },
+    {
+      "q": "загугли курс євро в банках",
+      "kind": "web",
+      "target": "google",
+      "query": "курс євро в банках"
+    },
+    {
+      "q": "пошукай у гуглі купити ноутбук",
+      "kind": "web",
+      "target": "google",
+      "query": "купити ноутбук"
+    },
+    {
+      "q": "відшукай в ютубі уроки го",
+      "kind": "ask"
+    },
+    {
+      "q": "загугли розклад поїздів",
+      "kind": "web",
+      "target": "google",
+      "query": "розклад поїздів"
+    },
+    {
+      "q": "зайди на сайт ukr.net",
+      "kind": "url",
+      "target": "https://ukr.net"
+    },
+    {
+      "q": "поясни що таке докер",
+      "kind": "ask"
+    },
+    {
+      "q": "напиши лист шефу про відпустку",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи анекдот",
+      "kind": "ask"
+    },
+    {
+      "q": "як приготувати борщ",
+      "kind": "ask"
+    },
+    {
+      "q": "хто написав Кобзаря",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке ACID у базах даних",
+      "kind": "ask"
+    },
+    {
+      "q": "допоможи з кодом на пайтоні",
+      "kind": "ask"
+    },
+    {
+      "q": "переклади на англійську добрий ранок",
+      "kind": "ask"
+    },
+    {
+      "q": "чому небо блакитне",
+      "kind": "ask"
+    },
+    {
+      "q": "порадь фільм на вечір",
+      "kind": "ask"
+    },
+    {
+      "q": "як справи",
+      "kind": "ask"
+    },
+    {
+      "q": "яка різниця між TCP і UDP",
+      "kind": "ask"
+    },
+    {
+      "q": "підсумуй цей текст",
+      "kind": "ask"
+    },
+    {
+      "q": "що ти вмієш",
+      "kind": "ask"
+    }
+  ]
+}

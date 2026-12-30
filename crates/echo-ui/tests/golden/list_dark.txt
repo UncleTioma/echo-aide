@@ -1,0 +1,6 @@
+clip [0 0 200 70] r=0
+  text "Chat 0" [12 -15 176 30] size=13 weight=400 Start ellipsis #e6e8f6
+  fill_rrect [0 15 200 30] r=6 #818cf8@0.16
+  text "Chat 1" [12 15 176 30] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 2" [12 45 176 30] size=13 weight=400 Start ellipsis #e6e8f6
+end_clip

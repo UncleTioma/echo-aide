@@ -1,0 +1,24 @@
+fill_rrect [0 0 300 82] r=12 #1c1c1c
+clip [0 0 300 82] r=12
+  fill_rrect [0 0 300 28] r=0 #ffffff@0.05
+  fill_rrect [0 27 300 1] r=0 #ffffff@0.08
+  text "RUST" [12 0 216 28] size=11 weight=600 mono Start ellipsis #a3a8c3
+  fill_rrect [236 4 56 20] r=4 #ffffff@0.05
+  glyph U+E8C8 [244 4 14 20] size=12 #a3a8c3
+  text "Copy" [262 4 22 20] size=11 weight=500 Start #a3a8c3
+  text "let a = 1;" [12 38 276 17] size=12 weight=400 mono Start #e6e8f6
+  text "let b = 2;" [12 55 276 17] size=12 weight=400 mono Start #e6e8f6
+end_clip
+stroke_rrect [0 0 300 82] r=12 w=1 #2a2a2a
+fill_rrect [0 90 300 82] r=12 #1c1c1c
+clip [0 90 300 82] r=12
+  fill_rrect [0 90 300 28] r=0 #ffffff@0.05
+  fill_rrect [0 117 300 1] r=0 #ffffff@0.08
+  text "CODE" [12 90 216 28] size=11 weight=600 mono Start ellipsis #a3a8c3
+  fill_rrect [236 94 56 20] r=4 #ffffff@0.05
+  glyph U+E8C8 [244 94 14 20] size=12 #a3a8c3
+  text "Copy" [262 94 22 20] size=11 weight=500 Start #a3a8c3
+  text "plain" [12 128 276 17] size=12 weight=400 mono Start #e6e8f6
+  text "code" [12 145 276 17] size=12 weight=400 mono Start #e6e8f6
+end_clip
+stroke_rrect [0 90 300 82] r=12 w=1 #2a2a2a

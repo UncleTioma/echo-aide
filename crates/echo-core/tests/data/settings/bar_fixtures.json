@@ -1,0 +1,253 @@
+{
+  "normalization": [
+    {
+      "name": "prunes_unknown_widgets_and_duplicates_and_empty_ids",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "clock", "type": "widget", "variant": "analog" },
+          { "id": "unknown_widget", "type": "widget" },
+          { "id": "", "type": "widget" },
+          { "id": "clock", "type": "widget", "variant": "date" },
+          { "id": "weather", "type": "widget" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "clock", "type": "widget", "variant": "analog" },
+        { "id": "weather", "type": "widget", "variant": "chip" },
+        { "id": "echo", "type": "widget", "preset": "standard" }
+      ]
+    },
+    {
+      "name": "mandatory_single_echo_injected_at_end_if_missing",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "timer", "type": "widget" },
+          { "id": "terminal", "type": "widget" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "timer", "type": "widget", "variant": "pomodoro" },
+        { "id": "terminal", "type": "widget" },
+        { "id": "echo", "type": "widget", "preset": "standard" }
+      ]
+    },
+    {
+      "name": "duplicate_echo_collapsed_to_single_widget",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "echo", "type": "widget", "preset": "expanded" },
+          { "id": "start", "type": "widget" },
+          { "id": "echo", "type": "widget", "preset": "compact" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "echo", "type": "widget", "preset": "expanded" },
+        { "id": "start", "type": "widget" }
+      ]
+    },
+    {
+      "name": "consecutive_spacers_collapsed_flex_wins_over_fixed",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "start", "type": "widget" },
+          { "id": "sp-1", "type": "spacer", "size": "s" },
+          { "id": "sp-2", "type": "spacer", "flex": true },
+          { "id": "echo", "type": "widget" },
+          { "id": "sp-3", "type": "spacer", "size": "s" },
+          { "id": "sp-4", "type": "spacer", "size": "l" },
+          { "id": "clock", "type": "widget" },
+          { "id": "sp-5", "type": "spacer", "size": "m" },
+          { "id": "sp-6", "type": "spacer", "size": "s" },
+          { "id": "weather", "type": "widget" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "start", "type": "widget" },
+        { "id": "sp-2", "type": "spacer", "flex": true },
+        { "id": "echo", "type": "widget", "preset": "standard" },
+        { "id": "sp-4", "type": "spacer", "size": "l" },
+        { "id": "clock", "type": "widget", "variant": "digital" },
+        { "id": "sp-5", "type": "spacer", "size": "m" },
+        { "id": "weather", "type": "widget", "variant": "chip" }
+      ]
+    },
+    {
+      "name": "fixed_edge_spacers_removed_while_flex_retained",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "sp-start-fixed", "type": "spacer", "size": "m" },
+          { "id": "timer", "type": "widget" },
+          { "id": "sp-mid", "type": "spacer", "flex": true },
+          { "id": "echo", "type": "widget" },
+          { "id": "sp-end-fixed", "type": "spacer", "size": "s" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "timer", "type": "widget", "variant": "pomodoro" },
+        { "id": "sp-mid", "type": "spacer", "flex": true },
+        { "id": "echo", "type": "widget", "preset": "standard" }
+      ]
+    },
+    {
+      "name": "edge_flex_spacers_retained",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "sp-lead-flex", "type": "spacer", "flex": true },
+          { "id": "echo", "type": "widget" },
+          { "id": "sp-trail-flex", "type": "spacer", "flex": true }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "sp-lead-flex", "type": "spacer", "flex": true },
+        { "id": "echo", "type": "widget", "preset": "standard" },
+        { "id": "sp-trail-flex", "type": "spacer", "flex": true }
+      ]
+    },
+    {
+      "name": "invalid_presets_variants_and_sizes_fallback",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "echo", "type": "widget", "preset": "giant" },
+          { "id": "clock", "type": "widget", "variant": "broken" },
+          { "id": "sp-1", "type": "spacer", "size": "xl" }
+        ],
+        "items": {}
+      },
+      "expected_entries": [
+        { "id": "echo", "type": "widget", "preset": "standard" },
+        { "id": "clock", "type": "widget", "variant": "digital" }
+      ]
+    },
+    {
+      "name": "prunes_items_not_in_entries_except_hidden_apps",
+      "input": {
+        "version": 4,
+        "entries": [
+          { "id": "echo", "type": "widget" },
+          { "id": "clock", "type": "widget" }
+        ],
+        "items": {
+          "clock": { "alarm": "07:00" },
+          "orphan_widget": { "custom": 123 },
+          "app:exe:hidden_app": { "hidden": true },
+          "app:exe:visible_app": { "icon": "base64" }
+        }
+      },
+      "expected_items": {
+        "clock": { "alarm": "07:00" },
+        "app:exe:hidden_app": { "hidden": true }
+      }
+    },
+    {"name": "page_replaces_fixed", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "sp-fixed", "type": "spacer", "size": "l"}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_fixed_then_page", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-fixed", "type": "spacer", "size": "l"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_flex_then_page", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-flex", "type": "spacer", "flex": true}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-flex", "type": "spacer", "flex": true}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_page_then_flex", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "sp-flex", "type": "spacer", "flex": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "sp-flex", "type": "spacer", "flex": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_adjacent_pages", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_strips_width_fields", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true, "size": "l", "width": 999, "flex": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_edges_kept", "input": {"version": 4, "entries": [{"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}, {"id": "sp-page-3", "type": "spacer", "page": true}], "items": {}}, "expected_entries": [{"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}, {"id": "sp-page-3", "type": "spacer", "page": true}]},
+    {"name": "page_cap_eight", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "timer", "type": "widget", "variant": "pomodoro"}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "password", "type": "widget"}, {"id": "sp-page-3", "type": "spacer", "page": true}, {"id": "start", "type": "widget"}, {"id": "sp-page-4", "type": "spacer", "page": true}, {"id": "filesearch", "type": "widget"}, {"id": "sp-page-5", "type": "spacer", "page": true}, {"id": "terminal", "type": "widget"}, {"id": "sp-page-6", "type": "spacer", "page": true}, {"id": "hardware", "type": "widget", "variant": "rings"}, {"id": "sp-page-7", "type": "spacer", "page": true}, {"id": "weather", "type": "widget", "variant": "chip"}, {"id": "sp-page-8", "type": "spacer", "page": true}, {"id": "layout", "type": "widget"}, {"id": "sp-page-9", "type": "spacer", "page": true}, {"id": "app:extra", "type": "app"}, {"id": "sp-page-10", "type": "spacer", "page": true}, {"id": "app:last", "type": "app"}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "timer", "type": "widget", "variant": "pomodoro"}, {"id": "sp-page-2", "type": "spacer", "page": true}, {"id": "password", "type": "widget"}, {"id": "sp-page-3", "type": "spacer", "page": true}, {"id": "start", "type": "widget"}, {"id": "sp-page-4", "type": "spacer", "page": true}, {"id": "filesearch", "type": "widget"}, {"id": "sp-page-5", "type": "spacer", "page": true}, {"id": "terminal", "type": "widget"}, {"id": "sp-page-6", "type": "spacer", "page": true}, {"id": "hardware", "type": "widget", "variant": "rings"}, {"id": "sp-page-7", "type": "spacer", "page": true}, {"id": "weather", "type": "widget", "variant": "chip"}, {"id": "sp-page-8", "type": "spacer", "page": true}, {"id": "layout", "type": "widget"}, {"id": "app:extra", "type": "app"}, {"id": "app:last", "type": "app"}, {"id": "app:tail", "type": "app"}]},
+    {"name": "page_between_apps", "input": {"version": 4, "entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "app:first", "type": "app"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}], "items": {}}, "expected_entries": [{"id": "echo", "type": "widget", "preset": "standard"}, {"id": "app:first", "type": "app"}, {"id": "sp-page-1", "type": "spacer", "page": true}, {"id": "app:tail", "type": "app"}]}
+  ],
+  "migration_v3": [
+    {
+      "name": "gap_mapping_to_spacers",
+      "input": {
+        "version": 3,
+        "keep_on_desktop": true,
+        "slot_size": 48,
+        "blocks": [
+          { "id": "timer", "type": "widget", "slot": 0, "span": 1 },
+          { "id": "password", "type": "widget", "slot": 1, "span": 1 },
+          { "id": "start", "type": "widget", "slot": 4, "span": 1 },
+          { "id": "echo", "type": "widget", "slot": 10, "span": 3, "preset": "standard" },
+          { "id": "clock", "type": "widget", "slot": 24, "span": 2, "variant": "analog" }
+        ],
+        "items": {
+          "clock": { "zone": "UTC" },
+          "app:hidden": { "hidden": true }
+        }
+      },
+      "expected_entries": [
+        { "id": "timer", "type": "widget", "variant": "pomodoro" },
+        { "id": "password", "type": "widget" },
+        { "id": "sp-gap-2", "type": "spacer", "size": "s" },
+        { "id": "start", "type": "widget" },
+        { "id": "sp-gap-5", "type": "spacer", "size": "m" },
+        { "id": "echo", "type": "widget", "preset": "standard" },
+        { "id": "sp-gap-11", "type": "spacer", "flex": true },
+        { "id": "clock", "type": "widget", "variant": "analog" }
+      ],
+      "expected_items": {
+        "clock": { "zone": "UTC" },
+        "app:hidden": { "hidden": true }
+      }
+    },
+    {
+      "name": "leading_gap_behavior",
+      "input_small_leading": {
+        "version": 3,
+        "blocks": [
+          { "id": "echo", "type": "widget", "slot": 4, "span": 3 }
+        ]
+      },
+      "expected_small_leading_entries": [
+        { "id": "echo", "type": "widget", "preset": "standard" }
+      ],
+      "input_large_leading": {
+        "version": 3,
+        "blocks": [
+          { "id": "echo", "type": "widget", "slot": 12, "span": 3 }
+        ]
+      },
+      "expected_large_leading_entries": [
+        { "id": "sp-lead", "type": "spacer", "flex": true },
+        { "id": "echo", "type": "widget", "preset": "standard" }
+      ]
+    }
+  ],
+  "migration_v2": [
+    {
+      "name": "zones_to_sequence_with_flex_spacers",
+      "input": {
+        "version": 2,
+        "keep_on_desktop": true,
+        "zones": {
+          "left": ["timer", "password"],
+          "center": ["start", "echo"],
+          "right": ["hardware", "clock"]
+        },
+        "items": {}
+      },
+      "expected_entry_ids": [
+        "timer", "password", "spacer:flex", "start", "echo", "spacer:flex", "hardware", "clock"
+      ]
+    },
+    {
+      "name": "default_v2_to_standard_sequence",
+      "input": {
+        "version": 2,
+        "zones": {
+          "left": ["timer", "password"],
+          "center": ["start", "filesearch", "terminal", "echo"],
+          "right": ["hardware", "weather", "layout", "quick_settings", "clock"]
+        }
+      },
+      "expected_entry_ids": [
+        "timer", "password", "spacer:flex", "start", "filesearch", "terminal", "echo", "spacer:flex", "hardware", "weather", "layout", "quick_settings", "clock"
+      ]
+    }
+  ]
+}

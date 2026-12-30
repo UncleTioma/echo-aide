@@ -1,0 +1,6 @@
+/target
+/target-*
+/.work
+*.log
+/render
+__pycache__/

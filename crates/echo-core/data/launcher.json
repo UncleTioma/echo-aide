@@ -1,0 +1,1049 @@
+{
+  "version": 1,
+  "app_aliases": {
+    "microsoft word": "winword",
+    "ворд": "winword",
+    "word": "winword",
+    "ексель": "excel",
+    "microsoft excel": "excel",
+    "паверпоінт": "powerpnt",
+    "powerpoint": "powerpnt",
+    "обсідіан": "obsidian",
+    "ноушн": "notion",
+    "нотіон": "notion",
+    "ванноут": "onenote",
+    "гугл хром": "chrome",
+    "хром": "chrome",
+    "фаєрфокс": "firefox",
+    "ліса": "firefox",
+    "опера": "opera",
+    "брейв": "brave",
+    "едж": "msedge",
+    "майкрософт едж": "msedge",
+    "edge": "msedge",
+    "пейнт": "mspaint",
+    "paint": "mspaint",
+    "rdc": "mstsc",
+    "remote desktop": "mstsc",
+    "remote desktop connection": "mstsc",
+    "віддалений робочий стіл": "mstsc",
+    "віддалений доступ": "mstsc",
+    "спотік": "spotify",
+    "спотіфай": "spotify",
+    "дискорд": "discord",
+    "діскорд": "discord",
+    "телеграм": "telegram",
+    "телега": "telegram",
+    "тг": "telegram",
+    "вайбер": "viber",
+    "вотсап": "whatsapp",
+    "ватсап": "whatsapp",
+    "слак": "slack",
+    "зум": "zoom",
+    "тімз": "teams",
+    "microsoft teams": "teams",
+    "скайп": "skype",
+    "сігнал": "signal",
+    "код": "code",
+    "вс код": "code",
+    "vscode": "code",
+    "vs code": "code",
+    "блокнот": "notepad",
+    "ноутпад": "notepad++",
+    "нотпад": "notepad++",
+    "notepad++": "notepad++",
+    "npp": "notepad++",
+    "phpstorm": "phpstorm",
+    "шторм": "phpstorm",
+    "пхпшторм": "phpstorm",
+    "вебшторм": "webstorm",
+    "пайчарм": "pycharm",
+    "голенд": "goland",
+    "докер": "docker-desktop",
+    "docker": "docker-desktop",
+    "постман": "postman",
+    "павершел": "windows-powershell",
+    "диспетчер завдань": "taskmgr",
+    "task manager": "taskmgr",
+    "провідник": "explorer",
+    "файловий менеджер": "explorer",
+    "панель керування": "control",
+    "control panel": "control",
+    "ножиці": "snippingtool",
+    "snipping tool": "snippingtool",
+    "стім": "steam",
+    "стим": "steam",
+    "steam": "steam",
+    "епік геймс": "epic-games",
+    "батлнет": "battle-net",
+    "дота": "dota-2",
+    "кс2": "counter-strike-2",
+    "курсор": "cursor",
+    "фотошоп": "photoshop",
+    "фігма": "figma",
+    "ілюстратор": "illustrator",
+    "прем'єр": "premiere",
+    "блендер": "blender",
+    "аудасіті": "audacity",
+    "влс": "vlc",
+    "обс": "obs-studio",
+    "путті": "putty",
+    "вінрар": "winrar",
+    "7zip": "7zip",
+    "торрент": "qbittorrent",
+    "кюбітторрент": "qbittorrent"
+  },
+  "sites": [
+    {
+      "id": "youtube",
+      "title": "YouTube",
+      "url": "https://www.youtube.com",
+      "names": [
+        "ютуб",
+        "youtube"
+      ],
+      "search": "https://www.youtube.com/results?search_query={q}"
+    },
+    {
+      "id": "google",
+      "title": "Google",
+      "url": "https://www.google.com",
+      "names": [
+        "гугл",
+        "google"
+      ],
+      "search": "https://www.google.com/search?q={q}"
+    },
+    {
+      "id": "github",
+      "title": "GitHub",
+      "url": "https://github.com",
+      "names": [
+        "гітхаб",
+        "github"
+      ]
+    },
+    {
+      "id": "gmail",
+      "title": "Gmail",
+      "url": "https://mail.google.com",
+      "names": [
+        "gmail",
+        "джимейл",
+        "пошта gmail"
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com",
+      "names": [
+        "chatgpt",
+        "чатгпт"
+      ]
+    },
+    {
+      "id": "claude",
+      "title": "Claude",
+      "url": "https://claude.ai",
+      "names": [
+        "claude",
+        "клод",
+        "claude ai"
+      ]
+    },
+    {
+      "id": "gemini",
+      "title": "Gemini",
+      "url": "https://gemini.google.com",
+      "names": [
+        "gemini",
+        "джеміні"
+      ]
+    },
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org",
+      "names": [
+        "вікіпедія",
+        "вікіпедію",
+        "wikipedia"
+      ]
+    },
+    {
+      "id": "facebook",
+      "title": "Facebook",
+      "url": "https://www.facebook.com",
+      "names": [
+        "facebook",
+        "фейсбук"
+      ]
+    },
+    {
+      "id": "instagram",
+      "title": "Instagram",
+      "url": "https://www.instagram.com",
+      "names": [
+        "instagram",
+        "інстаграм"
+      ]
+    },
+    {
+      "id": "reddit",
+      "title": "Reddit",
+      "url": "https://www.reddit.com",
+      "names": [
+        "reddit",
+        "реддіт",
+        "редіт"
+      ]
+    },
+    {
+      "id": "twitch",
+      "title": "Twitch",
+      "url": "https://www.twitch.tv",
+      "names": [
+        "twitch",
+        "твіч"
+      ]
+    },
+    {
+      "id": "telegram",
+      "title": "Telegram Web",
+      "url": "https://web.telegram.org",
+      "names": [
+        "телеграм",
+        "telegram",
+        "телега",
+        "telegram web"
+      ]
+    },
+    {
+      "id": "spotify_web",
+      "title": "Spotify Web",
+      "url": "https://open.spotify.com",
+      "names": [
+        "spotify web",
+        "спотіфай веб"
+      ]
+    },
+    {
+      "id": "discord_web",
+      "title": "Discord Web",
+      "url": "https://discord.com/app",
+      "names": [
+        "discord web",
+        "діскорд веб"
+      ]
+    },
+    {
+      "id": "linkedin",
+      "title": "LinkedIn",
+      "url": "https://www.linkedin.com",
+      "names": [
+        "linkedin",
+        "лінкедін",
+        "лінкдін"
+      ]
+    },
+    {
+      "id": "x",
+      "title": "X (Twitter)",
+      "url": "https://x.com",
+      "names": [
+        "twitter",
+        "твіттер",
+        "твітер",
+        "x"
+      ]
+    },
+    {
+      "id": "netflix",
+      "title": "Netflix",
+      "url": "https://www.netflix.com",
+      "names": [
+        "netflix",
+        "нетфлікс"
+      ]
+    },
+    {
+      "id": "notion_web",
+      "title": "Notion Web",
+      "url": "https://www.notion.so",
+      "names": [
+        "notion web"
+      ]
+    },
+    {
+      "id": "translate",
+      "title": "Google Translate",
+      "url": "https://translate.google.com",
+      "names": [
+        "перекладач",
+        "google translate",
+        "гугл перекладач",
+        "translate"
+      ]
+    },
+    {
+      "id": "maps",
+      "title": "Google Maps",
+      "url": "https://maps.google.com",
+      "names": [
+        "гугл карти",
+        "google maps",
+        "гугл мапи"
+      ]
+    },
+    {
+      "id": "drive",
+      "title": "Google Drive",
+      "url": "https://drive.google.com",
+      "names": [
+        "google drive",
+        "гугл диск"
+      ]
+    },
+    {
+      "id": "calendar",
+      "title": "Google Calendar",
+      "url": "https://calendar.google.com",
+      "names": [
+        "google calendar",
+        "гугл календар"
+      ]
+    },
+    {
+      "id": "rozetka",
+      "title": "Rozetka",
+      "url": "https://rozetka.com.ua",
+      "names": [
+        "розетка",
+        "rozetka"
+      ]
+    },
+    {
+      "id": "prom",
+      "title": "Prom.ua",
+      "url": "https://prom.ua",
+      "names": [
+        "пром",
+        "prom"
+      ]
+    },
+    {
+      "id": "olx",
+      "title": "OLX",
+      "url": "https://www.olx.ua",
+      "names": [
+        "олх",
+        "olx"
+      ]
+    },
+    {
+      "id": "novaposhta",
+      "title": "Нова Пошта",
+      "titles": {
+        "uk": "Нова Пошта",
+        "en": "Nova Poshta"
+      },
+      "url": "https://novaposhta.ua",
+      "names": [
+        "нова пошта",
+        "nova poshta"
+      ]
+    },
+    {
+      "id": "privat24",
+      "title": "Приват24",
+      "titles": {
+        "uk": "Приват24",
+        "en": "Privat24"
+      },
+      "url": "https://next.privat24.ua",
+      "names": [
+        "приват24",
+        "приват 24",
+        "privat24"
+      ]
+    },
+    {
+      "id": "monobank",
+      "title": "Monobank",
+      "url": "https://www.monobank.ua",
+      "names": [
+        "монобанк",
+        "monobank"
+      ]
+    },
+    {
+      "id": "diia",
+      "title": "Дія",
+      "titles": {
+        "uk": "Дія",
+        "en": "Diia"
+      },
+      "url": "https://diia.gov.ua",
+      "names": [
+        "дія",
+        "diia"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "record_start",
+      "title": "Почати запис",
+      "titles": {
+        "uk": "Почати запис",
+        "en": "Start Recording"
+      },
+      "names": [
+        "почни запис",
+        "почати запис",
+        "запиши розмову",
+        "запиши дзвінок",
+        "увімкни диктофон",
+        "увімкнути диктофон",
+        "запусти диктофон",
+        "start recording",
+        "record audio",
+        "record call"
+      ],
+      "keywords": [
+        "диктофон",
+        "recording"
+      ],
+      "run": {
+        "slash": "/record"
+      }
+    },
+    {
+      "id": "record_stop",
+      "title": "Зупинити запис",
+      "titles": {
+        "uk": "Зупинити запис",
+        "en": "Stop Recording"
+      },
+      "names": [
+        "зупини запис",
+        "зупинити запис",
+        "стоп запис",
+        "вимкни диктофон",
+        "вимкнути диктофон",
+        "заверши запис",
+        "stop recording",
+        "finish recording"
+      ],
+      "run": {
+        "slash": "/record stop"
+      }
+    },
+    {
+      "id": "terminal",
+      "title": "Термінал",
+      "titles": {
+        "uk": "Термінал",
+        "en": "Terminal"
+      },
+      "names": [
+        "термінал",
+        "terminal",
+        "консоль",
+        "wt",
+        "windows terminal",
+        "відкрий термінал",
+        "open terminal",
+        "cmd",
+        "командний рядок"
+      ],
+      "run": {
+        "slash": "/wt"
+      }
+    },
+    {
+      "id": "browser",
+      "title": "Браузер",
+      "titles": {
+        "uk": "Браузер",
+        "en": "Browser"
+      },
+      "names": [
+        "браузер",
+        "browser",
+        "open browser",
+        "відкрий браузер"
+      ],
+      "run": {
+        "slash": "/browser"
+      }
+    },
+    {
+      "id": "weather",
+      "title": "Погода",
+      "titles": {
+        "uk": "Погода",
+        "en": "Weather"
+      },
+      "names": [
+        "погода",
+        "прогноз погоди",
+        "яка погода",
+        "weather",
+        "weather forecast"
+      ],
+      "patterns": [
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура) {date}",
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура) на {date}",
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура|скільки градусів) (у|в|для) {city} {date?}",
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура|скільки градусів) (у|в|для) {city} на {date}",
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура|скільки градусів) {date} (у|в|для) {city}",
+        "(погода|прогноз погоди|яка погода|яка буде погода|похода|яка похода|температура|яка температура|яка буде температура|скільки градусів) на {date} (у|в|для) {city}",
+        "(яка|який) {date} (погода|прогноз погоди|похода|температура) (у|в|для) {city}",
+        "(погода|температура) {city1} {date?}",
+        "(weather|forecast|weather forecast|what's the weather|whats the weather|how is the weather|temperature) {date}",
+        "(weather|forecast|weather forecast|what's the weather|whats the weather|how is the weather|temperature) (in|for|at) {city} {date?}",
+        "(weather|forecast|temperature) {date} (in|for|at) {city}",
+        "weather {city1} {date?}"
+      ],
+      "run": {
+        "dispatch": "weather"
+      }
+    },
+    {
+      "id": "currency",
+      "title": "Курс валют",
+      "titles": {
+        "uk": "Курс валют",
+        "en": "Currency"
+      },
+      "names": [
+        "курс валют",
+        "курси валют",
+        "курс",
+        "валюта",
+        "конвертер валют",
+        "currency",
+        "exchange rate",
+        "currency converter"
+      ],
+      "parser": "currency",
+      "run": {
+        "dispatch": "currency"
+      }
+    },
+    {
+      "id": "crypto",
+      "title": "Криптовалюта",
+      "titles": {
+        "uk": "Криптовалюта",
+        "en": "Cryptocurrency"
+      },
+      "names": [
+        "крипта",
+        "криптовалюта",
+        "курс крипти",
+        "біткоїн",
+        "біткоін",
+        "bitcoin",
+        "btc",
+        "eth",
+        "ethereum",
+        "курс біткоїна",
+        "курс біткоіна",
+        "crypto"
+      ],
+      "parser": "crypto",
+      "run": {
+        "slash": "/crypto {amount} {from} {to}"
+      }
+    },
+    {
+      "id": "calc",
+      "title": "Калькулятор",
+      "titles": {
+        "uk": "Калькулятор",
+        "en": "Calculator"
+      },
+      "names": [
+        "калькулятор",
+        "calc",
+        "calculator"
+      ],
+      "run": {
+        "slash": "/calc"
+      }
+    },
+    {
+      "id": "timer",
+      "title": "Таймер",
+      "titles": {
+        "uk": "Таймер",
+        "en": "Timer"
+      },
+      "names": [
+        "таймер",
+        "timer",
+        "постав таймер",
+        "set timer"
+      ],
+      "patterns": [
+        "(таймер|постав таймер|поставити таймер|постав мені таймер|запусти таймер|запустити таймер|встанови таймер) {duration} {text?}",
+        "(таймер|постав таймер|поставити таймер|постав мені таймер|запусти таймер|запустити таймер|встанови таймер) на {duration} {text?}",
+        "(нагадай|нагадай мені) через {duration} {text?}",
+        "засікай {duration} {text?}",
+        "(timer|set timer|set a timer|start timer) {duration} {text?}",
+        "(timer|set timer|set a timer|start timer) for {duration} {text?}",
+        "(remind|remind me) in {duration} {text?}"
+      ],
+      "run": {
+        "slash": "/timer {duration} {text}"
+      },
+      "complete": "/timer "
+    },
+    {
+      "id": "remind",
+      "title": "Нагадування",
+      "titles": {
+        "uk": "Нагадування",
+        "en": "Reminder"
+      },
+      "names": [
+        "нагадування",
+        "reminder"
+      ],
+      "complete": "/remind "
+    },
+    {
+      "id": "stopwatch",
+      "title": "Секундомір",
+      "titles": {
+        "uk": "Секундомір",
+        "en": "Stopwatch"
+      },
+      "names": [
+        "секундомір",
+        "секундомір старт",
+        "stopwatch",
+        "start stopwatch",
+        "хронометр"
+      ],
+      "run": {
+        "slash": "/stopwatch"
+      }
+    },
+    {
+      "id": "speedtest",
+      "title": "Швидкість інтернету",
+      "titles": {
+        "uk": "Швидкість інтернету",
+        "en": "Internet speed test"
+      },
+      "names": [
+        "спідтест",
+        "швидкість інтернету",
+        "перевір швидкість інтернету",
+        "перевірити швидкість інтернету",
+        "speedtest",
+        "speed test",
+        "internet speed",
+        "test internet speed"
+      ],
+      "run": {
+        "slash": "/speedtest"
+      }
+    },
+    {
+      "id": "stats",
+      "title": "Моніторинг системи",
+      "titles": {
+        "uk": "Моніторинг системи",
+        "en": "System Monitor"
+      },
+      "names": [
+        "залізо",
+        "stats",
+        "моніторинг",
+        "моніторинг системи",
+        "завантаження системи",
+        "навантаження системи",
+        "завантаження цп",
+        "стан системи",
+        "ресурси системи",
+        "cpu",
+        "ram",
+        "процесор",
+        "оперативка",
+        "оперативна пам'ять",
+        "top",
+        "system stats",
+        "system monitor",
+        "cpu usage",
+        "ram usage",
+        "resource monitor"
+      ],
+      "run": {
+        "slash": "/stats"
+      }
+    },
+    {
+      "id": "map",
+      "title": "Карта",
+      "titles": {
+        "uk": "Карта",
+        "en": "Map"
+      },
+      "names": [
+        "карта",
+        "мапа",
+        "map"
+      ],
+      "patterns": [
+        "(покажи на карті|маршрут до|як доїхати до) {text}",
+        "(карта|мапа) міста {text}",
+        "(show on map|map of|directions to|route to) {text}"
+      ],
+      "run": {
+        "slash": "/map {text}"
+      }
+    },
+    {
+      "id": "ping",
+      "title": "Ping",
+      "titles": {
+        "uk": "Ping",
+        "en": "Ping"
+      },
+      "names": [
+        "ping",
+        "пінг"
+      ],
+      "patterns": [
+        "(ping|пінг|перевір доступність|check ping) {host}"
+      ],
+      "run": {
+        "dispatch": "ping",
+        "args": {
+          "target": "{host}"
+        }
+      },
+      "complete": "/ping "
+    },
+    {
+      "id": "tracert",
+      "title": "Трасування маршруту",
+      "titles": {
+        "uk": "Трасування маршруту",
+        "en": "Traceroute"
+      },
+      "names": [
+        "tracert",
+        "traceroute"
+      ],
+      "patterns": [
+        "(tracert|traceroute|трасування|трасуй|trace route|trace) {host}"
+      ],
+      "run": {
+        "dispatch": "tracert",
+        "args": {
+          "target": "{host}"
+        }
+      },
+      "complete": "/tracert "
+    },
+    {
+      "id": "nslookup",
+      "title": "DNS-запит",
+      "titles": {
+        "uk": "DNS-запит",
+        "en": "DNS Lookup"
+      },
+      "names": [
+        "nslookup"
+      ],
+      "patterns": [
+        "(nslookup|dns|dns lookup) {host}",
+        "ip домену {host}"
+      ],
+      "run": {
+        "dispatch": "nslookup",
+        "args": {
+          "domain": "{host}"
+        }
+      },
+      "complete": "/nslookup "
+    },
+    {
+      "id": "netstat_port",
+      "title": "Перевірка порту",
+      "titles": {
+        "uk": "Перевірка порту",
+        "en": "Port Check"
+      },
+      "names": [
+        "netstat"
+      ],
+      "patterns": [
+        "(хто займає|який процес на|хто слухає) (порт|порту) {port}",
+        "(who uses|what uses|process on|check) port {port}",
+        "(netstat|port) {port}"
+      ],
+      "run": {
+        "dispatch": "netstat_port",
+        "args": {
+          "port": "{port}"
+        }
+      },
+      "complete": "/netstat_port "
+    },
+    {
+      "id": "find",
+      "title": "Пошук файлів",
+      "titles": {
+        "uk": "Пошук файлів",
+        "en": "Find Files"
+      },
+      "names": [
+        "пошук файлів",
+        "знайти файл",
+        "find",
+        "find files"
+      ],
+      "patterns": [
+        "(знайди|шукай|пошук) (файл|файли|файлів) {text}",
+        "find file {text}",
+        "find files {text}",
+        "find {text}",
+        "file {text}"
+      ],
+      "run": {
+        "slash": "/find {text}"
+      },
+      "complete": "/find "
+    },
+    {
+      "id": "rdp",
+      "title": "Віддалений робочий стіл",
+      "titles": {
+        "uk": "Віддалений робочий стіл",
+        "en": "Remote Desktop"
+      },
+      "names": [
+        "rdp",
+        "mstsc",
+        "віддалений робочий стіл",
+        "remote desktop"
+      ],
+      "patterns": [
+        "(rdp|mstsc) {host}",
+        "(підключись|підключитись|підключення) до {host}",
+        "(підключись|підключитись) по rdp до {host}",
+        "(connect|remote desktop) to {host}"
+      ],
+      "run": {
+        "dispatch": "rdp",
+        "args": {
+          "host": "{host}"
+        }
+      },
+      "complete": "/rdp "
+    },
+    {
+      "id": "screen",
+      "title": "Скріншот",
+      "titles": {
+        "uk": "Скріншот",
+        "en": "Screenshot"
+      },
+      "names": [
+        "скріншот",
+        "зроби скріншот",
+        "знімок екрана",
+        "знімок екрану",
+        "зроби знімок екрана",
+        "screenshot",
+        "зроби screenshot",
+        "take screenshot",
+        "capture screen",
+        "аналіз екрана",
+        "розпізнай екран",
+        "сфотографуй екран"
+      ],
+      "run": {
+        "dispatch": "screen"
+      }
+    },
+    {
+      "id": "ocr",
+      "title": "Розпізнати текст (OCR)",
+      "titles": {
+        "uk": "Розпізнати текст (OCR)",
+        "en": "OCR Text"
+      },
+      "names": [
+        "ocr",
+        "розпізнай текст",
+        "витягни текст",
+        "текст зі скріншота",
+        "прочитай з екрана",
+        "extract text",
+        "read screen",
+        "recognize text"
+      ],
+      "run": {
+        "dispatch": "ocr"
+      }
+    },
+    {
+      "id": "settings",
+      "title": "Налаштування",
+      "titles": {
+        "uk": "Налаштування",
+        "en": "Settings"
+      },
+      "names": [
+        "налаштування",
+        "настройки",
+        "settings",
+        "open settings",
+        "preferences"
+      ],
+      "run": {
+        "ui": "settings"
+      }
+    },
+    {
+      "id": "quota",
+      "title": "Квоти ШІ",
+      "titles": {
+        "uk": "Квоти ШІ",
+        "en": "AI Quotas"
+      },
+      "names": [
+        "квоти",
+        "квота",
+        "quota",
+        "ai quota",
+        "ліміти",
+        "ліміт",
+        "limits"
+      ],
+      "run": {
+        "slash": "/quota"
+      }
+    },
+    {
+      "id": "bin",
+      "title": "Кошик",
+      "titles": {
+        "uk": "Кошик",
+        "en": "Recycle Bin"
+      },
+      "names": [
+        "кошик",
+        "корзина",
+        "recycle bin",
+        "trash",
+        "empty bin"
+      ],
+      "run": {
+        "slash": "/bin"
+      }
+    },
+    {
+      "id": "wintheme",
+      "title": "Тема Windows",
+      "titles": {
+        "uk": "Тема Windows",
+        "en": "Windows Theme"
+      },
+      "names": [
+        "тема віндовс",
+        "тема windows",
+        "тема оформлення",
+        "темна тема",
+        "світла тема",
+        "windows theme",
+        "dark mode",
+        "light mode"
+      ],
+      "run": {
+        "slash": "/wintheme"
+      }
+    },
+    {
+      "id": "pass",
+      "title": "Генератор паролів",
+      "titles": {
+        "uk": "Генератор паролів",
+        "en": "Password Generator"
+      },
+      "names": [
+        "пароль",
+        "згенеруй пароль",
+        "згенерувати пароль",
+        "новий пароль",
+        "password",
+        "generate password",
+        "random password"
+      ],
+      "run": {
+        "slash": "/pass"
+      }
+    },
+    {
+      "id": "ip",
+      "title": "IP калькулятор",
+      "titles": {
+        "uk": "IP калькулятор",
+        "en": "IP Calculator"
+      },
+      "names": [
+        "ip калькулятор",
+        "ip calculator",
+        "subnet calculator",
+        "ipcalc",
+        "підмережа",
+        "калькулятор підмережі",
+        "subnet"
+      ],
+      "run": {
+        "slash": "/ip"
+      }
+    },
+    {
+      "id": "sudoku",
+      "title": "Судоку",
+      "titles": {
+        "uk": "Судоку",
+        "en": "Sudoku"
+      },
+      "names": [
+        "судоку",
+        "sudoku"
+      ],
+      "run": {
+        "slash": "/sudoku"
+      }
+    },
+    {
+      "id": "news",
+      "title": "Новини",
+      "titles": {
+        "uk": "Новини",
+        "en": "News"
+      },
+      "names": [
+        "новини",
+        "news"
+      ],
+      "patterns": [
+        "(новини|news) {text}"
+      ],
+      "run": {
+        "slash": "/news {text}"
+      }
+    }
+  ]
+}

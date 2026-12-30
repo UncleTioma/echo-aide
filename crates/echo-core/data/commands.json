@@ -1,0 +1,318 @@
+{
+  "commands": {
+    "weather": {
+      "description": "Get weather forecast for the specified city (or default city)",
+      "descriptions": {
+        "en": "Get weather forecast for the specified city (or default city)",
+        "uk": "Отримати прогноз погоди для вказаного міста (або за замовчуванням)"
+      },
+      "params": {
+        "city?": "string",
+        "date?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "currency": {
+      "description": "Currency conversion and current NBU and PrivatBank exchange rates",
+      "descriptions": {
+        "en": "Currency conversion and current NBU and PrivatBank exchange rates",
+        "uk": "Конвертація валют та актуальні курси валют НБУ та ПриватБанку"
+      },
+      "params": {
+        "amount?": "number",
+        "from?": "string",
+        "to?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "wt": {
+      "description": "Open Windows Terminal",
+      "descriptions": {
+        "en": "Open Windows Terminal",
+        "uk": "Відкрити Windows Terminal"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "terminal": {
+      "description": "Open Windows Terminal",
+      "descriptions": {
+        "en": "Open Windows Terminal",
+        "uk": "Відкрити Windows Terminal"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "hardware": {
+      "description": "Show system stats: CPU, GPU, RAM, disk usage. Use when asked about performance, memory, processor, or what is using resources.",
+      "descriptions": {
+        "en": "Show system stats: CPU, GPU, RAM, disk usage. Use when asked about performance, memory, processor, or what is using resources.",
+        "uk": "Показати системну статистику: завантаження CPU, GPU, RAM, диску. Використовуй, якщо запитують про продуктивність, оперативну пам'ять, процесор, хто завантажує систему або займає ресурси."
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "stats": {
+      "description": "Show system stats and resource monitor (CPU, RAM, GPU, disk)",
+      "descriptions": {
+        "en": "Show system stats and resource monitor (CPU, RAM, GPU, disk)",
+        "uk": "Показати системну статистику та моніторинг ресурсів (CPU, RAM, GPU, диск)"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "browser": {
+      "description": "Open web browser",
+      "descriptions": {
+        "en": "Open web browser",
+        "uk": "Відкрити веб-браузер"
+      },
+      "params": {
+        "url?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "ping": {
+      "description": "Check latency and reachability of a network host",
+      "descriptions": {
+        "en": "Check latency and reachability of a network host",
+        "uk": "Перевірка затримки та доступності мережевого вузла"
+      },
+      "params": {
+        "target": "string"
+      },
+      "cmd": "ping -n 4 {target}",
+      "require_confirm": false
+    },
+    "tracert": {
+      "description": "Trace packet route to target host",
+      "descriptions": {
+        "en": "Trace packet route to target host",
+        "uk": "Трасування маршруту пакетів до цільового хоста"
+      },
+      "params": {
+        "target": "string"
+      },
+      "cmd": "tracert {target}",
+      "require_confirm": false
+    },
+    "nslookup": {
+      "description": "DNS lookup to resolve a domain IP address",
+      "descriptions": {
+        "en": "DNS lookup to resolve a domain IP address",
+        "uk": "DNS-запит для визначення IP адреси домену"
+      },
+      "params": {
+        "domain": "string"
+      },
+      "cmd": "nslookup {domain}",
+      "require_confirm": false
+    },
+    "netstat_port": {
+      "description": "Find the process listening on a given port",
+      "descriptions": {
+        "en": "Find the process listening on a given port",
+        "uk": "Пошук процесу, який займає вказаний порт"
+      },
+      "params": {
+        "port": "string"
+      },
+      "cmd": "netstat -ano | findstr :{port}",
+      "require_confirm": false
+    },
+    "curl_head": {
+      "description": "Fetch HTTP response headers from a remote server",
+      "descriptions": {
+        "en": "Fetch HTTP response headers from a remote server",
+        "uk": "Отримання HTTP-заголовків віддаленого сервера"
+      },
+      "params": {
+        "url": "string"
+      },
+      "cmd": "curl -I {url}",
+      "require_confirm": false
+    },
+    "rdp": {
+      "description": "Connect to Windows Remote Desktop (mstsc)",
+      "descriptions": {
+        "en": "Connect to Windows Remote Desktop (mstsc)",
+        "uk": "Підключення до віддаленого робочого столу Windows (Remote Desktop / mstsc)"
+      },
+      "params": {
+        "host": "string",
+        "username?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "open_map": {
+      "description": "Show a place or directions on Google Maps",
+      "descriptions": {
+        "en": "Show a place or directions on Google Maps",
+        "uk": "Показати місце або маршрут на карті Google Maps"
+      },
+      "params": {
+        "target": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "map": {
+      "description": "Show interactive map and search places",
+      "descriptions": {
+        "en": "Show interactive map and search places",
+        "uk": "Показати інтерактивну мапу та пошук місць"
+      },
+      "params": {
+        "query?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "sudoku": {
+      "description": "Play Sudoku puzzle",
+      "descriptions": {
+        "en": "Play Sudoku puzzle",
+        "uk": "Грати у судоку"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "open_app": {
+      "description": "Open or launch an installed Windows app (e.g., spotify, telegram, discord, notepad, calc, code)",
+      "descriptions": {
+        "en": "Open or launch an installed Windows app (e.g., spotify, telegram, discord, notepad, calc, code)",
+        "uk": "Відкрити або запустити встановлений додаток чи програму у Windows (наприклад: spotify, telegram, discord, notepad, calc, code тощо)"
+      },
+      "params": {
+        "app": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "screen": {
+      "description": "Open screen & screenshot analysis widget (OCR, translation, explanation, table extraction, code fix)",
+      "descriptions": {
+        "en": "Open screen & screenshot analysis widget (OCR, translation, explanation, table extraction, code fix)",
+        "uk": "Відкрити віджет аналізу екрана та скріншотів (OCR, переклад, пояснення, витяг таблиць, виправлення коду)"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "ocr": {
+      "description": "Recognize text from a selected screen area or screenshot",
+      "descriptions": {
+        "en": "Recognize text from a selected screen area or screenshot",
+        "uk": "Розпізнати текст із виділеної області екрана або скріншота"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "capture": {
+      "description": "Take a screenshot or paste an image from clipboard for analysis",
+      "descriptions": {
+        "en": "Take a screenshot or paste an image from clipboard for analysis",
+        "uk": "Зробити знімок екрана або вставити зображення з буфера обміну для аналізу"
+      },
+      "params": {},
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "timer": {
+      "description": "Set a countdown timer for the specified duration (e.g., 10m, 1h30m, 45s) with optional label",
+      "descriptions": {
+        "en": "Set a countdown timer for the specified duration (e.g., 10m, 1h30m, 45s) with optional label",
+        "uk": "Встановити таймер на вказану тривалість (наприклад: 10m, 1h30m, 45s) з необов'язковою назвою"
+      },
+      "params": {
+        "duration": "string",
+        "label?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "remind": {
+      "description": "Create a reminder after a duration or at a specific time (e.g., 15m, 18:30)",
+      "descriptions": {
+        "en": "Create a reminder after a duration or at a specific time (e.g., 15m, 18:30)",
+        "uk": "Створити нагадування через певний час або на конкретний час (наприклад: 15m, 18:30)"
+      },
+      "params": {
+        "duration": "string",
+        "label?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "stopwatch": {
+      "description": "Start, stop, or reset the stopwatch",
+      "descriptions": {
+        "en": "Start, stop, or reset the stopwatch",
+        "uk": "Запустити, зупинити або скинути секундомір"
+      },
+      "params": {
+        "action?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "calc": {
+      "description": "Evaluate a math expression or percentages",
+      "descriptions": {
+        "en": "Evaluate a math expression or percentages",
+        "uk": "Обчислити математичний вираз або відсотки"
+      },
+      "params": {
+        "expression": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "find": {
+      "description": "Find files or folders on your computer by name",
+      "descriptions": {
+        "en": "Find files or folders on your computer by name",
+        "uk": "Знайти файли або папки на комп'ютері за назвою"
+      },
+      "params": {
+        "query": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "pass": {
+      "description": "Generate a strong random password",
+      "descriptions": {
+        "en": "Generate a strong random password",
+        "uk": "Згенерувати надійний випадковий пароль"
+      },
+      "params": {
+        "length?": "integer"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    },
+    "news": {
+      "description": "Show latest news by category (e.g., it, ai, world, ukraine)",
+      "descriptions": {
+        "en": "Show latest news by category (e.g., it, ai, world, ukraine)",
+        "uk": "Показати останні новини за категорією (наприклад: it, world, ukraine)"
+      },
+      "params": {
+        "category?": "string"
+      },
+      "cmd": "internal_widget",
+      "require_confirm": false
+    }
+  }
+}

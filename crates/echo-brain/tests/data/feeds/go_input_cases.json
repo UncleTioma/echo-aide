@@ -1,0 +1,495 @@
+{
+  "TestParseCurrencyQuery": [
+    {
+      "input": "100 USD in UAH",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "50 EUR to UAH",
+      "amount": 50.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "2000 UAH in USD",
+      "amount": 2000.0,
+      "from_code": "UAH",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "100 $",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "50 €",
+      "amount": 50.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "$100",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "$100 в грн",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "Скільки буде 100 USD в гривнях?",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "Скільки буде 100 доларів в гривнях?",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "100 usd в гривнях",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "переведи 50 євро в грн",
+      "amount": 50.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс валют",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс eur",
+      "amount": 1.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс долара",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "який курс євро?",
+      "amount": 1.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "/echo currency 100 USD UAH",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "hello world",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    }
+  ],
+  "TestParseCryptoInput": [
+    {
+      "input": "1 btc в usd",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "0.5 eth в uah",
+      "amount": 0.5,
+      "from_code": "ETH",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "100 usdt в грн",
+      "amount": 100.0,
+      "from_code": "USDT",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс біткоїна",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "курс крипти",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "/echo crypto 2.5 SOL USD",
+      "amount": 2.5,
+      "from_code": "SOL",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "hello world",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    }
+  ],
+  "TestParseCurrencyQueryStrict": [
+    {
+      "input": "",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "курс історії",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "покажи курс валют",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "курс євро",
+      "amount": 1.0,
+      "from_code": "EUR",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "100 доларів в гривні",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "usd",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс валют",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "курс",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "валюта",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    }
+  ],
+  "TestParseCryptoInputStrict": [
+    {
+      "input": "",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "курс",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "я купив 2 btc вчора",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "яка ціна eth зараз",
+      "amount": 0.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "2 eth в usd",
+      "amount": 2.0,
+      "from_code": "ETH",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "біткоїн",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "курс біткоїна",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "0.5 eth в uah",
+      "amount": 0.5,
+      "from_code": "ETH",
+      "to": "UAH",
+      "matched": true
+    }
+  ],
+  "TestParseCurrencyAndCryptoSlash": [
+    {
+      "input": "currency",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "/currency",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "/Currency",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "valuta",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "/valuta",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "currency rates",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "currency курс валют",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "currency 100 usd uah",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "currency 100 usd in eur",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "EUR",
+      "matched": true
+    },
+    {
+      "input": "currency usd eur",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "EUR",
+      "matched": true
+    },
+    {
+      "input": "currency usd/eur",
+      "amount": 1.0,
+      "from_code": "USD",
+      "to": "EUR",
+      "matched": true
+    },
+    {
+      "input": "currency 50 eur",
+      "amount": 50.0,
+      "from_code": "EUR",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "currency eur",
+      "amount": 1.0,
+      "from_code": "EUR",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "currency $100",
+      "amount": 100.0,
+      "from_code": "USD",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "currency 250 KZT USD",
+      "amount": 250.0,
+      "from_code": "KZT",
+      "to": "USD",
+      "matched": true
+    },
+    {
+      "input": "crypto",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "/crypto",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "/Crypto",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "crypto rates",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "crypto крипти",
+      "amount": 1.0,
+      "from_code": "",
+      "to": "",
+      "matched": false
+    },
+    {
+      "input": "crypto btc",
+      "amount": 1.0,
+      "from_code": "BTC",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "crypto eth",
+      "amount": 1.0,
+      "from_code": "ETH",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "crypto eth 2",
+      "amount": 2.0,
+      "from_code": "ETH",
+      "to": "",
+      "matched": true
+    },
+    {
+      "input": "crypto eth 2 eur",
+      "amount": 2.0,
+      "from_code": "ETH",
+      "to": "EUR",
+      "matched": true
+    },
+    {
+      "input": "crypto 0.5 eth uah",
+      "amount": 0.5,
+      "from_code": "ETH",
+      "to": "UAH",
+      "matched": true
+    },
+    {
+      "input": "crypto sol/eur",
+      "amount": 1.0,
+      "from_code": "SOL",
+      "to": "EUR",
+      "matched": true
+    },
+    {
+      "input": "crypto 3 sol",
+      "amount": 3.0,
+      "from_code": "SOL",
+      "to": "",
+      "matched": true
+    }
+  ]
+}

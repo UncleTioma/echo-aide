@@ -1,0 +1,20 @@
+text "H1" [0 0 20 27] size=20 weight=700 Start #ffffff
+text "H2" [0 39 17 24] size=17 weight=600 Start #ffffff
+text "H3" [0 75 15 21] size=15 weight=600 Start #ffffff
+text "H4" [0 108 14 20] size=14 weight=600 Start #ffffff
+text "Bold" [0 136.45 26 19] size=13 weight=600 Start #ffffff
+text "italic" [32.5 136.45 39 19] size=13 weight=400 Start #a3a8c3
+text "strike" [78 136.45 39 19] size=13 weight=400 Start #e6e8f6
+line (78 146.33) (117 146.33) w=1 #e6e8f6
+fill_rrect [123.5 137.45 32 17] r=4 #ffffff@0.08
+text "code" [127.5 136.45 24 19] size=12 weight=400 mono Start #a5b4fc
+text "link" [162 136.45 26 19] size=13 weight=400 Start #60a5fa
+line (162 153.45) (188 153.45) w=1 #60a5fa@0.6
+math "𝑥" [194.5 151.49] size=14.56 sy=1 #e6e8f6
+math "2" [202.36 145.34] size=10.48 sy=1 #e6e8f6
+text "Next line" [0 156.41 58.5 19] size=13 weight=400 Start #e6e8f6
+fill_rrect [0 187.41 400 1] r=0.5 #ffffff@0.2
+fill_rrect [0 200.41 54 24] r=6 #ffffff@0.05
+stroke_rrect [0 200.41 54 24] r=6 w=1 #404040
+glyph U+E91B [8 200.41 16 24] size=13 #a3a8c3
+text "alt" [28 200.41 18 24] size=12 weight=400 Start #a3a8c3

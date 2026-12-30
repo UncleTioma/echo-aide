@@ -1,0 +1,474 @@
+use super::{invalid, pick, Result};
+use crate::http::HttpClient;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const GEOCODING_URL: &str = "https://geocoding-api.open-meteo.com/v1/search";
+pub const FORECAST_URL: &str = "https://api.open-meteo.com/v1/forecast";
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Coordinates {
+    pub latitude: f64,
+    pub longitude: f64,
+    pub name: String,
+    #[serde(default)]
+    pub country: String,
+}
+fn aliases(city: &str) -> &[&str] {
+    match city {
+        "ньюйорк" => &["нью-йорк", "new york"],
+        "ньюйорку" => &["нью-йорк", "new york"],
+        "нью-йорк" => &["нью-йорк", "new york"],
+        "нью-йорку" => &["нью-йорк", "new york"],
+        "нью йорк" => &["нью-йорк", "new york"],
+        "нью йорку" => &["нью-йорк", "new york"],
+        "чорнівці" => &["чернівці", "chernivtsi"],
+        "чорнівцях" => &["чернівці", "chernivtsi"],
+        "одеса" => &["одеса", "odesa"],
+        "одесі" => &["одеса", "odesa"],
+        "одесу" => &["одеса", "odesa"],
+        "суми" => &["суми", "sumy"],
+        "сумах" => &["суми", "sumy"],
+        "києві" => &["київ"],
+        "києву" => &["київ"],
+        "львові" => &["львів"],
+        "львову" => &["львів"],
+        "харкові" => &["харків"],
+        "харконі" => &["харків"],
+        "миколаєві" => &["миколаїв"],
+        "миколаєву" => &["миколаїв"],
+        "вінниці" => &["вінниця"],
+        "вінницю" => &["вінниця"],
+        "полтаві" => &["полтава"],
+        "черкасах" => &["черкаси"],
+        "чернігові" => &["чернігів"],
+        "житомирі" => &["житомир"],
+        "хмельницькому" => &["хмельницький"],
+        "рівному" => &["рівне"],
+        "тернополі" => &["тернопіль"],
+        "луцьку" => &["луцьк"],
+        "ужгороді" => &["ужгород"],
+        "херсоні" => &["херсон"],
+        "запоріжжі" => &["запоріжжя"],
+        "кропивницькому" => &["кропивницький"],
+        "кіровоград" => &["кропивницький"],
+        "кіровограді" => &["кропивницький"],
+        "дніпропетровськ" => &["дніпро"],
+        "дніпропетровську" => &["дніпро"],
+        "івано-франківську" => &["івано-франківськ"],
+        "івано франківськ" => &["івано-франківськ"],
+        "івано франківську" => &["івано-франківськ"],
+        "іванофранківськ" => &["івано-франківськ"],
+        "іванофранківську" => &["івано-франківськ"],
+        "кривому розі" => &["кривий ріг"],
+        "білій церкві" => &["біла церква"],
+        "кременчуці" => &["кременчук"],
+        "кременчуку" => &["кременчук"],
+        "сімферополі" => &["сімферополь"],
+        "севастополі" => &["севастополь"],
+        _ => &[],
+    }
+}
+pub fn builtin_city(city: &str) -> Option<Coordinates> {
+    let key = city.trim().to_lowercase();
+    let normalized = normalize_city(&key);
+    for name in [key.as_str(), normalized.as_str()]
+        .into_iter()
+        .flat_map(|key| std::iter::once(key).chain(aliases(key).iter().copied()))
+    {
+        let found = match name {
+            "київ" => Some((50.4501, 30.5234, "Київ", "Україна")),
+            "харків" => Some((49.9935, 36.2304, "Харків", "Україна")),
+            "одеса" => Some((46.4825, 30.7233, "Одеса", "Україна")),
+            "дніпро" => Some((48.4647, 35.0462, "Дніпро", "Україна")),
+            "львів" => Some((49.8397, 24.0297, "Львів", "Україна")),
+            "запоріжжя" => Some((47.8388, 35.1396, "Запоріжжя", "Україна")),
+            "вінниця" => Some((49.2331, 28.4682, "Вінниця", "Україна")),
+            "полтава" => Some((49.5883, 34.5514, "Полтава", "Україна")),
+            "чернігів" => Some((51.4982, 31.2893, "Чернігів", "Україна")),
+            "черкаси" => Some((49.4444, 32.0598, "Черкаси", "Україна")),
+            "житомир" => Some((50.2547, 28.6587, "Житомир", "Україна")),
+            "суми" => Some((50.9077, 34.7981, "Суми", "Україна")),
+            "хмельницький" => Some((49.4230, 26.9871, "Хмельницький", "Україна")),
+            "чернівці" => Some((48.2915, 25.9403, "Чернівці", "Україна")),
+            "рівне" => Some((50.6199, 26.2516, "Рівне", "Україна")),
+            "івано-франківськ" => Some((48.9226, 24.7111, "Івано-Франківськ", "Україна")),
+            "кропивницький" => Some((48.5079, 32.2623, "Кропивницький", "Україна")),
+            "тернопіль" => Some((49.5535, 25.5948, "Тернопіль", "Україна")),
+            "луцьк" => Some((50.7472, 25.3254, "Луцьк", "Україна")),
+            "ужгород" => Some((48.6208, 22.2879, "Ужгород", "Україна")),
+            "миколаїв" => Some((46.9750, 31.9946, "Миколаїв", "Україна")),
+            "херсон" => Some((46.6354, 32.6169, "Херсон", "Україна")),
+            "кривий ріг" => Some((47.9105, 33.3918, "Кривий Ріг", "Україна")),
+            "біла церква" => Some((49.7968, 30.1158, "Біла Церква", "Україна")),
+            "кременчук" => Some((49.0685, 33.4204, "Кременчук", "Україна")),
+            "сімферополь" => Some((44.9521, 34.1024, "Сімферополь", "Україна")),
+            "севастополь" => Some((44.6166, 33.5254, "Севастополь", "Україна")),
+            "нью-йорк" => Some((40.7128, -74.0060, "Нью-Йорк", "США")),
+            _ => None,
+        };
+        if let Some((latitude, longitude, name, country)) = found {
+            return Some(Coordinates { latitude, longitude, name: name.into(), country: country.into() });
+        }
+    }
+    None
+}
+fn normalize_city(city: &str) -> String {
+    for (suffix, replacement) in [
+        ("цях", "ці"),
+        ("зьку", "зьк"),
+        ("ові", "ів"),
+        ("єві", "їв"),
+        ("іві", "ів"),
+        ("ській", "ськ"),
+        ("аві", "ава"),
+        ("еві", "ів"),
+        ("сах", "си"),
+        ("зах", "зи"),
+        ("тах", "ти"),
+        ("нах", "ни"),
+        ("лах", "ли"),
+        ("рах", "ри"),
+        ("дах", "ди"),
+        ("кам", "ки"),
+        ("ках", "ки"),
+        ("ях", "я"),
+        ("ах", "и"),
+        ("ні", "на"),
+        ("сі", "са"),
+        ("ві", "ва"),
+        ("рі", "ро"),
+        ("ці", "ця"),
+        ("зі", "за"),
+    ] {
+        if let Some(stem) = city.strip_suffix(suffix).filter(|s| !s.is_empty()) {
+            return format!("{stem}{replacement}");
+        }
+    }
+    city.into()
+}
+pub fn geocode_candidates(city: &str) -> Vec<String> {
+    let city = city.trim().to_lowercase();
+    if city.is_empty() {
+        return vec![];
+    }
+    let mut out = Vec::new();
+    let add = |out: &mut Vec<String>, s: String| {
+        let s = s.trim().to_string();
+        if !s.is_empty() && !out.contains(&s) {
+            out.push(s);
+        }
+    };
+    for a in aliases(&city) {
+        add(&mut out, (*a).into());
+    }
+    let norm = normalize_city(&city);
+    let bases = if norm != city { vec![norm, city] } else { vec![city] };
+    let compounds = |out: &mut Vec<String>, base: &str| {
+        add(out, base.replace(' ', "-"));
+        for prefix in ["санкт", "нью", "сан", "лос"] {
+            if let Some(rest) =
+                base.strip_prefix(prefix).filter(|r| !r.starts_with(['-', ' ']) && r.chars().count() >= 3)
+            {
+                add(out, format!("{prefix}-{rest}"));
+            }
+        }
+    };
+    for base in &bases {
+        add(&mut out, base.clone());
+        compounds(&mut out, base);
+    }
+    for base in &bases {
+        for ending in ["ові", "еві", "єві", "ою", "ом", "ем", "єм", "ах", "ях", "у", "ю", "і", "ї", "а", "я"]
+        {
+            if let Some(stem) = base.strip_suffix(ending).filter(|s| s.chars().count() >= 3) {
+                add(&mut out, stem.into());
+            }
+        }
+    }
+    for c in out.clone() {
+        compounds(&mut out, &c);
+    }
+    out
+}
+#[derive(Debug, Deserialize)]
+pub struct Geocoding {
+    #[serde(default)]
+    pub results: Vec<Coordinates>,
+}
+pub fn parse_geocoding(bytes: &[u8]) -> Result<Vec<Coordinates>> {
+    Ok(super::parse::<Geocoding>(bytes)?.results)
+}
+pub fn search_cities(
+    client: &HttpClient,
+    endpoint: &str,
+    city: &str,
+    lang: &str,
+    count: usize,
+) -> Result<Vec<Coordinates>> {
+    if city.trim().is_empty() {
+        return Err(invalid("city name cannot be empty"));
+    }
+    let url = format!(
+        "{endpoint}?name={}&count={}&language={}&format=json",
+        super::encode(city),
+        count.clamp(1, 100),
+        super::encode(lang)
+    );
+    Ok(client.get_json::<Geocoding>(&url, &[])?.results)
+}
+pub fn resolve_coordinates(
+    client: &HttpClient,
+    endpoint: &str,
+    cache: &mut BTreeMap<String, Coordinates>,
+    city: &str,
+    lang: &str,
+) -> Result<Coordinates> {
+    let key = city.trim().to_lowercase();
+    if key.is_empty() {
+        return Err(invalid("city name cannot be empty"));
+    }
+    if let Some(c) = cache.get(&key) {
+        return Ok(c.clone());
+    }
+    if let Some(c) = builtin_city(city) {
+        cache.insert(key, c.clone());
+        return Ok(c);
+    }
+    let mut error = None;
+    for name in geocode_candidates(city) {
+        match search_cities(client, endpoint, &name, lang, 1) {
+            Ok(c) => {
+                if let Some(c) = c.first() {
+                    cache.insert(key, c.clone());
+                    return Ok(c.clone());
+                }
+            }
+            Err(e) => error = Some(e),
+        }
+    }
+    Err(error.unwrap_or_else(|| invalid("city not found")))
+}
+pub fn condition(code: i32, lang: &str) -> &str {
+    let (en, uk) = match code {
+        0 => ("Clear sky", "Ясно"),
+        1 => ("Mainly clear", "Переважно ясно"),
+        2 => ("Partly cloudy", "Часткова хмарність"),
+        3 => ("Overcast", "Похмуро"),
+        45 | 48 => ("Fog", "Туман"),
+        51 | 53 | 55 => ("Drizzle", "Мряка"),
+        61 | 63 | 65 => ("Rain", "Дощ"),
+        66 | 67 => ("Freezing rain", "Крижаний дощ"),
+        71 | 73 | 75 | 77 => ("Snowfall", "Снігопад"),
+        80..=82 => ("Rain showers", "Злива"),
+        85 | 86 => ("Snow showers", "Снігова злива"),
+        95 | 96 | 99 => ("Thunderstorm", "Гроза"),
+        _ => ("Variable clouds", "Змінна хмарність"),
+    };
+    pick(lang, en, uk)
+}
+/// Stable semantic identifiers for the native icon renderer.
+pub fn icon_id(code: i32, is_day: bool) -> &'static str {
+    match code {
+        0 | 1 => {
+            if is_day {
+                "sun"
+            } else {
+                "moon"
+            }
+        }
+        2 => {
+            if is_day {
+                "cloud-sun"
+            } else {
+                "cloud-moon"
+            }
+        }
+        3 => "cloud",
+        45 | 48 => "cloud-fog",
+        51 | 53 | 55 => "cloud-drizzle",
+        61 | 63 | 65 | 66 | 67 | 80..=82 => "cloud-rain",
+        71 | 73 | 75 | 77 | 85 | 86 => "cloud-snow",
+        95 | 96 | 99 => "cloud-lightning",
+        _ => "cloud",
+    }
+}
+pub fn target_day(target: &str, times: &[String], lang: &str) -> (usize, String) {
+    let norm = target.trim().to_lowercase();
+    let label = |i| match i {
+        0 => pick(lang, "Today", "Сьогодні").into(),
+        1 => pick(lang, "Tomorrow", "Завтра").into(),
+        2 => pick(lang, "Day after tomorrow", "Післязавтра").into(),
+        _ => times.get(i).cloned().unwrap_or_default(),
+    };
+    let index = match norm.as_str() {
+        "" | "today" | "сьогодні" | "now" | "зараз" | "0" => Some(0),
+        "tomorrow" | "завтра" | "1" | "+1" | "+1d" => Some(1),
+        "day_after_tomorrow" | "after_tomorrow" | "післязавтра" | "2" | "+2" => Some(2),
+        _ => None,
+    };
+    if let Some(i) = index.or_else(|| times.iter().position(|t| t == &norm)) {
+        return (i, label(i));
+    }
+    let weekday = [
+        &["sunday", "неділя", "нд"][..],
+        &["monday", "понеділок", "пн"],
+        &["tuesday", "вівторок", "вт"],
+        &["wednesday", "середа", "ср"],
+        &["thursday", "четвер", "чт"],
+        &["friday", "п'ятниця", "пятниця", "пт"],
+        &["saturday", "субота", "сб"],
+    ]
+    .iter()
+    .position(|names| names.contains(&norm.as_str()));
+    if let Some(wd) = weekday {
+        for (i, date) in times.iter().enumerate() {
+            if date_weekday(date) == Some(wd) {
+                return (i, if i < 2 { label(i) } else { target.into() });
+            }
+        }
+    }
+    (0, label(0))
+}
+fn date_weekday(date: &str) -> Option<usize> {
+    let parts: Vec<i32> = date.split('-').map(str::parse).collect::<std::result::Result<_, _>>().ok()?;
+    if parts.len() != 3 {
+        return None;
+    }
+    let (mut y, m, d) = (parts[0], parts[1], parts[2]);
+    if !(1..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    if m < 3 {
+        y -= 1;
+    }
+    let offsets = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    Some((y + y / 4 - y / 100 + y / 400 + offsets[(m - 1) as usize] + d).rem_euclid(7) as usize)
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WeatherData {
+    pub city: String,
+    pub country: String,
+    pub date: String,
+    pub day_label: String,
+    pub temp: f64,
+    pub temp_min: f64,
+    pub temp_max: f64,
+    pub condition: String,
+    pub weather_code: i32,
+    pub icon_id: String,
+    pub wind_speed: f64,
+    pub humidity: i32,
+    pub is_day: bool,
+}
+#[derive(Debug, Deserialize)]
+pub struct Forecast {
+    current: Current,
+    #[serde(default)]
+    daily: Daily,
+}
+#[derive(Debug, Deserialize)]
+struct Current {
+    temperature_2m: f64,
+    relative_humidity_2m: i32,
+    is_day: i32,
+    weather_code: i32,
+    wind_speed_10m: f64,
+}
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Daily {
+    time: Vec<String>,
+    weather_code: Vec<i32>,
+    temperature_2m_max: Vec<f64>,
+    temperature_2m_min: Vec<f64>,
+    wind_speed_10m_max: Vec<f64>,
+    relative_humidity_2m_mean: Vec<i32>,
+}
+pub fn parse_forecast(bytes: &[u8], coords: &Coordinates, target: &str, lang: &str) -> Result<WeatherData> {
+    forecast_data(super::parse(bytes)?, coords, target, lang)
+}
+pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> Result<WeatherData> {
+    let (i, day_label) = target_day(target, &f.daily.time, lang);
+    let d = f.daily;
+    let (temp, min, max, code, wind, humidity, is_day, date) = if i == 0 || i >= d.time.len() {
+        (
+            f.current.temperature_2m,
+            *d.temperature_2m_min.first().unwrap_or(&0.0),
+            *d.temperature_2m_max.first().unwrap_or(&0.0),
+            f.current.weather_code,
+            f.current.wind_speed_10m,
+            f.current.relative_humidity_2m,
+            f.current.is_day == 1,
+            d.time.first().cloned().unwrap_or_default(),
+        )
+    } else {
+        let min = *d.temperature_2m_min.get(i).ok_or_else(|| invalid("incomplete daily forecast"))?;
+        let max = *d.temperature_2m_max.get(i).ok_or_else(|| invalid("incomplete daily forecast"))?;
+        (
+            max,
+            min,
+            max,
+            *d.weather_code.get(i).ok_or_else(|| invalid("missing daily code"))?,
+            *d.wind_speed_10m_max.get(i).ok_or_else(|| invalid("missing daily wind"))?,
+            *d.relative_humidity_2m_mean.get(i).ok_or_else(|| invalid("missing daily humidity"))?,
+            true,
+            d.time[i].clone(),
+        )
+    };
+    Ok(WeatherData {
+        city: c.name.clone(),
+        country: c.country.clone(),
+        date,
+        day_label,
+        temp,
+        temp_min: min,
+        temp_max: max,
+        condition: condition(code, lang).into(),
+        weather_code: code,
+        icon_id: icon_id(code, is_day).into(),
+        wind_speed: wind,
+        humidity,
+        is_day,
+    })
+}
+pub fn forecast_url(endpoint: &str, c: &Coordinates, units: &str) -> String {
+    let unit_param = if units.eq_ignore_ascii_case("fahrenheit") { "&temperature_unit=fahrenheit" } else { "" };
+    format!(
+        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
+        c.latitude, c.longitude
+    )
+}
+pub fn fetch_forecast(
+    client: &HttpClient,
+    endpoint: &str,
+    c: &Coordinates,
+    target: &str,
+    lang: &str,
+) -> Result<WeatherData> {
+    fetch_forecast_with_units(client, endpoint, c, target, lang, "celsius")
+}
+pub fn fetch_forecast_with_units(
+    client: &HttpClient,
+    endpoint: &str,
+    c: &Coordinates,
+    target: &str,
+    lang: &str,
+    units: &str,
+) -> Result<WeatherData> {
+    if !c.latitude.is_finite() || !c.longitude.is_finite() || c.latitude.abs() > 90.0 || c.longitude.abs() > 180.0 {
+        return Err(invalid("invalid coordinates"));
+    }
+    forecast_data(client.get_json(&forecast_url(endpoint, c, units), &[])?, c, target, lang)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forecast_url_adds_fahrenheit_only_when_requested() {
+        let coords = Coordinates { latitude: 49.8397, longitude: 24.0297, name: "Lviv".into(), country: "Ukraine".into() };
+        assert!(!forecast_url(FORECAST_URL, &coords, "celsius").contains("temperature_unit"));
+        assert!(forecast_url(FORECAST_URL, &coords, "fahrenheit").ends_with("&temperature_unit=fahrenheit"));
+    }
+}

@@ -1,0 +1,20 @@
+Quadratic formula|x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+Pythagoras|a^2 + b^2 = c^2
+Mass-energy|E = mc^2
+Euler identity|e^{i\pi} + 1 = 0
+Sum of integers|\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+Basel problem|\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
+Gaussian integral|\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}
+Sinc limit|\lim_{x \to 0} \frac{\sin x}{x} = 1
+Derivative|f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}
+Normal density|f(x) = \frac{1}{\sigma \sqrt{2\pi}} \exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)
+Bayes theorem|P(A \mid B) = \frac{P(B \mid A) \, P(A)}{P(B)}
+Binomial|(a+b)^n = \sum_{k=0}^{n} \binom{n}{k} a^{n-k} b^k
+Complexity|T(n) = O(n \log n)
+Rotation matrix|R = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}
+Determinant|\det \begin{vmatrix} a & b \\ c & d \end{vmatrix} = ad - bc
+Absolute value|\left| x \right| = \begin{cases} x & \text{if } x \ge 0 \\ -x & \text{if } x < 0 \end{cases}
+Softmax|\mathrm{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}
+Product rule|\frac{\partial}{\partial x}(uv) = u \frac{\partial v}{\partial x} + v \frac{\partial u}{\partial x}
+Sets|\forall \varepsilon > 0 \; \exists \delta > 0 : A \subseteq \mathbb{R}^n, \; \alpha \in A \cup B \neq \emptyset
+Vectors|\vec{a} \cdot \vec{b} = \|\vec{a}\| \, \|\vec{b}\| \cos\phi, \quad \bar{x} \approx \sqrt[3]{\hat{y}}

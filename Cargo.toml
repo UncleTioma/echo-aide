@@ -1,0 +1,45 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.51.0"
+edition = "2021"
+rust-version = "1.90"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+echo-motion = { path = "crates/echo-motion" }
+echo-gfx = { path = "crates/echo-gfx" }
+echo-ui = { path = "crates/echo-ui" }
+echo-core = { path = "crates/echo-core" }
+echo-platform = { path = "crates/echo-platform" }
+echo-docs = { path = "crates/echo-docs" }
+echo-brain = { path = "crates/echo-brain" }
+echo-voice = { path = "crates/echo-voice" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
+unicode-segmentation = "1"
+windows-core = "=0.62.2"
+windows-numerics = "0.3"
+windows-collections = "0.3"
+# Pinned on purpose. Features are added per crate (windows = { workspace = true, features = [...] }).
+windows = "=0.62.2"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+panic = "unwind"
+strip = true
+
+# Release speed class, builds in seconds; for day-to-day work.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 1
+strip = false
+incremental = true

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>OpenAI News</title>
+  <entry>
+    <title>OpenAI announces GPT-5 Preview</title>
+    <link href="https://openai.com/news/gpt-5" rel="alternate"/>
+    <summary>Today we are previewing our newest model.</summary>
+    <updated>2026-09-25T12:00:00Z</updated>
+  </entry>
+</feed>

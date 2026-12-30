@@ -1,0 +1,273 @@
+# Changelog
+
+[Українською](CHANGELOG.uk.md) · [Back to the README](README.md)
+
+What changed for the people who use **Echo Aide**, newest first. For a short version of the latest releases, see the [release notes](RELEASE_NOTES.md).
+
+## The story so far
+
+| Versions | When | What Echo became |
+|---|---|---|
+| 0.51 | December 2026 | A native Windows program in Rust, with clipboard history, a shelf and a speed test |
+| 0.47 – 0.50 | November – December 2026 | Themes, more widgets, a bar at any edge of the screen |
+| 0.46 | November 2026 | English and Ukrainian |
+| 0.42 – 0.45 | November 2026 | One field for everything, simpler settings, widgets placed by dragging |
+| 0.38 – 0.41 | November 2026 | The recorder with transcripts, ChatGPT sign-in, DeepSeek |
+| 0.25 – 0.37 | October 2026 | Echo Bar in place of the Windows taskbar |
+| 0.10 – 0.24 | September – October 2026 | Calculator, rates, timers, file search, documents, updates |
+| 0.1 – 0.9 | September 2026 | Voice, chat, commands and the first AI services |
+
+Versions before 0.51 were a different program inside, written in Go with a browser window. Their code is not in this repository; their history is here so that you can see where things came from.
+
+---
+
+## [0.51.1] - unreleased
+
+### Clipboard history
+
+- `Win+V` works from the start for new users and for those who come from Echo 0.50. The setup window has a switch for it, and nothing is kept during the setup itself. If you skipped that line, Echo tells you with the first copy or the first `Win+V`.
+- Once turned off, it stays off. If yours has been off since 0.51.0, Echo offers it once on the pill and turns nothing on without a click.
+
+### Search
+
+- Spotlight and the suggestions in the chat show the real icons of apps, files and folders. Nothing is read from network, removable or sleeping drives for this.
+
+### AI
+
+- **Claude limits** come from Claude Code's own status line. Echo no longer reads its sign-in. Connect them once in **Settings > AI**; your own status line keeps working, and **Disconnect** brings it back. The numbers come after an answer of Claude Code in a terminal: its VS Code extension does not pass them on. The weekly limits of single models are no longer shown.
+- **ChatGPT plan:** a line under the text field says when the chat uses your plan and leads to the usage page. When the limit is used up, or the plan does not allow a request, the chat says so plainly.
+- **Claude Code** answers in the chat only when you pick it yourself, never as a fallback. A note says what that means.
+- The Gemini quota widget and `/quota gemini` are gone for now. Chat with a Gemini key works as before.
+
+### Quick settings
+
+- Bluetooth headphones that use LE Audio have the **Connect** button too.
+- When headphones come back by themselves right after **Disconnect**, the panel says so. Windows does this with some LE Audio headphones, also from its own Settings.
+- With several displays, each brightness slider has the number and the name of its display.
+
+### Voice
+
+- The English voice is now Kristin. Lessac and Ryan are no longer offered, because their licences do not suit a free program. If you have already downloaded one, it stays and keeps speaking.
+- The short Ukrainian phrase that helps recognition is a synthesized voice with a free licence.
+
+### Updates
+
+- New versions come from the releases on GitHub. Echo checks the size and the SHA-256 of a file before it installs it.
+
+### Fixed
+
+- Currency, crypto and weather widgets no longer get stuck on a dash after a lost connection. They try again after 30 seconds, then less and less often, and soon after the PC wakes up.
+- A settings file that cannot be read for a moment is no longer replaced with the default settings.
+- With the ChatGPT sign-in, Echo no longer asks for a model that the plan does not list.
+- The play button in the recordings panel has smooth edges.
+
+## [0.51.0] - 2026-12-29
+
+**A new Echo.** Rewritten from scratch as a native Windows program, without a browser inside. The file is about 15 MB instead of 31 MB, and with the bar on it takes about 60 MB of private memory instead of about 480 MB. On the first start it brings over the settings, bar layout, aliases, workflows, chats and AI keys of 0.50.
+
+### Added
+
+- **Clipboard history.** Texts, links, pictures and files, with a large preview, search, filters and pinning. `Win+V` opens it, `Enter` pastes into the window you came from. It is encrypted for your Windows account, and what password managers mark as private is not kept.
+- **Shelf.** Drop files, pictures or text on the pill, the shelf widget or the window, and drag them out where you need them. They stay until you take them off. Your own files are never moved or deleted.
+- **Copied things on the pill.** Screenshots, files and texts show up there for a few seconds and can be dragged on.
+- **Speed test** through Cloudflare: download, upload, ping and the last 10 results. `/speedtest`, a button in the System Load window, or a widget of its own. One test uses up to 600 MB; on a metered connection Echo asks first.
+- **Windows settings in Spotlight,** together with Control Panel pages and system tools. `/open <name>` does the same.
+- **Setup window.** It installs Echo with shortcuts and an entry in Installed apps, for your account only.
+- **Downloads in the background.** The speech model shows progress in **Settings > Voice** and goes on after a lost connection or a restart.
+- **Updates that do not nag.** Echo looks about once an hour, tells you once, shows what is new, and installs only when you say so.
+- Two more modes, "Bar only" and "Assistant + bar"; search across chats; `Ctrl+Z` while editing the bar.
+- A widget with two rings for Claude and ChatGPT limits: 5 hours and a week.
+- The music widget turns into one button when nothing plays, or hides.
+- Your own commands in `commands.yaml` are picked up without a restart.
+- The proxy address from Windows settings is used.
+
+### Changed
+
+- A small second process brings the Windows taskbar back if Echo stops for any reason.
+- AI keys moved from the settings file to Windows Credential Manager.
+- Data moved to `%LOCALAPPDATA%\EchoAide`. The old folder is only read, never changed.
+- Text on the screen is recognized by Windows on your PC, not by the AI.
+- The Gemini model list shows only the models that answer.
+
+### Removed
+
+- The map widget on the bar. `/map` stays.
+
+### Good to know
+
+- Echo 0.50 installed in Program Files cannot update itself: install 0.51 by hand.
+- The settings file of 0.50 stays in `%APPDATA%\EchoAide` with the AI keys in plain text. Delete it when you no longer need the old version.
+- Recordings made in 0.50 are brought over with a button in the recordings panel.
+- Rare LaTeX formulas stay as they are written. Proxy scripts (PAC) and SOCKS are not supported. Drag and drop does not work with programs that run as administrator.
+
+---
+
+## [0.50.0] - 2026-12-20
+
+- The bar can stand at any edge of the screen. At the left and right edges the widgets are compact and their windows open inwards.
+- Its length can be set from 30 to 100 %, at the start, the middle or the end of the edge.
+
+## [0.49.0] - 2026-12-20
+
+- Separate widgets for CPU, RAM, GPU, network and ping, as a ring, a percentage or bars.
+- Choice of the source of exchange rates (NBU, PrivatBank, ExchangeRate API) and of any currency pair; a Crypto widget with rates from CoinGecko.
+- Right-click an app for its tasks and recent files, to pin it or to close its window.
+- Echo can follow the light or dark theme of Windows.
+- Pomodoro goes from work to breaks by itself and counts what you finished.
+- News in the language of your choice, clearer weather and recorder widgets.
+
+## [0.48.0] - 2026-12-20
+
+- Apps with a similar name are listed one by one in the search.
+- Starting an app or a web search from the bar no longer writes to the chat or opens it.
+- The pill is cleared after it has started an app.
+
+## [0.47.0] - 2026-11-27
+
+- Three themes: **Dark**, **Light** and **Midnight**.
+
+## 0.46 - 2026-11-20 to 2026-11-21
+
+- **Two languages.** English and Ukrainian everywhere: windows, commands, voice, setup. The speech recognition language is set separately.
+- English voices and voice commands.
+- Favourite chats, and your own names for chats.
+- You choose how many messages of a chat the AI sees: from 10 to 200.
+- Coloured dots mark what is new.
+- "Assistant only" mode: the window stays open when you switch to another program.
+- Fixed: uninstalling from the settings removes everything it should.
+
+## 0.45 - 2026-11-19
+
+- **One field for everything.** The best match is on top: an app, a command, a site or a result. "Ask Echo" and "Search the web" are always there.
+- A command runs only when the whole request is that command. "Tell me about the history of exchange rates" no longer opens exchange rates.
+- Simple questions can be answered by the small built-in model, if you allow it.
+- Every answer says which service gave it.
+- Weather, timers, sums and currencies understand many more ways of asking, also in words: "ten minutes", "half an hour".
+
+## 0.44 - 2026-11-19
+
+- Widgets are added by dragging them out of a large gallery that shows how they really look.
+- Free groups: each keeps its place on the bar when others grow or the monitor changes.
+
+## 0.43 - 2026-11-17
+
+- Widgets for AI limits, the Recycle Bin and the Windows theme; `/quota`, `/bin` and `/wintheme`.
+- With several screens of widgets, one that does not fit moves to the next screen.
+
+## 0.42 - 2026-11-16
+
+- Settings in five sections instead of seven tabs. Every change is saved at once.
+- The model is chosen right in the text field, from those that really answer.
+- Shortcuts are set by pressing them. Aliases are made in the chat.
+
+## 0.41 - 2026-11-16
+
+- A new default layout of the bar on two screens.
+- Battery as stripes or a percentage. Fixed: icons of some running apps, and the music widget no longer pushes its neighbours.
+
+## 0.40 - 2026-11-15 to 2026-11-16
+
+- Sign in with ChatGPT Plus or Pro, without an API key.
+- DeepSeek and any OpenAI-compatible service.
+- The list of Gemini models comes from the service, with a check of which ones answer.
+
+## 0.39 - 2026-11-13 to 2026-11-14
+
+- **Recorder.** Your microphone and the sound of the PC on separate tracks, a draft while you speak and a full transcript after.
+- Questions about a recording, a summary, a requirements document, export to DOCX and TXT.
+- Names and numbers can be hidden before the text goes to a cloud AI, and put back in the answer.
+- Quiet tracks are made louder; recording survives a change of Bluetooth mode.
+
+## 0.38 - 2026-11-13
+
+- Suggestions without `/`, by what a name sounds like. Short commands: `/weather`, `/calc 2+2`.
+
+## 0.37 - 2026-10-26
+
+- Start an app by its name in Ukrainian letters, without setting up aliases.
+- Two speech recognition models to choose from: Parakeet and Whisper.
+- Choose when Echo speaks: always, short answers only, or never.
+- Fixed: many short Ukrainian commands that were heard wrongly.
+
+## 0.35 – 0.36 - 2026-10-25 to 2026-10-26
+
+- Widgets for Wi-Fi, Bluetooth, hotspot, airplane mode, battery, volume and aliases.
+- Several widgets can share one capsule.
+
+## 0.34 - 2026-10-25
+
+- The tray on the bar with the icons of running programs and their menus.
+
+## 0.32 - 2026-10-24
+
+- Widgets are arranged right on the bar.
+- Pinned and running apps in one widget.
+- A microphone button on the pill, and the weather city is changed in its widget.
+
+## 0.30 – 0.31 - 2026-10-24
+
+- **Echo Assistant became Echo Aide.**
+- Several screens on one bar, turned with the wheel or `PageUp` and `PageDown`.
+- Pinned apps can be reordered; shortcuts are added by dropping them on the bar.
+- Voice models download in the background, and Echo starts without waiting for them.
+
+## 0.28 – 0.29 - 2026-10-23 to 2026-10-24
+
+- Widget gallery with search and previews, several looks for a widget.
+- The bar no longer comes up over full-screen games.
+
+## 0.26 – 0.27 - 2026-10-23
+
+- Music widget with the cover and controls of any player.
+- The bar shows when Echo is thinking.
+
+## 0.25 - 2026-10-22 to 2026-10-23
+
+- **Echo Bar.** Start, apps, weather, keyboard layout, clock and the Echo pill in place of the Windows taskbar, which always comes back when Echo closes.
+- Timer with Pomodoro, calendar, system load, currency and news on the bar.
+- Calculator, passwords, IP calculator, file search, projects and terminal without opening the main window.
+
+## 0.24 - 2026-10-21 to 2026-10-22
+
+- Steps of an alias show their output and can be stopped.
+
+## 0.20 – 0.23 - 2026-10-01 to 2026-10-02
+
+- Take a screenshot and ask about it; paste pictures and files with `Ctrl+V`.
+- Side panels with widgets, opened with `Alt` and the arrows.
+
+## 0.18 – 0.19 - 2026-09-25 to 2026-09-26
+
+- Password generator, subnet calculator, map, Sudoku and news.
+- The window can be resized and remembers its size.
+- File search of its own, without extra programs.
+
+## 0.16 – 0.17 - 2026-09-25
+
+- Echo reads PDF, DOCX, XLSX, PPTX and TXT, also scanned ones.
+- Files can be dropped on the chat; formulas and links are shown properly.
+
+## 0.13 – 0.15 - 2026-09-24 to 2026-09-25
+
+- Echo installs itself, makes shortcuts, updates itself and removes itself completely.
+- Speech starts with the first sentence, without waiting for the rest. Its speed can be set.
+
+## 0.10 – 0.12 - 2026-09-20 to 2026-09-22
+
+- Calculator in the text field, currency and crypto rates, timers, stopwatch and reminders.
+- System monitor, file search and a launcher for projects.
+- Voice models are optional.
+
+## 0.7 – 0.9 - 2026-09-20
+
+- Commands with suggestions, and starting any installed program.
+- OpenAI, Claude, Ollama and LM Studio beside Gemini. If the internet is gone, a local model answers.
+
+## 0.4 – 0.6 - 2026-09-19 to 2026-09-20
+
+- Conversations with memory and a history of chats.
+- First-run setup, a choice of Ukrainian voices, and interrupting Echo while it speaks.
+
+## 0.1 – 0.3 - 2026-09-16 to 2026-09-18
+
+- The beginning: a text field on `Alt+Space`, voice on `Ctrl+Space`, answers from Gemini, speech recognition and speech on the PC, the first widgets.

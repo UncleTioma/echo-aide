@@ -1,0 +1,23 @@
+[
+  ["email", "юзер test@example.com тут", "EMAIL", true],
+  ["email invalid", "test@example", "EMAIL", false],
+  ["international phone", "+380 (67) 123-45-67", "PHONE", true],
+  ["national phone", "067.123.45.67", "PHONE", true],
+  ["phone punctuation separators", "067/123—45—67", "PHONE", true],
+  ["phone short", "067 123 45 6", "PHONE", false],
+  ["phone long", "10671234567", "PHONE", false],
+  ["iban", "UA123456789012345678901234567", "IBAN", true],
+  ["iban short", "UA12345678901234567890123456", "IBAN", false],
+  ["card", "4111 1111 1111 1111", "CARD", true],
+  ["card invalid luhn", "4111 1111 1111 1112", "CARD", false],
+  ["card zero", "0000 0000 0000 0000", "CARD", false],
+  ["tax", "1234567890", "ID", true],
+  ["id", "123456789", "ID", true],
+  ["passport", "КВ123456", "ID", true],
+  ["passport latin", "AB123456", "ID", false],
+  ["company", "ЄДРПОУ: 12345678", "ID", true],
+  ["company code", "код 12345678", "ID", true],
+  ["ordinary number", "кількість 12345678", "ID", false],
+  ["company keyword boundary", "перекод 12345678", "ID", false],
+  ["embedded tax", "x1234567890y", "ID", false]
+]

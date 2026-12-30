@@ -1,0 +1,128 @@
+fill_rrect [0 0 960 720] r=0 #121214
+clip [648 356 296 220] r=12
+  fill_rrect [648 356 296 220] r=0 #000000@0.6
+  shadow [664 392 264 148] r=12 dy=8 blur=28 #000000@0.55
+  fill_rrect [664 392 264 148] r=12 #18181b
+  stroke_rrect [664 392 264 148] r=12 w=2 #fb7185@0.5
+  glyph U+E7BA [684 412 28 28] size=16 #fb7185
+  text "Delete chat?" [720 412 188 28] size=15 weight=600 Start ellipsis #ffffff
+  text "This cannot be undone." [684 452 224 20] size=13 weight=400 Start ellipsis #a3a8c3
+  fill_rrect [764 488 68 32] r=8 #262626
+  stroke_rrect [764 488 68 32] r=8 w=1 #404040
+  text "Cancel" [764 488 68 32] size=12 weight=500 Center ellipsis #e6e8f6
+  fill_rrect [840 488 68 32] r=8 #fb7185
+  text "Delete" [840 488 68 32] size=12 weight=500 Center ellipsis #0f1029
+end_clip
+shadow [656 24 180 167] r=12 dy=8 blur=28 #000000@0.53
+fill_rrect [656 24 180 167] r=12 #18181b@0.92
+stroke_rrect [656 24 180 167] r=12 w=1 #ffffff@0.08
+text "Open" [688 28 120 30] size=13 weight=400 Start ellipsis #e6e8f6
+text "Enter" [660 28 164 30] size=12 weight=400 End #a3a8c3
+fill_rrect [660 58 172 30] r=8 #ffffff@0.1
+text "Copy" [688 58 120 30] size=13 weight=400 Start ellipsis #e6e8f6
+glyph U+E8C8 [660 58 24 30] size=16 #e6e8f6
+text "Ctrl+C" [660 58 164 30] size=12 weight=400 End #a3a8c3
+text "Show labels" [688 88 120 30] size=13 weight=400 Start ellipsis #e6e8f6
+glyph U+E73E [660 88 24 30] size=16 #a5b4fc
+fill_rrect [668 123 156 1] r=0 #ffffff@0.08
+text "Move to" [688 127 120 30] size=13 weight=400 Start ellipsis #e6e8f6
+glyph U+E76C [808 127 24 30] size=16 #a3a8c3
+text "Unavailable" [688 157 120 30] size=13 weight=400 Start ellipsis #e6e8f6@0.6
+fill_rrect [16 16 66 32] r=8 #818cf8
+text "Primary" [16 16 66 32] size=12 weight=500 Center ellipsis #0f1029
+fill_rrect [90 16 78 32] r=8 #262626
+stroke_rrect [90 16 78 32] r=8 w=1 #404040
+text "Secondary" [90 16 78 32] size=12 weight=500 Center ellipsis #e6e8f6
+fill_rrect [176 16 60 32] r=8 #000000@0
+text "Subtle" [176 16 60 32] size=12 weight=500 Center ellipsis #e6e8f6
+fill_rrect [16 56 72 32] r=8 #818cf8@0.6
+text "Disabled" [16 56 72 32] size=12 weight=500 Center ellipsis #0f1029@0.6
+fill_rrect [96 56 96 32] r=8 #262626@0.6
+stroke_rrect [96 56 96 32] r=8 w=1 #404040@0.6
+text "Disabled too" [96 56 96 32] size=12 weight=500 Center ellipsis #e6e8f6@0.6
+glyph U+E767 [200 56 32 32] size=16 #a5b4fc
+glyph U+E713 [240 56 32 32] size=16 #a5b4fc
+text "Launch at startup" [16 96 254 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [278 102 34 20] r=10 #6366f1
+fill_rrect [294 104 16 16] r=8 #ffffff
+text "Calm motion" [16 136 254 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [278 142 34 20] r=10 #404040
+fill_rrect [280 144 16 16] r=8 #ffffff
+fill_rrect [16 184 16 16] r=4 #818cf8
+glyph U+E73E [16 184 16 16] size=12 #0f1029
+text "Checked" [40 176 45.5 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [101.5 184 16 16] r=4 #0d0d0d
+stroke_rrect [101.5 184 16 16] r=4 w=1 #737373
+text "Unchecked" [125.5 176 58.5 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [16 224 16 16] r=8 #0d0d0d
+stroke_rrect [16 224 16 16] r=8 w=1 #737373
+text "Slow" [40 216 272 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [16 256 16 16] r=8 #818cf8
+fill_rrect [21 261 6 6] r=3 #0f1029
+text "Normal" [40 248 272 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [16 288 16 16] r=8 #0d0d0d
+stroke_rrect [16 288 16 16] r=8 w=1 #737373
+text "Fast" [40 280 272 32] size=13 weight=400 Start ellipsis #e6e8f6
+fill_rrect [16 334 296 4] r=2 #ffffff@0.15
+fill_rrect [16 334 119.8 4] r=2 #818cf8
+fill_rrect [128.8 329 14 14] r=7 #818cf8
+fill_rrect [16 360 296 32] r=8 #0d0d0d
+stroke_rrect [16 360 296 32] r=8 w=1 #2f2f2f
+text "English" [28 360 240 32] size=13 weight=400 Start ellipsis #e6e8f6
+glyph U+E70D [280 360 32 32] size=16 #a3a8c3
+fill_rrect [16 400 296 32] r=8 #0d0d0d
+stroke_rrect [16 400 296 32] r=8 w=1 #2f2f2f
+clip [26 400 277.5 32] r=0
+  text "Привіт, Ехо" [26 400 276 32] size=13 weight=400 Start #e6e8f6
+end_clip
+fill_rrect [16 440 296 32] r=8 #0d0d0d
+stroke_rrect [16 440 296 32] r=8 w=1 #2f2f2f
+clip [26 440 277.5 32] r=0
+  text "Search" [26 440 276 32] size=13 weight=400 Start ellipsis #a3a8c3
+end_clip
+fill_rrect [16 511 296 1] r=0 #ffffff@0.08
+text "General" [16 480 69.5 32] size=13 weight=600 Center ellipsis #ffffff
+fill_rrect [28 510 45.5 2] r=1 #818cf8
+text "Voice" [89.5 480 56.5 32] size=13 weight=600 Center ellipsis #a3a8c3
+text "About" [150 480 56.5 32] size=13 weight=600 Center ellipsis #a3a8c3
+fill_rrect [332 16 296 180] r=12 #1c1c1c
+stroke_rrect [332 16 296 180] r=12 w=1 #2a2a2a
+clip [336 20 288 172] r=0
+  text "Chat 1" [348 20 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  fill_rrect [336 56 288 36] r=6 #818cf8@0.16
+  text "Chat 2" [348 56 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 3" [348 92 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 4" [348 128 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 5" [348 164 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 6" [348 200 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+  text "Chat 7" [348 236 264 36] size=13 weight=400 Start ellipsis #e6e8f6
+end_clip
+fill_rrect [618 20 6 24] r=3 #ffffff@0.18
+stroke_rrect [332 207 54.5 18] r=9 w=1 #ffffff@0.08
+text "Neutral" [332 207 54.5 18] size=11 weight=400 Center ellipsis #a3a8c3
+stroke_rrect [392.5 207 43.5 18] r=9 w=1 #34d399@0.35
+text "Ready" [392.5 207 43.5 18] size=11 weight=400 Center ellipsis #34d399
+stroke_rrect [442 207 43.5 18] r=9 w=1 #fbbf24@0.35
+text "Limit" [442 207 43.5 18] size=11 weight=400 Center ellipsis #fbbf24
+stroke_rrect [491.5 207 43.5 18] r=9 w=1 #fb7185@0.35
+text "Error" [491.5 207 43.5 18] size=11 weight=400 Center ellipsis #fb7185
+fill_rrect [332 236 296 4] r=2 #ffffff@0.15
+fill_rrect [332 236 177.6 4] r=2 #818cf8
+fill_rrect [332 250 296 4] r=2 #ffffff@0.15
+arc (356 288) r=21.6 start=0 sweep=360 w=4.8 #ffffff@0.15
+arc (356 288) r=21.6 start=-90 sweep=126 w=4.8 #a5b4fc
+text "35" [332 264 48 48] size=11 weight=400 Center #e6e8f6
+arc (420 288) r=21.6 start=0 sweep=360 w=4.8 #ffffff@0.15
+arc (420 288) r=21.6 start=-90 sweep=288 w=4.8 #fbbf24
+text "80" [396 264 48 48] size=11 weight=400 Center #e6e8f6
+line (460 300) (480 288) w=1.5 #a5b4fc
+line (480 288) (500 296) w=1.5 #a5b4fc
+line (500 296) (520 276) w=1.5 #a5b4fc
+line (520 276) (540 284) w=1.5 #a5b4fc
+line (540 284) (560 272) w=1.5 #a5b4fc
+line (560 272) (580 292) w=1.5 #a5b4fc
+line (580 292) (600 280) w=1.5 #a5b4fc
+shadow [332 322 100 28] r=8 dy=4 blur=12 #000000@0.53
+fill_rrect [332 322 100 28] r=8 #18181b
+stroke_rrect [332 322 100 28] r=8 w=1 #ffffff@0.08
+text "Tooltip" [332 322 100 28] size=12 weight=400 Center ellipsis #e6e8f6

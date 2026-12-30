@@ -1,0 +1,13 @@
+[package]
+name = "echo-docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Raw deflate/zlib only: our own small zip reader/writer sits on top (no `zip` crate, 47 KB vs 177 KB).
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+# Streaming OOXML parts (docx/pptx/xlsx). No default features, no `encoding`.
+quick-xml = "0.43"

@@ -1,0 +1,20 @@
+[
+  {
+    "cc": "USD",
+    "txt": "Долар США",
+    "rate": 41,
+    "exchangedate": "20.12.2026"
+  },
+  {
+    "cc": "EUR",
+    "txt": "Євро",
+    "rate": 45.1,
+    "exchangedate": "20.12.2026"
+  },
+  {
+    "cc": "PLN",
+    "txt": "Злотий",
+    "rate": 10.25,
+    "exchangedate": "20.12.2026"
+  }
+]

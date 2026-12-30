@@ -1,0 +1,14 @@
+{
+  "result": "success",
+  "base_code": "EUR",
+  "time_last_update_utc": "Sun, 20 Dec 2026 00:00:01 +0000",
+  "rates": {
+    "EUR": 1,
+    "USD": 1.1,
+    "JPY": 165,
+    "GBP": 0.85,
+    "UAH": 45.1,
+    "KZT": 490,
+    "AED": 3.67
+  }
+}

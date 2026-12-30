@@ -1,0 +1,38 @@
+name: Something does not work
+description: A bug, a crash, or something that looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Ukrainian. Можна писати українською.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you get? A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Echo version
+      description: Settings > About
+      placeholder: "0.51.1"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R and run winver
+      placeholder: Windows 11 25H2, build 26200
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: >-
+        Several screens? A different scale? Another program that changes the taskbar?
+        The log is %LOCALAPPDATA%\EchoAide\echo.log. Read it first and remove anything private.
+        Never attach settings.json, chats or recordings.

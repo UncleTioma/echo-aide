@@ -1,0 +1,847 @@
+{
+  "cases": [
+    {
+      "q": "відкрий термінал",
+      "kind": "command",
+      "target": "terminal",
+      "slash": "/wt"
+    },
+    {
+      "q": "яка погода сьогодні?",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "date": "сьогодні"
+      }
+    },
+    {
+      "q": "погода в Харкові",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Харків"
+      }
+    },
+    {
+      "q": "відкрий ютуб",
+      "kind": "site",
+      "target": "youtube"
+    },
+    {
+      "q": "запусти таймер на 5 хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 5m"
+    },
+    {
+      "q": "підключись до 192.168.1.100",
+      "kind": "command",
+      "target": "rdp",
+      "args": {
+        "host": "192.168.1.100"
+      }
+    },
+    {
+      "q": "ping 8.8.8.8",
+      "kind": "command",
+      "target": "ping",
+      "args": {
+        "target": "8.8.8.8"
+      }
+    },
+    {
+      "q": "покажи завантаження cpu і ram",
+      "kind": "ask"
+    },
+    {
+      "q": "почни запис",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "почати запис",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "запиши розмову",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "запиши дзвінок",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "увімкни диктофон",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "запусти диктофон",
+      "kind": "command",
+      "target": "record_start",
+      "slash": "/record"
+    },
+    {
+      "q": "зупини запис",
+      "kind": "command",
+      "target": "record_stop",
+      "slash": "/record stop"
+    },
+    {
+      "q": "стоп запис",
+      "kind": "command",
+      "target": "record_stop",
+      "slash": "/record stop"
+    },
+    {
+      "q": "вимкни диктофон",
+      "kind": "command",
+      "target": "record_stop",
+      "slash": "/record stop"
+    },
+    {
+      "q": "заверши запис",
+      "kind": "command",
+      "target": "record_stop",
+      "slash": "/record stop"
+    },
+    {
+      "q": "зроби скріншот",
+      "kind": "command",
+      "target": "screen"
+    },
+    {
+      "q": "зроби знімок екрана",
+      "kind": "command",
+      "target": "screen"
+    },
+    {
+      "q": "що на екрані",
+      "kind": "ask"
+    },
+    {
+      "q": "яка погода у Львові",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Львів"
+      }
+    },
+    {
+      "q": "покажи курс валют",
+      "kind": "ask"
+    },
+    {
+      "q": "навантаження системи",
+      "kind": "command",
+      "target": "stats",
+      "slash": "/stats"
+    },
+    {
+      "q": "порахуй 100 + 50",
+      "kind": "calc",
+      "value": "150"
+    },
+    {
+      "q": "постав таймер",
+      "kind": "command",
+      "target": "timer",
+      "complete": "/timer ",
+      "voice_kind": "ask"
+    },
+    {
+      "q": "увімкни секундомір",
+      "kind": "command",
+      "target": "stopwatch",
+      "slash": "/stopwatch"
+    },
+    {
+      "q": "відкрий браузер",
+      "kind": "command",
+      "target": "browser",
+      "slash": "/browser"
+    },
+    {
+      "q": "відкрий гітхаб",
+      "kind": "site",
+      "target": "github"
+    },
+    {
+      "q": "відкрий реддіт",
+      "kind": "site",
+      "target": "reddit"
+    },
+    {
+      "q": "зайди на джимейл",
+      "kind": "site",
+      "target": "gmail"
+    },
+    {
+      "q": "відкрий чатгпт",
+      "kind": "site",
+      "target": "chatgpt"
+    },
+    {
+      "q": "відкрий фейсбук",
+      "kind": "site",
+      "target": "facebook"
+    },
+    {
+      "q": "відкрий вікіпедію",
+      "kind": "site",
+      "target": "wikipedia"
+    },
+    {
+      "q": "яка погода в Одесі",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Одеса"
+      }
+    },
+    {
+      "q": "скільки градусів у Києві",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Київ"
+      }
+    },
+    {
+      "q": "яка температура завтра у Львові",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Львів",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "температура в одесі",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "одеса"
+      }
+    },
+    {
+      "q": "яка температура завтра в одесі",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "одеса",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "курс долара",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "1",
+        "from": "USD",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "конвертуй сто євро в гривні",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "100",
+        "from": "EUR",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "покажи завантаження процесора",
+      "kind": "ask"
+    },
+    {
+      "q": "що там з оперативною пам'яттю",
+      "kind": "ask"
+    },
+    {
+      "q": "постав таймер на десять хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m"
+    },
+    {
+      "q": "таймер на пів години",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 30m"
+    },
+    {
+      "q": "засічи час",
+      "kind": "ask"
+    },
+    {
+      "q": "порахуй п'ятнадцять відсотків від двохсот",
+      "kind": "ask"
+    },
+    {
+      "q": "курс біткоїна",
+      "kind": "command",
+      "target": "crypto",
+      "slash": "/crypto 1 BTC USD"
+    },
+    {
+      "q": "зроби пінг 8.8.8.8",
+      "kind": "ask"
+    },
+    {
+      "q": "погода",
+      "kind": "command",
+      "target": "weather"
+    },
+    {
+      "q": "погода у Львові",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Львів"
+      }
+    },
+    {
+      "q": "погода завтра",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "яка погода у Києві завтра",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Київ",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "таймер 5 хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 5m"
+    },
+    {
+      "q": "таймер на 10 мінут",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m"
+    },
+    {
+      "q": "поставити таймер на 10 хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m"
+    },
+    {
+      "q": "постав мені таймер на 10 хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m"
+    },
+    {
+      "q": "засікай 10 хвилин",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m"
+    },
+    {
+      "q": "погода в нью йорку завтра",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "нью йорку",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "погода в ньюйорку завтра",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "ньюйорку",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "постав таймер на 10 хв чай",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 10m чай"
+    },
+    {
+      "q": "нагадай через 20 хвилин зателефонувати",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 20m зателефонувати"
+    },
+    {
+      "q": "100 доларів в гривні",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "100",
+        "from": "USD",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "курс євро",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "1",
+        "from": "EUR",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "курс валют",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "1",
+        "from": "USD",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "usd",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "1",
+        "from": "USD",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "біткоїн",
+      "kind": "command",
+      "target": "crypto",
+      "slash": "/crypto 1 BTC USD"
+    },
+    {
+      "q": "2 eth в usd",
+      "kind": "command",
+      "target": "crypto",
+      "slash": "/crypto 2 ETH USD"
+    },
+    {
+      "q": "пінг google.com",
+      "kind": "command",
+      "target": "ping",
+      "args": {
+        "target": "google.com"
+      }
+    },
+    {
+      "q": "nslookup github.com",
+      "kind": "command",
+      "target": "nslookup",
+      "args": {
+        "domain": "github.com"
+      }
+    },
+    {
+      "q": "хто займає порт 8080",
+      "kind": "command",
+      "target": "netstat_port",
+      "args": {
+        "port": "8080"
+      }
+    },
+    {
+      "q": "rdp 192.168.1.10",
+      "kind": "command",
+      "target": "rdp",
+      "args": {
+        "host": "192.168.1.10"
+      }
+    },
+    {
+      "q": "підключись до 10.0.0.5",
+      "kind": "command",
+      "target": "rdp",
+      "args": {
+        "host": "10.0.0.5"
+      }
+    },
+    {
+      "q": "термінал",
+      "kind": "command",
+      "target": "terminal",
+      "slash": "/wt"
+    },
+    {
+      "q": "wt",
+      "kind": "command",
+      "target": "terminal",
+      "slash": "/wt"
+    },
+    {
+      "q": "браузер",
+      "kind": "command",
+      "target": "browser",
+      "slash": "/browser"
+    },
+    {
+      "q": "скріншот",
+      "kind": "command",
+      "target": "screen"
+    },
+    {
+      "q": "розпізнай текст",
+      "kind": "command",
+      "target": "ocr"
+    },
+    {
+      "q": "ютуб",
+      "kind": "site",
+      "target": "youtube"
+    },
+    {
+      "q": "знайди файл main.go",
+      "kind": "command",
+      "target": "find",
+      "slash": "/find main.go"
+    },
+    {
+      "q": "f:main.go",
+      "kind": "command",
+      "target": "find",
+      "slash": "/find main.go"
+    },
+    {
+      "q": "налаштування",
+      "kind": "command",
+      "target": "settings",
+      "ui": "settings"
+    },
+    {
+      "q": "скільки буде 2+2",
+      "kind": "calc",
+      "value": "4"
+    },
+    {
+      "q": "Скільки буде 24 плюс 8?",
+      "kind": "calc",
+      "value": "32"
+    },
+    {
+      "q": "Погода ньюйорк",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "ньюйорк"
+      }
+    },
+    {
+      "q": "Погода нью-йорк",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "нью-йорк"
+      }
+    },
+    {
+      "q": "Погода нью йорк",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "нью йорк"
+      }
+    },
+    {
+      "q": "погода на завтра в сумах",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "суми",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "Будь ласка, яка завтра погода в Чорнівцях?",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Чорнівці",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "Підкажи будь ласка, яка завтра похода в Києві.",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Київ",
+        "date": "завтра"
+      }
+    },
+    {
+      "q": "відкрий сайт телеграм",
+      "kind": "site",
+      "target": "telegram"
+    },
+    {
+      "q": "відкрий монобанк",
+      "kind": "site",
+      "target": "monobank"
+    },
+    {
+      "q": "відкрий сайт розетка",
+      "kind": "site",
+      "target": "rozetka"
+    },
+    {
+      "q": "відкрий перекладач",
+      "kind": "site",
+      "target": "translate"
+    },
+    {
+      "q": "open claude",
+      "kind": "site",
+      "target": "claude"
+    },
+    {
+      "q": "what is 24 plus 8?",
+      "kind": "calc",
+      "value": "32"
+    },
+    {
+      "q": "calculate 6 times 7",
+      "kind": "calc",
+      "value": "42"
+    },
+    {
+      "q": "weather in Kyiv tomorrow",
+      "kind": "command",
+      "target": "weather",
+      "args": {
+        "city": "Kyiv",
+        "date": "tomorrow"
+      }
+    },
+    {
+      "q": "set timer for 5 minutes",
+      "kind": "command",
+      "target": "timer",
+      "slash": "/timer 5m"
+    },
+    {
+      "q": "take screenshot",
+      "kind": "command",
+      "target": "screen"
+    },
+    {
+      "q": "system stats",
+      "kind": "command",
+      "target": "stats",
+      "slash": "/stats"
+    },
+    {
+      "q": "who uses port 8080",
+      "kind": "command",
+      "target": "netstat_port",
+      "args": {
+        "port": "8080"
+      }
+    },
+    {
+      "q": "Конвертую 100 євро в гривні.",
+      "kind": "command",
+      "target": "currency",
+      "args": {
+        "amount": "100",
+        "from": "EUR",
+        "to": "UAH"
+      }
+    },
+    {
+      "q": "2+2",
+      "kind": "calc",
+      "value": "4"
+    },
+    {
+      "q": "таймер",
+      "kind": "command",
+      "target": "timer",
+      "complete": "/timer ",
+      "voice_kind": "ask"
+    },
+    {
+      "q": "запусти telegram",
+      "kind": "app",
+      "target": "telegram"
+    },
+    {
+      "q": "відкрий instagram",
+      "kind": "app",
+      "target": "instagram"
+    },
+    {
+      "q": "запусти grammarly",
+      "kind": "app",
+      "target": "grammarly"
+    },
+    {
+      "q": "відкрий курсор",
+      "kind": "app",
+      "target": "cursor"
+    },
+    {
+      "q": "запусти mirror's edge",
+      "kind": "app",
+      "target": "mirrors-edge"
+    },
+    {
+      "q": "запусти dns jumper",
+      "kind": "app",
+      "target": "dns-jumper"
+    },
+    {
+      "q": "wtf is this",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке dns",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи про курс історії",
+      "kind": "ask"
+    },
+    {
+      "q": "курсова робота з економіки",
+      "kind": "ask"
+    },
+    {
+      "q": "температура тіла 38 що робити",
+      "kind": "ask"
+    },
+    {
+      "q": "сніг це вода?",
+      "kind": "ask"
+    },
+    {
+      "q": "дощова вода корисна?",
+      "kind": "ask"
+    },
+    {
+      "q": "розкажи про method в java",
+      "kind": "ask"
+    },
+    {
+      "q": "яка ціна eth зараз",
+      "kind": "ask"
+    },
+    {
+      "q": "переклади слово edge",
+      "kind": "ask"
+    },
+    {
+      "q": "firefox чи chrome краще",
+      "kind": "ask"
+    },
+    {
+      "q": "chrome extension як написати",
+      "kind": "ask"
+    },
+    {
+      "q": "напиши лист на gmail від імені компанії",
+      "kind": "ask"
+    },
+    {
+      "q": "пошта україни відділення",
+      "kind": "ask"
+    },
+    {
+      "q": "github actions приклад workflow",
+      "kind": "ask"
+    },
+    {
+      "q": "підключись до бази даних postgres як",
+      "kind": "ask"
+    },
+    {
+      "q": "чи доступний цей api безкоштовно",
+      "kind": "ask"
+    },
+    {
+      "q": "карта лояльності сільпо",
+      "kind": "ask"
+    },
+    {
+      "q": "мапа сайту що це",
+      "kind": "ask"
+    },
+    {
+      "q": "скільки буде коштувати ремонт",
+      "kind": "ask"
+    },
+    {
+      "q": "порахуй калорії в борщі",
+      "kind": "ask"
+    },
+    {
+      "q": "що на екрані у мене зараз робиться не так з кодом",
+      "kind": "ask"
+    },
+    {
+      "q": "наступного разу нагадування про зустріч поставлю сам",
+      "kind": "ask"
+    },
+    {
+      "q": "чому програма жере багато ram",
+      "kind": "ask"
+    },
+    {
+      "q": "що таке ресурси в android",
+      "kind": "ask"
+    },
+    {
+      "q": "моніторинг у grafana як налаштувати",
+      "kind": "ask"
+    },
+    {
+      "q": "процесорна архітектура arm проти x86",
+      "kind": "ask"
+    },
+    {
+      "q": "погода впливає на настрій?",
+      "kind": "ask"
+    },
+    {
+      "q": "де знаходиться Ейфелева вежа",
+      "kind": "ask"
+    },
+    {
+      "q": "курс історії",
+      "kind": "ask"
+    },
+    {
+      "q": "підключись до сервера",
+      "kind": "ask"
+    },
+    {
+      "q": "диктофон",
+      "kind": "ask",
+      "weak_target": "record_start"
+    }
+  ]
+}

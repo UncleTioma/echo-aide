@@ -1,0 +1,77 @@
+# A pushed tag v1.2.3 becomes a draft release; the owner publishes it by hand. See docs/release.md.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      # "cargo metadata --offline" of the script and "--locked" need them here first.
+      - name: Dependencies
+        run: cargo fetch --locked
+      # The same script as "make publish-dry": checks the tag, the notes and --version, makes latest.json.
+      # No build cache on purpose: nothing from other runs may get into a release.
+      - name: Build
+        shell: powershell
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: ./scripts/publish_release.ps1 -To dry -Tag $env:TAG -Repo $env:REPO
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: target/publish/stable/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # Apart from the build, so that no code of a dependency ever runs next to the right to write.
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release
+          sha256sum --check --strict SHA256SUMS
+          # GitHub allows a second draft for the same tag; after "Re-run" there would be two.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::A release for $TAG exists already. Delete the draft first."
+            exit 1
+          fi
+          gh release create "$TAG" --draft --verify-tag --title "Echo ${TAG#v}" --notes-file notes.md \
+            "echo-aide_$TAG.exe" latest.json SHA256SUMS

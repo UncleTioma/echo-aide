@@ -1,0 +1,9 @@
+{
+  "coins": [
+    {
+      "id": "kaspa",
+      "symbol": "KAS",
+      "name": "Kaspa"
+    }
+  ]
+}

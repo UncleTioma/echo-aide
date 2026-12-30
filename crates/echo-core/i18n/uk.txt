@@ -1,0 +1,2020 @@
+# English key<TAB>Ukrainian text; blank lines and # comments are ignored.
+# Spotlight
+Apps	Застосунки
+Files	Файли
+Commands	Команди
+Aliases and projects	Аліаси та проєкти
+Web	Інтернет
+Search apps, files, commands…	Пошук застосунків, файлів, команд…
+Type to search	Введіть запит для пошуку
+Run command	Виконати команду
+Run as administrator	Запустити від адміністратора
+Show in Explorer	Показати у Провіднику
+Copy path	Копіювати шлях
+Open with	Відкрити за допомогою
+↑ ↓ Select   Enter Open   Shift+F10 Actions	↑ ↓ Вибір   Enter Відкрити   Shift+F10 Дії
+# Decode \n and \t in both columns (\\ is a literal backslash); plurals use one|few|many.
+Settings	Налаштування
+Open settings	Відкрити налаштування
+Cancel	Скасувати
+Save	Зберегти
+Search	Пошук
+Close	Закрити
+Ask Echo	Запитати Ехо
+Open	Відкрити
+Back	Назад
+Next	Далі
+Done	Готово
+Delete	Видалити
+Copy	Копіювати
+Paste	Вставити
+Retry	Спробувати ще раз
+Help	Довідка
+Language	Мова
+Exit	Вийти
+Hello, {name}	Привіт, {name}
+{n} file	{n} файл|{n} файли|{n} файлів
+No results	Нічого не знайдено
+Options	Варіанти
+
+# Temporary bar content
+Test	Тест
+Test panel	Тестова панель
+
+# Chat history and privacy
+New chat	Новий чат
+The built-in model is not running	Вбудовану модель не запущено
+The local model returned invalid JSON	Локальна модель повернула некоректний JSON
+The local model returned invalid entities	Локальна модель повернула некоректні сутності
+The local model truncated its response	Локальна модель обрізала відповідь
+The local model entity limit was reached	Локальна модель досягла ліміту сутностей
+The local model returned HTTP	Локальна модель повернула HTTP
+Cancelled	Скасовано
+Invalid local model address	Некоректна адреса локальної моделі
+Privacy masking requires a loopback server	Для знеособлення потрібен локальний сервер (loopback)
+Invalid local model port	Некоректний порт локальної моделі
+The local model is disabled	Локальну модель вимкнено
+Ollama is not running	Ollama не запущено
+LM Studio is not running	LM Studio не запущено
+
+# Slash command catalog and runner
+Used Claude and ChatGPT quotas	Використані квоти Claude і ChatGPT
+Open Recycle Bin	Відкрити кошик
+Voice recorder: start or stop recording	Диктофон: почати або зупинити запис
+Windows theme: toggle light/dark (/wintheme light|dark)	Тема Windows: перемкнути світлу/темну (/wintheme light|dark)
+Switch Windows to light theme	Увімкнути світлу тему Windows
+Switch Windows to dark theme	Увімкнути темну тему Windows
+Get weather forecast (or set default city: /weather set London)	Отримати прогноз погоди (або встановити місто: /weather set Львів)
+Open Windows Terminal	Відкрити Windows Terminal
+Open web browser	Відкрити веб-браузер
+Open Settings window	Відкрити вікно налаштувань
+View or switch active AI model (/model gpt|claude|chatgpt|gemini|ollama)	Переглянути або змінити активну модель ШІ (/model gpt|claude|chatgpt|gemini|ollama)
+Switch AI model to OpenAI GPT (gpt-4o-mini)	Перемкнути модель ШІ на OpenAI GPT (gpt-4o-mini)
+Switch AI model to ChatGPT (Plus/Pro subscription)	Перемкнути модель ШІ на ChatGPT (підписка Plus/Pro)
+Switch AI model to Anthropic Claude (claude-3-5-sonnet)	Перемкнути модель ШІ на Anthropic Claude (claude-3-5-sonnet)
+Switch AI model to Google Gemini	Перемкнути модель ШІ на Google Gemini
+Switch AI model to local Ollama (qwen2.5:7b)	Перемкнути модель ШІ на локальний Ollama (qwen2.5:7b)
+Switch AI model to local LM Studio	Перемкнути модель ШІ на локальний LM Studio
+Quick math expression calculator	Швидкий розрахунок математичного виразу
+Currency exchange rates and converter	Курси та конвертер валют
+Cryptocurrency rates and converter (CoinGecko)	Курси та конвертер криптовалют (CoinGecko)
+Set a countdown timer	Встановити таймер зворотного відліку
+Set a system reminder	Встановити системне нагадування
+Stopwatch (start, pause, lap)	Секундомір (старт, пауза, коло)
+Hardware monitor: CPU, RAM, disks	Моніторинг заліза: CPU, RAM, диски
+Quick file search on your PC	Швидкий пошук файлів на комп'ютері
+Projects and repositories launcher	Лаунчер проєктів та репозиторіїв
+Open project in VS Code	Відкрити проєкт у VS Code
+Open project in Cursor	Відкрити проєкт у Cursor
+Open project in Antigravity	Відкрити проєкт в Antigravity
+Generate a strong password (/pass [length])	Генерація надійного пароля (/pass [довжина])
+IP calculator and subnet mask tool (/ip 192.168.1.1/24)	IP калькулятор та розрахунок підмереж (/ip 192.168.1.1/24)
+Latest news and articles by topic (/news it|ai|world|science|business|gaming)	Свіжі новини та статті за темами (/news it|ai|ua|science|business|gaming)
+Open screen & screenshot analysis widget (OCR, translate, tables, code)	Відкрити віджет аналізу екрана та скріншотів (OCR, переклад, таблиці, код)
+Recognize text from a screenshot or clipboard	Розпізнавання тексту зі знімка екрана або буфера обміну
+Manage and run multi-command aliases (workflows)	Керування та запуск мульти-командних аліасів (воркфлоу)
+/currency 100 USD EUR	/currency 100 USD UAH
+/timer 15m Tea	/timer 15m Чайник
+/remind tomorrow at 10:00 Meeting	/remind tomorrow at 10:00 Мітап
+Launch {name}	Запустити {name}
+Open {name} ({kind})	Відкрити {name} ({kind})
+Workflow: {name}	Воркфлоу: {name}
+Empty command. Type / to view the list.	Порожня команда. Введіть / для перегляду списку.
+Usage: /quota [claude|chatgpt]	Використання: /quota [claude|chatgpt]
+Usage: /bin	Використання: /bin
+Usage: /wintheme [light|dark] (empty argument toggles)	Використання: /wintheme [light|dark] (без аргументу — перемкнути)
+Usage: /stopwatch [start|pause|stop|reset|lap]	Використання: /stopwatch [start|pause|stop|reset|lap]
+# Built-in llama
+Failed to inspect port {port}: {err}	Не вдалося перевірити порт {port}: {err}
+Port {port} is in use by another program ({program})	Порт {port} зайнятий іншою програмою ({program})
+Failed to terminate orphaned llama-server: {err}	Не вдалося завершити осиротілий llama-server: {err}
+Port {port} did not become free after stopping llama-server	Порт {port} не звільнився після завершення llama-server
+llama-server binary path is not configured	Шлях до llama-server не налаштовано
+llama-server model path is not configured	Шлях до локальної моделі не налаштовано
+llama-server crashed after {attempts} restart tries	llama-server аварійно завершився після {attempts} спроб перезапуску
+llama-server health check timed out	Час очікування запуску llama-server вичерпано
+Echo	Ехо
+Calendar	Календар
+Volume	Гучність
+Unavailable	Недоступно
+Keyboard layout	Розкладка клавіатури
+Switch with Windows + Space	Перемикання: Windows + Пробіл
+Network	Мережа
+Connected	Підключено
+Disconnected	Відключено
+Weather	Погода
+Next page	Наступна сторінка
+Panel	Панель
+Thinking	Думаю
+Listening	Слухаю
+Recording	Запис
+Update available	Доступне оновлення
+January	Січень
+February	Лютий
+March	Березень
+April	Квітень
+May	Травень
+June	Червень
+July	Липень
+August	Серпень
+September	Вересень
+October	Жовтень
+November	Листопад
+December	Грудень
+Mo	Пн
+Tu	Вт
+We	Ср
+Th	Чт
+Fr	Пт
+Sa	Сб
+Su	Нд
+Battery	Батарея
+Charging	Заряджається
+ · offline	 · офлайн
+
+# Workflows
+Enter workflow name	Вкажіть назву воркфлоу
+Invalid slash alias	Некоректний слеш-аліас
+Add at least one step	Додайте хоча б один крок
+Invalid alias icon	Некоректна картинка аліаса
+Slash alias is already taken	Слеш-аліас уже зайнятий
+. Subsequent steps skipped.	. Наступні кроки пропущено.
+Workflow "{name}" stopped by user at step {step}	Воркфлоу "{name}" зупинено користувачем на кроці {step}
+Workflow "{name}" interrupted: time limit (5 min) exceeded at step {step}	Воркфлоу "{name}" перервано: перевищено ліміт часу (5 хв) на кроці {step}
+Workflow "{name}" completed successfully ({n} steps)	Воркфлоу "{name}" успішно виконано ({n} кроків)
+Workflow "{name}" completed with errors	Воркфлоу "{name}" завершено з помилками
+Launched app {target}	Запущено додаток {target}
+Launched {target}	Запущено {target}
+Opened URL {url}	Відкрито URL {url}
+Opened project {name}	Відкрито проєкт {name}
+Opened {target}	Відкрито {target}
+Opened folder: {path}	Відкрито папку: {path}
+Voice synthesis is not configured	Голосовий синтез не налаштовано
+Spoken: {phrase}	Озвучено: {phrase}
+Computer locked	Комп'ютер заблоковано
+Opened Task Manager	Відкрито Диспетчер завдань
+Opened settings: {uri}	Відкрито параметри: {uri}
+Unknown system action: {target}	Невідома системна дія: {target}
+Pause {ms} ms	Пауза {ms} мс
+Unknown step type: {kind}	Невідомий тип кроку: {kind}
+Empty command	Порожня команда
+Command stopped by user	Команду зупинено користувачем
+Command execution timed out (5 min)	Перевищено ліміт часу виконання команди (5 хв)
+Command exited with code {code}	Команду завершено з кодом {code}
+Executed: {cmd}	Виконано: {cmd}
+Failed to execute: {cmd}	Не вдалося виконати: {cmd}
+Command {cmd} exited with error	Команда {cmd} завершилась з помилкою
+Unknown command: {cmd}	Невідома команда: {cmd}
+Workflow "{id}" not found	Воркфлоу "{id}" не знайдено
+# Voice recorder
+Me	Я
+Other side	Співрозмовник
+Conversation {time}	Розмова {time}
+Call {app} {time}	Дзвінок {app} {time}
+Invalid recording ID	Некоректний ідентифікатор запису
+Recording is already in progress	Запис уже триває
+Recorder service is stopped	Сервіс запису зупинено
+Not enough disk space	Недостатньо місця на диску
+Microphone is unavailable	Мікрофон недоступний
+Failed to capture PC audio	Не вдалося захопити звук ПК
+Failed to capture PC audio: {err}	Не вдалося захопити звук ПК: {err}
+Microphone stopped recording	Мікрофон припинив запис
+Recording stopped: {reason}	Запис зупинено: {reason}
+duration limit reached	досягнуто ліміту тривалості
+less than 1 GB free on disk	на диску менше 1 ГБ
+No recording in progress	Запис не триває
+Recording is already stopping	Запис уже зупиняється
+Recording is already stopped	Запис уже зупинено
+Microphone reconnected (Bluetooth): {sec}s gap	Мікрофон перепідключено (Bluetooth): пропуск {sec} с
+Recording is currently in use	Запис зараз використовується
+Please specify a title	Вкажіть назву
+Please specify a speaker name	Вкажіть ім’я мовця
+Track not found	Доріжку не знайдено
+Audio has been deleted	Аудіо видалено
+# Aliases and projects
+Enter alias name	Вкажіть назву аліаса
+Enter alias target	Вкажіть ціль аліаса
+Alias not found	Аліас не знайдено
+
+# App context menu and jump lists
+Tasks	Завдання
+Pinned	Закріплені
+Recent	Нещодавні
+Frequent	Часті
+Pin to bar	Закріпити на барі
+Unpin from bar	Відкріпити з бару
+Open file location	Відкрити розташування файлу
+Close window	Закрити вікно
+Close all windows	Закрити всі вікна
+# Dictaphone
+Local speech recognition model is not installed	Локальна модель розпізнавання не встановлена
+Speech recognition engine returned an incomplete batch	Рушій повернув неповний пакет транскрипції
+Invalid WAV file	Некоректний WAV
+Transcription finished: {title}	Розпізнавання завершено: {title}
+Transcription failed: {err}	Не вдалося розпізнати: {err}
+Call ended — recording stopped, transcribing	Дзвінок завершився — запис зупинено, розпізнаю
+# TTS
+Piper is not installed: {path}	Piper не встановлено: {path}
+Voice model not found: {path}	Модель голосу не знайдено: {path}
+Speech is off while recording	Під час запису озвучення вимкнене
+Speech was stopped	Озвучення зупинено
+Speech synthesis failed: {err}	Не вдалося синтезувати мовлення: {err}
+Audio playback failed: {err}	Не вдалося відтворити звук: {err}
+the output device is unavailable	пристрій виведення недоступний
+# Input and answers in the pill
+Ask Echo…	Запитайте Ехо…
+Thinking… Type next prompt	Думає… Введіть наступний запит
+Aliases	Аліаси
+Open in chat	Відкрити в чаті
+# Settings window and setup wizard
+Search settings	Пошук налаштувань
+Search results	Результати пошуку
+General	Загальні
+AI	ШІ
+Voice	Голос
+Dictaphone	Диктофон
+About	Про програму
+Interface language	Мова інтерфейсу
+News sources	Джерела новин
+As the interface	Як мова інтерфейсу
+Echo theme	Тема Ехо
+Dark	Темна
+Light	Світла
+Midnight	Опівнічна
+Follow Windows theme	Як у темі Windows
+Dark or light, as Windows is set	Темна або світла, як налаштовано у Windows
+Type to Echo	Написати Ехо
+Talk to Echo	Говорити з Ехо
+Click, then press the keys	Натисніть, а тоді натисніть клавіші
+Press keys… (Esc to cancel)	Натисніть клавіші… (Esc — скасувати)
+Off	Вимкнено
+Add Ctrl, Alt, Shift or Win to this key	Додайте до цієї клавіші Ctrl, Alt, Shift або Win
+Launch with Windows	Запускати разом із Windows
+Active provider	Хто відповідає
+OpenAI / compatible	OpenAI / сумісні
+Built-in model	Вбудована модель
+Model name	Назва моделі
+API key	API-ключ
+Kept in Windows Credential Manager	Зберігається в диспетчері облікових даних Windows
+API endpoint	Адреса API
+Any OpenAI-compatible service	Будь-який сервіс, сумісний з OpenAI
+Endpoint	Адреса
+Work offline	Працювати без інтернету
+Use the fallback model when the service fails	Резервна модель, коли сервіс не відповідає
+Fallback model	Резервна модель
+Chat history	Історія чату
+Messages kept in a chat	Скільки повідомлень зберігати в чаті
+A small model that runs on this PC	Невелика модель, що працює на цьому ПК
+Run built-in model without GPU	Вбудована модель без відеокарти
+Saved — type to replace	Збережено
+Not set	Не задано
+Microphone	Мікрофон
+Same as Windows (auto)	Як у Windows (автоматично)
+Not connected	Не підключено
+Speech recognition	Розпізнавання мови
+Recognition model is not installed	Модель розпізнавання не встановлена
+Download	Завантажити
+Recognition language	Мова розпізнавання
+Auto (EN + UK)	Авто (EN + UK)
+Echo voice	Голос Ехо
+Speech speed	Швидкість мовлення
+Speak replies	Озвучувати відповіді
+Timers and workflows always speak	Таймери і сценарії говорять завжди
+Always	Завжди
+Short only	Лише короткі
+Never	Ніколи
+Short reply length	Довжина короткої відповіді
+Characters	Символів
+Open chat when Echo replies	Відкривати чат, коли Ехо відповідає
+Record PC audio	Записувати звук ПК
+A separate track beside your microphone	Окрема доріжка поруч із мікрофоном
+Live transcript	Текст наживо
+Text appears while you record	Розшифровка з’являється під час запису
+Anonymize before sending to cloud	Знеособлювати перед надсиланням у хмару
+Names, phones and addresses are replaced on this PC	Імена, телефони й адреси замінюються на цьому ПК
+Preview text before sending	Показувати, що піде в хмару
+Anonymization engine	Чим знеособлювати
+Automatic	Автоматично
+Patterns only (no AI)	Лише шаблони (без ШІ)
+Delete old audio	Видаляти старе аудіо
+Applies only to audio files	Стосується лише аудіофайлів
+After a week	Через тиждень
+After a month	Через місяць
+After a year	Через рік
+days	дн.
+min	хв
+Max recording length	Найдовший запис
+Recording stops by itself after this	Після цього запис зупиниться сам
+Open folder	Відкрити теку
+Recordings	Записи
+Version	Версія
+Data folder	Тека даних
+Setup wizard	Майстер налаштування
+Language, AI and speech model	Мова, ШІ та модель розпізнавання
+Start	Запустити
+Changes are saved automatically	Зміни зберігаються автоматично
+Could not save	Не вдалося зберегти
+Echo settings	Налаштування Ехо
+Echo setup	Налаштування Ехо: перший запуск
+Welcome to Echo	Ласкаво просимо до Ехо
+Personal AI assistant for Windows.	Персональний асистент зі штучним інтелектом для Windows.
+Files & launch	Файли та запуск
+You can change it any time in Settings. Commands work in both English and Ukrainian.	Її можна змінити будь-коли в налаштуваннях. Команди працюють і українською, і англійською.
+English interface and English voice	Інтерфейс і голос англійською
+Ukrainian interface and Ukrainian voice	Інтерфейс і голос українською
+Can be changed any time in Settings	Можна змінити будь-коли в налаштуваннях
+{name} API key	API-ключ {name}
+Get a free key	Отримати безкоштовно
+Questions to the AI use your ChatGPT plan	Запити до ШІ використовують ваш план ChatGPT
+Folder for models and components	Папка для моделей і компонентів
+Where to keep large files. Settings and chats stay in the Echo folder.	Де зберігати великі файли. Налаштування й чати залишаються в папці Ехо.
+Enter the full path of the folder	Введіть повний шлях до папки
+Download speech recognition	Завантажити розпізнавання мовлення
+Parakeet v3 (fast)	Parakeet v3 (швидка)
+Whisper Large-v3 Turbo (accurate)	Whisper Large-v3 Turbo (точна)
+Speech recognition model	Модель розпізнавання мовлення
+Only the chosen model is downloaded. The voice that reads answers aloud is added in Settings.	Завантажується лише обрана модель. Голос, що читає відповіді, додається в налаштуваннях.
+Voice input stays off until a model is downloaded. It can be done later in Settings.	Голосове введення не працюватиме без моделі. Її можна завантажити пізніше в налаштуваннях.
+Without an NVIDIA GPU, recognition will be very slow (tens of seconds)	Без відеокарти NVIDIA розпізнавання буде дуже повільним (десятки секунд)
+Start Echo with Windows	Запускати Ехо разом із Windows
+This copy will not be installed: it is a trial, a developer build or has its own data folder.	Ця копія не встановлюватиметься: вона пробна, зібрана розробником або має власну теку даних.
+Start setup	Почати налаштування
+Installing…	Встановлюю…
+Echo could not be installed: {err}. It still works from where it is; you can try again.	Не вдалося встановити Ехо: {err}. Він працює і звідси; можна спробувати ще раз.
+the installer stopped	встановлення перервалося
+Go on without installing	Продовжити без встановлення
+The speech model downloads in the background: the microphone works when it is ready. The progress is in Settings > Voice.	Модель розпізнавання завантажується у фоні: мікрофон запрацює, щойно вона буде готова. Перебіг видно в Налаштування > Голос.
+No connection, Echo will try again	Немає з’єднання, Ехо спробує ще
+The speech model is waiting for the internet	Модель розпізнавання чекає на інтернет
+The speech model was not downloaded, see Settings > Voice	Модель розпізнавання не завантажено, див. Налаштування > Голос
+The speech model is still downloading: {percent}%	Модель розпізнавання ще завантажується: {percent}%
+The speech model is almost ready	Модель розпізнавання майже готова
+The microphone is ready: press {key}	Мікрофон готовий: натисніть {key}
+{name}: downloaded	{name}: завантажено
+{name}: could not be downloaded, see Settings	{name}: не вдалося завантажити, див. налаштування
+All set!	Усе готово!
+Press {key} to type to Echo.	Натисніть {key}, щоб написати Ехо.
+Echo is installed and will now start from its own folder. The file you downloaded is no longer needed.	Ехо встановлено, і тепер він запуститься зі своєї папки. Завантажений файл більше не потрібен.
+Echo is not installed: it goes on working from the file you started.	Ехо не встановлено: він і далі працює з файлу, який ви запустили.
+Start Echo	Запустити Ехо
+Choose the interface language	Оберіть мову інтерфейсу
+Downloading	Завантаження
+Settings can be changed at any time	Налаштування можна змінити будь-коли
+The server must already be running	Сервер має бути вже запущений
+Enter the API key	Введіть API-ключ
+MB	МБ
+Runs fast without a GPU	Працює швидко без відеокарти
+Requires NVIDIA GPU	Потрібна відеокарта NVIDIA
+Recommended for your PC	Рекомендовано для вашого ПК
+Not now	Не зараз
+Speech engine	Програма розпізнавання
+Recognition model	Модель розпізнавання
+Checking the file…	Перевірка файлу…
+Unpacking…	Розпакування…
+Download failed: {err}	Не вдалося завантажити: {err}
+Try again	Спробувати ще
+Finish	Завершити
+
+# Chat window
+How can I help?	Чим допомогти?
+Message Echo…	Напишіть Ехо…
+Send	Надіслати
+Stop	Зупинити
+Continue	Продовжити
+Thinking…	Думаю…
+Drop files to attach	Перетягніть файли, щоб прикріпити
+Remove attachment	Прибрати вкладення
+Scroll to the newest message	Перейти до найновішого повідомлення
+Add to favorites	Додати до вибраного
+Remove from favorites	Прибрати з вибраного
+Press again to delete	Натисніть ще раз, щоб видалити
+Favorites	Вибране
+Today	Сьогодні
+Yesterday	Вчора
+Earlier	Раніше
+Only files can be attached.	Прикріпити можна лише файли.
+Too many attachments.	Забагато вкладень.
+The file is too large.	Файл завеликий.
+No API key is saved for this provider.	Для цього провайдера не збережено API-ключ.
+This provider is not available in chat yet.	Цей провайдер поки недоступний у чаті.
+The connection closed before the answer ended.	Зʼєднання закрилося раніше, ніж відповідь завершилася.
+See the attached files.	Дивись прикріплені файли.
+Continue exactly from where you stopped, without repeating anything.	Продовж точно з того місця, де зупинився, нічого не повторюючи.
+# Bar action widgets
+Start menu	Пуск
+Search files	Пошук файлів
+Terminal	Термінал
+Music	Музика
+
+# Alias and workflow form (B20, K6)
+Search…	Пошук…
++ New alias	+ Новий аліас
+New alias	Новий аліас
+Edit alias	Змінити аліас
+New workflow	Новий воркфлоу
+Edit workflow	Редагування воркфлоу
+Back to aliases list	Назад до списку аліасів
+Name	Назва
+Command	Команда
+Workflow name	Назва воркфлоу
+Slash alias	Слеш-аліас
+Run: /{alias} in chat or Echo Bar	Запуск: /{alias} у чаті або на Ехо Барі
+Steps	Що зробити
+{n} step	{n} крок|{n} кроки|{n} кроків
+sequential	по черзі
+Specify step target	Вкажіть ціль кроку
+next in {s}s	далі через {s} с
+Remove step	Прибрати крок
+Add step	Додати крок
++ Step	+ Крок
+Description, icon, and project binding	Опис, іконка і прив'язка до проєкту
+Description	Опис
+Alias icon	Іконка аліаса
+Default icon	Типова іконка
+Upload image	Завантажити картинку
+Project binding	Прив'язка до проєкту
+None	Без прив'язки
+Project	Проєкт
+No project	Без прив’язки
+Saving…	Зберігаю…
+Running…	Виконую…
+Test alias	Перевірити
+Save first	Спершу збережіть
+Alias finished	Аліас виконано
+Failed to run alias	Не вдалося виконати аліас
+An alias runs several actions with one command: apps, websites, folders, projects, Echo commands.	Аліас запускає кілька дій однією командою: програми, сайти, теки, проєкти, команди Ехо.
+Or start from a template	Або почніть із шаблону
+Work mode	Робочий режим
+Open project	Відкрити проєкт
+Break time	Перерва
+Delete alias "{name}"?	Видалити аліас «{name}»?
+Run "{name}"? Steps may delete or modify data.	Ви дійсно хочете запустити «{name}»? Кроки можуть видаляти або змінювати дані.
+Edit	Редагувати
+Step type	Тип кроку
+Move up	Перемістити вгору
+Move down	Перемістити вниз
+Delete step	Видалити крок
+App	Програма
+Echo command	Команда Ехо
+Folder	Тека
+Speak	Сказати
+System action	Системна дія
+Website	Сайт
+Delay	Пауза
+🚀 App (from scanner)	🚀 Програма (Додаток зі сканнера)
+⚡ Echo command or widget	⚡ Команда або віджет Echo
+📁 Open folder in Explorer	📁 Відкрити папку у Провіднику
+🔊 Voice announcement (TTS)	🔊 Голосове сповіщення (TTS)
+⚙️ Windows system action	⚙️ Системна дія Windows
+🌐 Open URL in browser	🌐 Відкрити URL у браузері
+💻 Open project in IDE	💻 Відкрити проєкт в IDE
+⌨️ Console command / script	⌨️ Консольна команда / скрипт
+⏳ Delay	⏳ Пауза (Delay)
+Type or pick an app (steam, spotify...)	Введіть або виберіть програму (steam, spotify...)
+Browse .exe file on disk	Обрати .exe файл на диску
+Discovered installed apps	Знайдені встановлені програми
+weather, /stats, screen... (leading / is optional)	weather, /stats, screen... (символ / необов'язковий)
+Leading "/" is optional: "weather" and "/weather" work identically. The widget or text of the last such step is shown in chat.	Символ «/» на початку необов'язковий: «weather» і «/weather» працюють однаково. Віджет або текст останнього такого кроку буде показано в чаті.
+Built-in assistant commands	Вбудовані команди помічника
+d:\\dev\\my_project or c:\\users\\...	d:\\dev\\my_project або c:\\users\\...
+Choose folder	Обрати каталог
+Text for the assistant to speak (TTS)...	Текст, який помічник промовить (TTS)...
+-- Select a project from list --	-- Виберіть проєкт зі списку --
+Action parameter	Параметр дії
+Command output streams in chat in the built-in terminal. "Stop" aborts execution, and commands time out after 5 min.	Вивід команди показується в чаті у вбудованому терміналі в реальному часі. Кнопка «Зупинити» перериває виконання, а команда автоматично завершується через 5 хв.
+Templates:	Шаблони:
+Working folder (opt.)	Робоча папка (опц.)
+Delay:	Затримка:
+🔒 Lock workstation	🔒 Заблокувати комп'ютер (Lock Workstation)
+📊 Task Manager	📊 Диспетчер завдань (Task Manager)
+🌐 Windows Settings: Network & Internet	🌐 Параметри Windows: Мережа та Інтернет
+🔊 Windows Settings: Sound	🔊 Параметри Windows: Звук та аудіо
+🖥️ Windows Settings: Display	🖥️ Параметри Windows: Дисплей
+📦 Windows Settings: Installed apps	📦 Параметри Windows: Встановлені програми
+📶 Windows Settings: Bluetooth & devices	📶 Параметри Windows: Bluetooth та пристрої
+Application	Застосунок
+Monitor	Монітор
+Code	Код
+Git branch	Git-гілка
+Database	База даних
+Internet	Інтернет
+Cloud	Хмара
+Bookmark	Закладка
+Document	Документ
+Video	Відео
+Image	Зображення
+Camera	Камера
+Headphones	Навушники
+Mail	Пошта
+Chat	Чат
+Power	Живлення
+Lock	Замок
+Notes	Нотатки
+Work	Робота
+Games	Ігри
+Rocket	Ракета
+Sun	Сонце
+Moon	Місяць
+Star	Зірка
+Heart	Серце
+Coffee	Кава
+Home	Дім
+Security	Безпека
+Select a PNG, JPEG or WebP image	Оберіть зображення у форматі PNG, JPEG або WebP
+File too large: maximum 2 MB	Файл завеликий: максимум 2 МБ
+Failed to open image	Не вдалося відкрити зображення
+Compressed image is too large, choose another one	Картинка після стиснення завелика, оберіть іншу
+Pause	Пауза
+Play	Відтворити
+Show player window	Показати вікно плеєра
+Previous track	Попередній трек
+Next track	Наступний трек
+Stopwatch	Секундомір
+Timer	Таймер
+Pomodoro	Помодоро
+Break	Перерва
+Long break	Довга перерва
+Choose a phase	Оберіть фазу
+Auto-cycle: on	Автоцикл: так
+Auto-cycle: off	Автоцикл: ні
+Resume	Продовжити
+Next phase	Наступна фаза
+Reset cycle	Скинути цикл
+No aliases yet	Аліасів ще немає
+Click again to run	Натисніть ще раз
+Recorder	Диктофон
+recording	іде запис
+paused	на паузі
+transcribing	розпізнавання
+transcript ready	текст готовий
+Ready	Готово
+Ready to record	Готовий до запису
+Record	Записати
+Tell the others that you are recording	Попередьте інших про запис
+Timer finished	Таймер завершено
+Now	Зараз
+# Voice mode
+Speaking	Говорить
+Listening…	Слухаю…
+Recognizing…	Розпізнаю…
+Speaking…	Говорю…
+The microphone gave no sound	Мікрофон не дав звуку
+Speech recognition took too long	Розпізнавання тривало надто довго
+The answer took too long	Відповідь чекали надто довго
+Voice mode unavailable (models not installed)	Голосовий режим недоступний (моделі не встановлено)
+Command completed successfully	Команду виконано успішно
+# Quick panel
+Quick settings	Швидкі налаштування
+Sound output	Вихід звуку
+Projection	Проєкція
+Power mode	Режим живлення
+Working…	Виконується…
+Brightness	Яскравість
+Built-in display	Вбудований екран
+On	Увімкнено
+Airplane mode	Режим польоту
+Dark mode	Темна тема
+Opens in Settings	Відкриється в Параметрах
+Cast	Трансляція
+Night light	Нічне світло
+Energy saver	Заощадження заряду
+Accessibility	Спеціальні можливості
+PC screen only	Лише екран ПК
+Duplicate	Дублювати
+Extend	Розширити
+Second screen only	Лише другий екран
+Best efficiency	Найкраща ефективність
+Balanced	Збалансовано
+Best performance	Найкраща продуктивність
+Connected — click to disconnect	Підключено — натисніть, щоб від’єднати
+Saved	Збережена
+Open network	Відкрита мережа
+Password is asked by Windows	Пароль запитає Windows
+Refresh	Оновити
+Allow location access	Дозволити доступ до розташування
+Windows hides networks without it	Без нього Windows ховає мережі
+Could not connect to the network	Не вдалося підключитися до мережі
+Could not switch the radio	Не вдалося перемкнути радіо
+Could not change the brightness	Не вдалося змінити яскравість
+Could not switch HDR	Не вдалося перемкнути HDR
+Could not change the sound output	Не вдалося змінити вихід звуку
+Could not change the power mode	Не вдалося змінити режим живлення
+Could not change the projection mode	Не вдалося змінити режим проєкції
+Could not change the Windows theme	Не вдалося змінити тему Windows
+Type a file name after /find.	Введіть назву файлу після /find.
+Interrupted	Перервано
+Exit code	Код виходу
+Calculator	Калькулятор
+Cannot calculate	Не вдалося обчислити
+Crypto	Криптовалюта
+Currency	Валюта
+Nothing found	Нічого не знайдено
+Show	Показати
+System	Система
+GB	ГБ
+Projects	Проєкти
+Lap	Коло
+Reset	Скинути
+Running	Виконується
+Failed	Помилка
+Stopped	Зупинено
+Run	Запустити
+Reminder	Нагадування
+Time is up	Час вийшов
+Min / max	Мін / макс
+Wind	Вітер
+km/h	км/год
+Humidity	Вологість
+Workflows	Робочі процеси
+No workflows yet	Робочих процесів ще немає
+Loading…	Завантаження…
+Type /calc and an expression in the chat.	Введіть у чаті /calc і вираз.
+The file index is not ready.	Індекс файлів ще не готовий.
+This step cannot run here	Цей крок тут не виконується
+Cloudy	Хмарно
+Widgets	Віджети
+
+# Bar edit mode and widget gallery
+Bar	Панель
+Bar length	Довжина панелі
+Screen	Екран
+Added	Додано
+Add	Додати
+Ungroup	Розгрупувати
+Group	Згрупувати
+Remove	Прибрати
+Drag widgets on the bar to move them	Перетягуйте віджети на панелі, щоб перемістити їх
+Dock	Край
+Bottom	Знизу
+Top	Зверху
+Left	Ліворуч
+Right	Праворуч
+Add screen	Додати екран
+Remove this screen	Прибрати цей екран
+Time	Час
+Echo & AI	Ехо і ШІ
+Apps & Files	Програми й файли
+Audio & Media	Звук і медіа
+Tools	Інструменти
+Weather & News	Погода й новини
+Clock	Годинник
+Claude quota	Квота Claude
+ChatGPT quota	Квота ChatGPT
+Gemini quota	Квота Gemini
+Tray	Трей
+Quick panel	Швидка панель
+Quick toggles	Швидкі перемикачі
+Windows theme	Тема Windows
+Recycle bin	Кошик
+Hardware	Залізо
+CPU	Процесор
+Memory	Памʼять
+GPU	Відеокарта
+Wi-Fi	Wi-Fi
+Bluetooth	Bluetooth
+Hotspot	Точка доступу
+Network speed	Швидкість мережі
+Ping	Пінг
+Password	Пароль
+IP calculator	IP-калькулятор
+Map	Карта
+News	Новини
+Compact	Компактний
+Detailed	Детальний
+Icon	Значок
+Chip	Чіп
+Ring	Кільце
+Rings	Кільця
+Two rings	Два кільця
+Percent	Відсотки
+Bars	Смужки
+Slider	Повзунок
+Button	Кнопка
+Row	Ряд
+Switch	Перемикач
+Strips	Смуги
+Digital	Цифровий
+Analog	Аналоговий
+Date	Дата
+Mini	Міні
+Countdown	Відлік
+Default	Типовий
+Open chat	Відкрити чат
+
+# Bar widget faces
+Generate password	Згенерувати пароль
+Password copied	Пароль скопійовано
+Tray apps	Програми в треї
+No tray apps	Немає програм у треї
+Quit app	Завершити програму
+On battery	Від батареї
+ms	мс
+Anonymization is on: images and documents cannot be sent to a cloud model.	Увімкнено знеособлення: зображення й документи не можна надсилати хмарній моделі.
+Fallback answer.	Відповідь резервної моделі.
+Check now	Перевірити
+Check for updates	Перевірити оновлення
+Checking…	Перевіряю…
+Update failed	Не вдалося оновити
+The update failed to start; the previous version is back	Нова версія не запустилася; повернуто попередню
+You	Ви
+Saved:	Збережено:
+Export chat to DOCX	Експортувати чат у DOCX
+No text was found in the document.	У документі не знайдено тексту.
+No text was recognized.	Текст не розпізнано.
+There is nothing to export yet.	Ще нічого експортувати.
+The Documents folder was not found.	Не знайдено теку «Документи».
+Capturing the screen…	Знімаю екран…
+
+# Recordings window and call offer
+Word document	Документ Word
+Markdown	Markdown
+There is no transcript yet.	Транскрипту ще немає.
+The model returned an empty answer.	Модель повернула порожню відповідь.
+Record the call?	Записати дзвінок?
+is using the microphone.	використовує мікрофон.
+Summary	Підсумок
+Technical specification	Технічне завдання
+Transcript	Транскрипт
+The transcript will be sent to the AI provider as it is. Press again to send, or turn on Anonymize first.	Транскрипт буде надіслано провайдеру ШІ як є. Натисніть ще раз, щоб надіслати, або спершу ввімкніть «Знеособити».
+Anonymize	Знеособити
+Anonymized	Знеособлено
+Names, phones and the like are replaced before the text goes to the cloud	Імена, телефони й подібне замінюються, перш ніж текст піде в хмару
+Names, phones and the like were replaced before the text went to the cloud	Імена, телефони й подібне замінено, перш ніж текст пішов у хмару
+The model runs locally: the text does not go to the cloud	Модель працює локально: текст не йде в хмару
+Position	Позиція
+PC	ПК
+Transcribing	Розпізнавання
+Audio deleted	Аудіо видалено
+Press again	Ще раз
+Delete audio	Видалити аудіо
+Delete all	Видалити все
+Create spec	Створити ТЗ
+Export	Експорт
+Re-transcribe	Розпізнати
+Specification	ТЗ
+never	ніколи
+Offer to record calls	Пропонувати запис дзвінків
+Include browsers	Разом із браузерами
+Stop when the call ends	Зупиняти після дзвінка
+No recordings yet.	Записів ще немає.
+# Chat window, old Echo look
+3-day forecast	Прогноз на 3 дні
+Attach files	Прикріпити файли
+Best match	Найкращий збіг
+Built-in index (<50 ms)	Вбудований індекс (<50 мс)
+CIDR, masks, subnets	CIDR, маски, мережі
+CPU, RAM, disks	CPU, RAM, диски
+City forecast	Метеодані міста
+Countdown, reminders	Відлік, нагадування
+Create alias	Створити аліас
+Currencies & Crypto	Валюти та криптовалюта
+Currency exchange	Конвертація валют
+DNS nslookup	DNS nslookup
+Example assistant prompts	Приклади запитів для асистента
+Exchange Rates	Курси валют
+Feed by topic	Стрічка за темами
+File Search	Пошук файлів
+Generator & Passphrases	Генератор і фрази
+Help me create a productive daily task plan	Допоможи скласти продуктивний план завдань на день
+Heron's formula	Формула Герона
+Heron's formula for triangle area	Формула Герона для площі трикутника
+How much is 100 USD in UAH?	Скільки буде 100 USD в гривнях?
+IDE Projects	Проєкти IDE
+IP Calculator	IP-калькулятор
+Instant math	Миттєві обчислення
+Main widgets	Основні віджети
+More ideas	Інші варіанти
+Network traceroute	Трасування мережі
+News & Articles	Новини та статті
+Open browser	Відкрий браузер
+Passwords	Паролі
+Ping google.com	Ping google.com
+Python code	Код на Python
+Quick actions	Швидкі дії
+Rates	Курси
+Search the web	Шукати в інтернеті
+Speed of light	Швидкість світла
+System Monitor	Моніторинг
+Take a screenshot	Зробити знімок екрана
+Task plan	План завдань
+This widget is not available yet	Цей віджет ще недоступний
+Timers & Stopwatch	Таймери й секундомір
+Type a request, app name, or /command…	Введіть запит, назву програми чи /команду…
+VS Code, Cursor, AGY	VS Code, Cursor, AGY
+Voice mode	Голосовий режим
+Weather in Kyiv	Погода у Києві
+What is the speed of light in vacuum?	Яка швидкість світла у вакуумі?
+What is the weather forecast for the next 3 days?	Яка погода на найближчі 3 дні?
+Widgets (left)	Віджети (ліворуч)
+Widgets (right)	Віджети (праворуч)
+Windows Terminal	Windows Terminal
+Write a Python script for parsing JSON	Напиши Python скрипт для парсингу JSON
+alias	аліас
+app	програма
+ask Echo	запитати Ехо
+calculator	калькулятор
+command	команда
+file	файл
+tab — complete, enter — run	tab — вставити, enter — виконати
+web search	пошук в інтернеті
+switched to	перемкнено на
+Answered by fallback	Відповів резервний
+Mobile hotspot	Мобільна точка доступу
+Password required	Потрібен пароль
+Forget	Забути
+Disconnect	Відключити
+Connect	Підключити
+Show password	Показати пароль
+Bluetooth settings	Параметри Bluetooth
+No paired devices	Немає спарених пристроїв
+Wi-Fi password	Пароль Wi-Fi
+The password must be 8 to 63 characters	Пароль має містити від 8 до 63 символів
+Could not connect. Check the password	Не вдалося підключитися. Перевірте пароль
+Could not forget the network	Не вдалося забути мережу
+Could not change the device connection	Не вдалося змінити підключення пристрою
+Connected again by itself. Switch off or put it in its case	Знову підключився сам. Вимкніть або покладіть у кейс
+Could not switch the mobile hotspot	Не вдалося перемкнути мобільну точку доступу
+Time and calendar	Час і календар
+Countdown and Pomodoro	Відлік та помодоро
+Echo Pill	Пілюля Ехо
+Voice commands and chat	Голосові команди та чат
+Run and create aliases and workflows	Запуск і створення аліасів та воркфлоу
+Mic and system audio recording, live draft & conversation transcript	Запис мікрофона і звуку ПК, чернетка наживо та транскрипт розмови
+Claude Quota	Квота Claude
+Used Claude Code limits	Використані ліміти Claude Code
+ChatGPT Quota	Квота ChatGPT
+Used Codex limits	Використані ліміти Codex
+Gemini Quota	Квота Gemini
+Used Antigravity model quotas	Використані квоти моделей Antigravity
+Windows Start menu	Меню запуску Windows
+Pinned apps: drag outside the bar to unpin	Закріплені програми: перетягніть за межі бару, щоб відкріпити
+File search	Пошук файлів
+Work projects	Робочі проєкти
+Command line	Командний рядок
+Recycle Bin	Кошик
+Recycle Bin contents and one-click open	Вміст кошика та відкриття одним кліком
+Echo Quick Settings	Швидкі налаштування Ехо
+Custom panel: network, sound, theme	Власна панель: мережа, звук, тема
+Quick Settings	Швидкі налаштування
+Sound and network	Звук і мережа
+Wi-Fi, Bluetooth, mobile hotspot, and airplane mode.	Wi-Fi, Bluetooth, мобільний хотспот і режим польоту.
+System Tray	Трей
+Keyboard Layout	Розкладка клавіатури
+Input language	Мова введення
+System Load	Навантаження системи
+CPU and memory	Процесор і пам’ять
+CPU usage	Завантаження CPU
+Processor usage	Завантаження процесора
+RAM usage	Використання RAM
+Memory usage	Використання пам’яті
+GPU usage	Завантаження GPU
+Graphics processor usage (NVIDIA)	Завантаження графічного процесора (NVIDIA)
+Battery charge level and power status	Рівень заряду батареї та стан живлення
+Windows Theme	Тема Windows
+Windows light and dark theme toggle	Перемикач світлої та темної теми Windows
+Network throughput	Швидкість мережі
+Download and upload throughput	Швидкість завантаження та відвантаження
+ICMP latency to 1.1.1.1	Затримка ICMP до 1.1.1.1
+Wi-Fi toggle and network list	Перемикач Wi-Fi і список мереж
+Bluetooth toggle and device list	Перемикач Bluetooth і список пристроїв
+Media player controls	Керування плеєром
+Volume level and mute toggle	Рівень гучності та вимкнення звуку
+Calculations	Обчислення
+Password generator	Генератор паролів
+Subnet calculation	Розрахунок мережі
+Temperature and forecast	Температура та прогноз
+Exchange rates	Курси валют
+Cryptocurrency prices	Курси криптовалют
+Latest news	Останні новини
+Align bar	Вирівнювання бару
+Bar position	Положення бару
+Center	Центр
+End	Кінець
+Search widgets	Пошук віджетів
+Search widgets…	Пошук віджетів…
+How it works	Як це працює
+on bar	на барі
+On bar	На барі
+Required	Обов'язковий
+Add and remove	Додати й прибрати
+Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it.	Натисніть на вигляд, щоб додати, на підсвічений, щоб прибрати. Або перетягніть його з бару чи натисніть правою кнопкою.
+Drop here to remove it from the bar	Відпустіть тут, щоб прибрати з бару
+Release to remove {name}	Відпустіть, щоб прибрати «{name}»
+Release to remove the group	Відпустіть, щоб прибрати групу
+Release to remove the group (the Echo pill stays)	Відпустіть, щоб прибрати групу (пілюля Ехо залишиться)
+The Echo pill can't be removed	Пілюлю Ехо не можна прибрати
+Remove from bar	Прибрати з бару
+Remove group from bar	Прибрати групу з бару
+Groups	Групи
+Screens	Екрани
+Bar-width pages, up to 9. Switch by wheel, swipe, or PageUp/PageDown. The ★ star marks the main screen.	Сторінки завширшки з бар, до 9. Перемикайтеся колесом, свайпом або PageUp/PageDown. Зірочка ★ позначає основний екран.
+Layout	Розташування
+A widget stays where you drop it, relative to bar width. Groups snap to edges, center, and thirds.	Віджет тримає місце відносно ширини бару. Група прилипає до країв, центру й третин.
+Nothing found. Try another name	Нічого не знайдено. Спробуйте іншу назву
+Bar screens	Екрани бару
+Single row	Один ряд
+Multiple screens	Кілька екранів
+Learn more	Докладніше
+Each screen is as wide as the bar. Switch by wheel, swipe, or PageUp/PageDown. Widgets that do not fit move automatically to the next screen with space	Кожен екран завширшки з бар. Перемикайте колесом, свайпом або PageUp/PageDown. Віджет, що не вміщується, сам переходить на наступний екран, де є місце
+All widgets stay in a single row, as many as you want. Scroll the bar with the mouse wheel if needed	Усі віджети в одному ряду, скільки завгодно. Якщо не вміщаються, прокручуйте бар колесом миші
+Main screen: bar opens on this screen	Основний екран: бар відкривається на ньому
+Move left	Перемістити ліворуч
+Move right	Перемістити праворуч
+Delete screen (widgets move to neighboring screen)	Видалити екран (віджети перейдуть на сусідній)
++ Screen	+ Екран
+Text	Текст
+Full	Повний
+
+# Settings panel, history, drawers
+✓ Saved	✓ Збережено
+Close settings	Закрити налаштування
+Aliases are now in chat: click the lightning button.	Аліаси тепер у чаті: кнопка з блискавкою.
+Appearance	Вигляд
+Hotkeys	Гарячі клавіші
+Startup	Запуск
+Cloud services	Сервіси
+On this PC, offline	На цьому ПК, без інтернету
+Reliability	Надійність
+Echo Voice	Голос Ехо
+Privacy	Приватність
+Storage	Зберігання
+Updates	Оновлення
+Data	Дані
+How to open Echo and work with it every day.	Як відкривати Ехо і працювати з ним щодня.
+Connect your services once. Choose the model for a conversation right in chat.	Підключіть сервіси один раз. Модель для конкретної розмови обирайте прямо в чаті.
+How Echo hears you and speaks back.	Як Ехо вас чує і як говорить у відповідь.
+Recording, transcription, and what goes to the cloud.	Запис, розшифровка і що потрапляє в хмару.
+Version, updates, and disk usage.	Версія, оновлення і місце на диску.
+Applies to the Echo window and Echo Bar.	Застосовується до вікна Ехо і Ехо Бару.
+Automatically switches between Dark and Light to match your Windows theme. Choosing a theme below turns this off.	Автоматично перемикає між Темною та Світлою темою відповідно до теми Windows. Вибір теми нижче вимикає цей параметр.
+Changes app UI, voice prompts, and command responses.	Змінює мову інтерфейсу, підказок та відповідей команд.
+Choose English or Ukrainian news feeds, or match the interface language.	Оберіть англомовні чи українські стрічки новин або дотримуйтесь мови інтерфейсу.
+Hold or press to start listening	Утримуйте або натисніть, щоб почати слухати
+Open text input window	Відкрити поле для тексту
+Echo starts in the background after you sign in	Ехо стартує у фоні після входу в систему
+Match app	Як у додатку
+Chats	Чати
+Chat name	Назва чату
+Save name	Зберегти назву
+Cancel rename	Скасувати перейменування
+Rename chat	Перейменувати чат
+No recordings yet	Записів ще немає
+Close panel (Esc)	Закрити панель (Esc)
+Expression	Вираз
+Type an expression, such as 12*(3+4)	Введіть вираз, наприклад 12*(3+4)
+File name	Назва файлу
+Type a file name and press Enter	Введіть назву файлу й натисніть Enter
+Starting the built-in model…	Запускаю вбудовану модель…
+The built-in model is turned off. Turn it on in Settings, AI.	Вбудовану модель вимкнено. Увімкніть її в Налаштуваннях, ШІ.
+The built-in model needs an NVIDIA GPU. Allow it to run without one in Settings, AI.	Вбудованій моделі потрібна відеокарта NVIDIA. Дозвольте запуск без неї в Налаштуваннях, ШІ.
+The built-in model files are missing.	Файлів вбудованої моделі немає.
+The built-in model files are missing:	Файлів вбудованої моделі немає:
+Echo cannot download them yet: copy them there, or pick another model in Settings, AI.	Ехо ще не вміє їх завантажувати: скопіюйте їх туди або оберіть іншу модель у Налаштуваннях, ШІ.
+Bar menu	Меню панелі
+Widgets…	Віджети…
+Task Manager	Диспетчер завдань
+Quit Echo	Закрити Ехо
+join	об'єднати
+into group	у групу
+new group	нова група
+left edge	лівий край
+right edge	правий край
+top edge	верхній край
+bottom edge	нижній край
+center	центр
+Empty screen: drag widgets here	Порожній екран: перетягніть сюди віджети
+
+# Spotlight and pill slash commands (С8, П5, К2)
+Esc Back   Wheel Scroll	Esc Назад   Колесо Прокрутка
+Invalid subnet prefix: /{mask}	Некоректний префікс підмережі: /{mask}
+Subnet prefix must be 0..32, got /{mask}	Префікс підмережі має бути від 0 до 32, отримано /{mask}
+Invalid IPv4 address or subnet: {input}	Некоректна IPv4-адреса чи підмережа: {input}
+Invalid subnet mask: {mask}	Некоректна маска підмережі: {mask}
+Loopback	Локальна петля (Loopback)
+Private (RFC 1918)	Приватна (RFC 1918)
+Link-local	Локального каналу (Link-local)
+Multicast	Багатоадресна (Multicast)
+Public	Публічна
+CIDR	CIDR
+Subnet mask	Маска підмережі
+Wildcard	Зворотна маска
+Broadcast	Широкомовна адреса
+Host range	Діапазон хостів
+Usable hosts	Доступних хостів
+Scope	Область
+Unknown command: {input}	Невідома команда: {input}
+App not found: {slug}	Застосунок не знайдено: {slug}
+Usage: /rdp <host> [username]	Використання: /rdp <host> [username]
+Quota	Квота
+AI Model	Модель ШІ
+Could not load weather	Не вдалося завантажити погоду
+Could not run: {input}	Не вдалося виконати: {input}
+Windows theme switched to Dark	Тему Windows перемкнуто на темну
+Windows theme switched to Light	Тему Windows перемкнуто на світлу
+ChatGPT OAuth is unavailable; use Gemini, OpenAI, Claude, Ollama, LM Studio, or local.	OAuth для ChatGPT недоступний; використовуйте Gemini, OpenAI, Claude, Ollama, LM Studio або local.
+Usage: /model [gemini|openai|claude|ollama|lmstudio|local]	Використання: /model [gemini|openai|claude|ollama|lmstudio|local]
+Switched AI provider to	Провайдера ШІ перемкнуто на
+Could not generate random bytes	Не вдалося згенерувати випадкові байти
+Could not generate password	Не вдалося згенерувати пароль
+No news available	Новин наразі немає
+System Quick Settings	Системні швидкі налаштування
+Airplane	Літак
+Displays	Екрани
+Previous page	Попередня сторінка
+Wi-Fi networks	Мережі Wi-Fi
+Bluetooth devices	Пристрої Bluetooth
+Wi-Fi is turned off	Wi-Fi вимкнено
+Bluetooth is off	Bluetooth вимкнено
+More Wi-Fi settings	Усі налаштування Wi-Fi
+Open sound settings	Відкрити налаштування звуку
+Hide password	Приховати пароль
+Network password	Пароль мережі
+No networks found	Мережі не знайдено
+No layout data	Немає даних про розкладки
+Plugged in	Живлення від мережі
+Page	Сторінка
+
+# Timer and reminder toasts
+Echo Aide: Timer finished!	Echo Aide: Таймер завершено!
+Echo Aide: Reminder!	Echo Aide: Нагадування!
+Time is up!	Час вийшов!
+
+# Dictaphone polish
+Import old Echo recordings	Імпортувати старі записи Ехо
+{imported} imported, {skipped} skipped	{imported} імпортовано, {skipped} пропущено
+Rename recording	Перейменувати запис
+Title	Назва
+Speakers	Мовці
+Speaker name	Ім’я мовця
+Rename speaker	Перейменувати мовця
+
+# Widget settings (weather, currency, crypto, projects)
+Configure weather, currencies, crypto, and project folders.	Налаштування погоди, валют, крипти та тек з проєктами.
+City	Місто
+Default city for weather forecasts	Типове місто для прогнозу погоди
+Temperature units	Одиниці температури
+Celsius (°C)	Цельсій (°C)
+Fahrenheit (°F)	Фаренгейт (°F)
+Rate provider	Провайдер курсів валют
+Source for currency conversion	Джерело курсів для конвертера
+NBU (National Bank of Ukraine)	НБУ (Національний банк України)
+PrivatBank	ПриватБанк
+ExchangeRate API (any pair)	ExchangeRate API (будь-яка пара)
+Base currency	Базова валюта
+Quote currency	Котирувана валюта
+Saved pairs	Збережені пари
+Add the selected pair or click one to make it active	Додайте вибрану пару або натисніть на пару, щоб зробити її активною
+Add pair	Додати пару
+Primary coin	Основна монета
+Crypto quote currency	Валюта котирування крипти
+Watched coins	Відстежувані монети
+Add the selected coin or click one to make it active	Додайте вибрану монету або натисніть на монету, щоб зробити її активною
+Add coin	Додати монету
+Project folders	Теки з проєктами
+Folders scanned for repositories	Теки для пошуку репозиторіїв
+Add folder path…	Додати шлях до теки…
+Browse…	Огляд…
+Preferred IDE	Основна IDE
+Editor used to open projects	Середовище для відкриття проєктів
+
+# Answer widgets (News, IP calculator, Passwords) and currency details
+Click to select	Клікніть для вибору
+B	К
+S	П
+Class / Type	Клас / Тип
+Invalid IP address (e.g. 192.168.1.1/24)	Некоректна IP-адреса (напр. 192.168.1.1/24)
+Private (RFC 1918 - Class A)	Приватна (RFC 1918 - Class A)
+Private (RFC 1918 - Class B)	Приватна (RFC 1918 - Class B)
+Private (RFC 1918 - Class C)	Приватна (RFC 1918 - Class C)
+Public (Public Internet)	Публічна (Public Internet)
+A (Loopback)	A (Loopback)
+D (Multicast)	D (Multicast)
+E (Experimental)	E (Experimental)
+Unknown	Невідомо
+IP Calc	IP Кальк
+IT	IT
+Ukraine	Україна
+World	Світ
+Science	Наука
+Business	Бізнес
+Gaming	Геймінг
+Cached (offline)	З кешу (офлайн)
+Passphrase	Парольна фраза
+chars	символів
+words	слів
+New	Новий
+PIN (6)	PIN (6)
+No similar (16)	Без схожих (16)
+Letters + digits	Літери + цифри
+Max (24)	Макс (24)
+
+# Bar widget popups
+Auto-cycle	Автоцикл
+Custom min	Свій час, хв
+Previous month	Попередній місяць
+Next month	Наступний місяць
+Password Generator	Генератор паролів
+Copied!	Скопійовано!
+Quick presets:	Швидкі пресети:
+PIN (6 digits)	PIN (6 цифр)
+Letters + digits (16)	Алфавіт + цифри (16)
+Maximum (24)	Максимальний (24)
+Password length:	Довжина пароля:
+Uppercase (A-Z)	Великі літери (A-Z)
+Lowercase (a-z)	Малі літери (a-z)
+Digits (0-9)	Цифри (0-9)
+Symbols (!@#$)	Спецсимволи (!@#$)
+Exclude similar characters (1, l, I, 0, O, o)	Виключити схожі символи (1, l, I, 0, O, o)
+Word count:	Кількість слів:
+Separator	Розділювач
+Hyphen (-)	Дефіс (-)
+Underscore (_)	Підкреслення (_)
+Dot (.)	Крапка (.)
+Space ( )	Пробіл ( )
+No separator	Без розділювача
+Capitalize	З великої літери
+Append number	Додати число в кінці
+Recently generated:	Нещодавно згенеровані:
+Generate new	Згенерувати новий
+Enter file name (e.g., main.go or report.pdf)...	Введіть назву файлу (наприклад: main.go або report.pdf)...
+Searching files...	Пошук файлів...
+Last known weather (offline)	Остання відома погода (немає зв'язку)
+Close popup	Закрити попап
+# Chat panels and model menu
+AI Settings…	Налаштування ШІ…
+Amount to convert	Сума для конвертації
+Available models	Доступні моделі
+Buy:	Купівля:
+Checking availability…	Перевіряю доступність…
+Close widget panel (Esc)	Закрити вікно віджетів (Esc)
+CoinGecko 24h rates	Курси CoinGecko 24г
+CoinGecko Rates (24h)	Курси CoinGecko (24г)
+Copy result	Копіювати результат
+Crypto amount	Сума для криптовалюти
+Cryptocurrencies	Криптовалюти
+Currencies	Валюти
+Currency Converter	Конвертер валют
+Currency exchange rates	Курси обміну валют
+Date:	Дата:
+Default city	Місто за замовчуванням
+Enter expression (e.g., 145 * 12 / 4)	Введіть вираз (наприклад: 145 * 12 / 4)
+Example expressions	Приклади виразів
+Expression to calculate	Вираз для розрахунку
+Fiat	Валюти
+Find	Знайти
+Forecast & temperature	Прогноз та температура
+Humidity:	Вологість:
+Instant expression calculation	Миттєвий розрахунок виразів
+Loading latest news...	Завантаження свіжих новин...
+Min/Max:	Мін/Макс:
+New chat (Ctrl+N)	Новий чат (Ctrl+N)
+No models available	Немає доступних моделей
+No news matching the selected filter	Новин за обраним фільтром не знайдено
+Provider	Провайдер
+Read on site	Читати на сайті
+Refresh rates	Оновити курси
+Refresh — re-check availability	Оновити — перевірити доступність наново
+Result:	Результат:
+Search city (e.g., London, Warsaw)...	Пошук міста (наприклад: Лондон, Варшава)...
+Search city	Пошук міста
+Search news	Пошук у новинах
+Search news...	Пошук у новинах...
+Sell:	Продаж:
+Set as default city	Зробити містом за замовчуванням
+Settings (Ctrl+,)	Налаштування (Ctrl+,)
+Sudoku	Судоку
+Swap	Поміняти місцями
+Take a screenshot and attach to prompt	Зробити знімок екрана та додати до запиту
+Timers	Таймери
+Voice mode (Ctrl+Space)	Голосовий режим (Ctrl+Space)
+Wind:	Вітер:
+₿ Crypto	₿ Крипта
+IT & Tech	IT & Технології
+Artificial Intelligence	Штучний інтелект
+Ukraine & World	Україна & Світ
+Science & Space	Наука & Космос
+Business & Finance	Бізнес & Фінанси
+9x9 puzzle	Головоломка 9x9
+OpenStreetMap	OpenStreetMap
+Open assistant	Відкрити помічника
+# Bar tooltips
+Project Launcher	Запуск проєктів
+Open native terminal	Відкрити нативний термінал
+Weather unavailable	Погода недоступна
+Muted	Звук вимкнено
+Quick Settings: network,	Швидкі налаштування: мережа,
+Echo Quick Settings: network,	Швидкі налаштування Ехо: мережа,
+sound (muted),	звук (вимкнено),
+sound,	звук,
+battery	батарея
+, charging	, заряджається
+Gauge scale: 100 MiB/s	Шкала: 100 MiB/s
+Rates unavailable	Курси недоступні
+Crypto rates unavailable	Курси криптовалют недоступні
+n/a	н/д
+Stopwatch: click to start or pause	Секундомір: натисніть, щоб запустити або призупинити
+Timer: click to start countdown	Таймер: натисніть, щоб запустити відлік
+active:	активних:
+
+# Chat attachments and quick actions
+Ask anything about attached files or choose a quick action…	Запитайте що завгодно про прикріплені файли або оберіть швидку дію…
+Quick summary	Коротка вижимка
+Data analysis & formulas	Аналіз даних і формули
+Key facts & tasks	Головні факти та задачі
+Provide a brief structured summary (TL;DR) of key facts and conclusions from this document.	Зроби коротку структуровану вижимку (TL;DR) ключових фактів і висновків із цього документа.
+Analyze the structure and data. Suggest useful formulas (Excel/Math) and calculations based on columns and metrics.	Проаналізуй структуру та дані. Запропонуй корисні формули (Excel/Math) та розрахунки на основі колонок і показників.
+Extract key metrics, requirements, or the list of tasks/actions mentioned in the document.	Виділи головні показники, вимоги або список завдань/дій, зазначених у документі.
+Show volume in the pill (hide the Windows flyout)	Показувати гучність у пілюлі (ховати індикатор Windows)
+Search chats	Пошук чатів
+No chats found	Чатів не знайдено
+
+# Bar modes
+Bar mode	Режим панелі
+Reserve space	Резервувати місце
+Auto-hide	Автоприховування
+
+# Map & Sudoku widgets
+Open interactive map and search places	Відкрити інтерактивну мапу та пошук місць
+/map Kyiv	/map Київ
+Play Sudoku puzzle	Грати у судоку
+Coordinates	Координати
+Open Map	Відкрити мапу
+Google Maps	Google Maps
+Location not found	Місце не знайдено
+clues	підказок
+Play Sudoku	Грати у судоку
+Easy	Легко
+Medium	Середньо
+Hard	Складно
+New game	Нова гра
+Cell	Клітинка
+Puzzle solved!	Головоломку розв'язано!
+Paused	На паузі
+hints	підказок використано
+Hint	Підказка
+Clear	Очистити
+Search city or place...	Пошук міста або місця...
+Searching...	Пошук...
+Zoom in	Наблизити
+Zoom out	Віддалити
+
+# Settings parity with Echo 0.50
+Mode	Режим роботи
+Assistant only	Тільки помічник
+Standard Windows taskbar	Таскбар Windows без змін
+Assistant + Bar	Помічник + бар
+Echo Bar with the Echo pill	Ехо Бар із пілюлею Ехо
+Bar only	Тільки бар
+Assistant opens from the Echo pill	Помічник відкривається з пілюлі Ехо
+Bar stays visible on an empty desktop and after Win+D. Edit widgets by right-clicking the bar.	Бар видно на чистому робочому столі і після Win+D. Віджети бару редагуються правою кнопкою на самому барі.
+Change	Змінити
+Press new shortcut…	Натисніть нову комбінацію…
+This key cannot be used	Цю клавішу не можна використати
+This shortcut is already used for "{label}"	Ця комбінація вже для «{label}»
+Currency & Crypto	Валюти та криптовалюта
+Currency provider	Провайдер курсів валют
+Rate source for the currency converter and bar widget.	Джерело курсів для конвертера та віджета на панелі.
+Currency pair	Пара валют
+Base and quote ISO codes for the bar widget (e.g. USD / UAH, EUR / USD).	Базова та котирувана валюти для віджета на панелі (напр. USD / UAH, EUR / USD).
+Crypto pair	Криптовалютна пара
+Coin and quote currency for the crypto bar widget (CoinGecko).	Монета та валюта котирування для віджета криптовалют (CoinGecko).
+Cryptocurrency	Криптовалюта
+Default response service	Сервіс для відповідей
+Synced with the model selector pill in chat	Те саме, що кнопка з назвою моделі в чаті
+Gemini	Gemini
+ChatGPT	ChatGPT
+Claude	Claude
+OpenAI & compatible	OpenAI та сумісні
+Ollama	Ollama
+LM Studio	LM Studio
+Google · fast and affordable	Google · швидко і дешево
+Subscription-based, no key needed	За підпискою, без ключа
+Anthropic · API key	Anthropic · API-ключ
+API key · OpenAI-compatible, DeepSeek	API-ключ · і сумісні, DeepSeek
+Local server	Локальний сервер
+Key added	Ключ додано
+Key required	Потрібен ключ
+Not signed in	Не ввійшли
+Not checked	Не перевірено
+Online	Онлайн
+Configure	Налаштувати
+Hide	Приховати
+Show key	Показати ключ
+Hide key	Приховати ключ
+Google API key	API-ключ Google
+Anthropic API key	API-ключ Anthropic
+Manage quota	Керувати квотами
+Get API key	Де взяти ключ
+Service	Сервіс
+Custom server	Свій сервер
+Check	Перевірити
+Model to download	Модель для завантаження
+Pull model	Завантажити модель
+Find models	Знайти моделі
+When internet or primary quota is unavailable, the built-in local model responds instead.	Коли мережа або ліміт основного сервісу недоступні, відповідає резервна вбудована модель на цьому ПК.
+Local models downloaded	Локальні моделі завантажено
+Not ready	Не готово
+Local models need to be downloaded	Потрібно завантажити локальні моделі
+NVIDIA GPU required	Потрібна відеокарта NVIDIA
+Fallback model runs without GPU	Резервна модель працює без відеокарти
+Advanced	Додатково
+chat history, fallback model, CPU mode	контекст чату, резервна модель, робота на процесорі
+Chat history context	Контекст історії чату
+Number of recent messages sent to the model (default 50). Longer histories use more tokens and may be trimmed automatically due to provider or local model limits.	Кількість останніх повідомлень, які отримує модель (за замовчуванням 50). Довша історія витрачає більше токенів і може автоматично обрізатися через ліміти провайдера чи локальної моделі.
+50 (default)	50 (за замовчуванням)
+Built-in (Qwen 1.5B)	Вбудована (Qwen 1.5B)
+Runs on CPU, slower: a few seconds per reply	Працює на процесорі, повільніше: кілька секунд на відповідь
+The speech model is not downloaded yet	Модель розпізнавання ще не завантажено
+Without it, Echo cannot hear you. It downloads in the background.	Без неї Ехо вас не чує. Завантажується у фоні.
+Fast	Швидко
+Accurate	Точно
+Without an NVIDIA GPU, recognition will be slow	Без відеокарти NVIDIA розпізнавання буде повільним
+Download required:	Потрібно завантажити:
+Parakeet supports automatic bilingual EN + UK detection.	Parakeet підтримує автоматичне розпізнавання EN + UK.
+Match app language	Як мова додатка
+Preview	Прослухати
+Slower	Повільніше
+Faster	Швидше
+recognition model, short replies, chat	модель розпізнавання, короткі відповіді, чат
+installed	встановлено
+Short reply is up to {n} characters	Коротка відповідь — це до {n} символів
+Maximum characters	Максимальна кількість символів
+Voice models folder	Папка голосових моделей
+Change…	Змінити…
+Separate "Speaker" track alongside your microphone	Окрема доріжка «Співрозмовник» разом із мікрофоном
+Transcript appears as you record	Розшифровка з'являється під час запису
+Names, phones, and addresses are replaced locally and restored in replies	Імена, телефони й адреси замінюються на цьому ПК, у відповіді повертаються справжні
+Review redacted text before each request	Перегляд тексту перед кожним надсиланням
+After {n} days	Через {n} дн.
+Recordings use {size}	Записи займають {size}
+max length, anonymization engine	найдовший запис, рушій знеособлення
+Recording stops automatically after this limit	Після цього запис зупиниться сам
+Ec	Ех
+Echo Aide	Echo Aide
+Disk usage	Місце на диску
+Echo uses	Ехо займає
+Models	Моделі
+Chats & settings	Чати й налаштування
+{name} is unused	{name} не використовується
+Can free {size}. You can download the model again anytime	Можна звільнити {size}. Модель завжди можна завантажити знову
+cleanup & uninstall	очищення і видалення
+Clear all models	Очистити всі моделі
+Voice and local models will need to be downloaded again. Settings and chats remain	Голос і локальні моделі доведеться завантажити знову. Налаштування й чати залишаться
+Clear…	Очистити…
+Clear models and dependencies	Очищення моделей та залежностей
+All downloaded Whisper and Piper models will be deleted. Settings and chat history will remain.	Буде видалено всі завантажені моделі Whisper і Piper. Налаштування та історія чату залишаться.
+Uninstall Echo Aide	Видалити Echo Aide
+Remove the application and its local data	Видалити програму та її локальні дані
+Uninstall…	Видалити…
+Full Echo Aide removal	Повне видалення Echo Aide
+Echo Aide will close. Its executable, shortcuts, startup entry, and local data will be permanently removed.	Echo Aide закриється. Файл програми, ярлики, запис автозапуску та локальні дані буде видалено безповоротно.
+This includes your chats, recordings, settings, commands, and downloaded models.	Буде видалено також ваші чати, записи, налаштування, команди та завантажені моделі.
+default	типова
+Could not uninstall	Не вдалося видалити
+Echo Bar	Ехо Бар
+
+# Bar utility widgets (wording from the old Echo).
+Broadcast Address	Широкомовна (Broadcast)
+Class	Клас
+Empty	Порожній
+IPv4 address and CIDR prefix	IPv4 адреса та CIDR префікс
+Invalid IP address format. Enter a valid address (e.g., 192.168.1.1/24)	Некоректний формат IP адреси. Введіть коректну адресу (наприклад: 192.168.1.1/24)
+KB	КБ
+Network Address	Адреса мережі (Network)
+News unavailable	Новини недоступні
+Open in	Відкривати в
+Recycle Bin unavailable	Кошик недоступний
+Subnet Mask	Маска підмережі
+Subnetting	Розбиття мережі на підмережі
+Total Addresses (2^(32-n))	Всього адрес (2^(32-n))
+Usable Host Range	Діапазон адрес хостів (Usable Range)
+Usable Hosts	Корисних хостів
+Wildcard Mask	Wildcard (зворотна маска)
+Windows Theme unavailable	Тема Windows недоступна
+Hotkey {key} is not valid	Сполучення {key} недійсне
+Hotkey {key} is used by another program	Сполучення {key} зайняте іншою програмою
+Hotkeys are not available	Гарячі клавіші недоступні
+Drop a widget onto another to make a capsule. Alt-drag, or pull the grip over a group, to move it whole.	Віджет на віджет — капсула. Тягніть групу за ручку над нею або з Alt, щоб пересунути всю.
+Move group	Пересунути групу
+Select IDE	Виберіть IDE
+Change primary IDE	Змінити основну IDE
+Select editor	Оберіть середовище
+found	знайдено
+Browse another .exe...	Вказати інший .exe...
++ Browse .exe	+ Огляд .exe
+Choose an IDE to open projects:	Оберіть середовище для запуску проєктів:
+Recent projects	Нещодавні проєкти
+All projects	Всі проєкти
+Run workflow	Запустити воркфлоу
+Failed to run workflow	Не вдалося запустити воркфлоу
+Failed to open project	Не вдалося відкрити проєкт
+Failed to save IDE	Не вдалося зберегти IDE
+No projects in the project folders	У теках проєктів немає проєктів
+Bar behaviour	Поведінка бару
+Reserve space keeps windows off the bar. Auto-hide shows it when the pointer touches the screen edge.	«Резервувати місце» не дає вікнам заходити на бар. «Автоприховування» показує його, коли вказівник торкається краю екрана.
+Open Assistant	Відкрити помічник
+# Weather popup
+City not specified	Місто не вказане
+Change city	Змінити місто
+Condition unavailable	Стан недоступний
+Last saved data	Останні збережені дані
+No weather data	Немає даних погоди
+City not found	Місто не знайдено
+Failed to change city	Не вдалося змінити місто
+# Bar quota widget
+Not connected. Connect Claude limits in Settings > AI	Не підключено. Підключіть ліміти Claude в Налаштування > ШІ
+Claude limits	Ліміти Claude
+Subscription limits	Ліміти підписок
+Claude Code hands its limits to Echo through its status line. Echo does not touch your account. This works in a terminal, not in the VS Code extension.	Claude Code передає свої ліміти Ехо через рядок стану. Вашого акаунта Ехо не торкається. Це працює в терміналі, а не в розширенні VS Code.
+Claude Code was not found on this PC.	Claude Code на цьому ПК не знайдено.
+Claude Code's settings.json could not be read, so nothing was changed.	Не вдалося прочитати settings.json Claude Code, тому нічого не змінено.
+Claude Code's settings.json could not be changed.	Не вдалося змінити settings.json Claude Code.
+Open Settings	Відкрити налаштування
+The numbers come after the first answer of Claude Code in a terminal	Цифри з'являться після першої відповіді Claude Code у терміналі
+The numbers come after the first answer of Claude Code in a terminal. Its VS Code extension does not pass them on.	Цифри з'являться після першої відповіді Claude Code у терміналі. Розширення для VS Code їх не передає.
+Send a prompt in Codex	Виконайте запит у Codex
+Launch Antigravity	Запустіть Antigravity
+Model	Модель
+Limit	Ліміт
+All models · 5 hr	Усі моделі · 5 год
+All models · 7 days	Усі моделі · 7 днів
+5 hr	5 год
+7 days	7 днів
+Reset time unknown	Час скидання невідомий
+Awaiting quota refresh	Очікується оновлення квоти
+Resets in {d} d {h} h	Скидання через {d} д {h} г
+Resets in {h} h {m} m	Скидання через {h} г {m} хв
+N/A	н/д
+Shown on bar	Показується на барі
+Show on bar	Показувати на барі
+Updated	Оновлено
+Not updated yet	Ще не оновлено
+Refreshing…	Оновлення…
+
+# Battery widget and popup
+Plugged in, not charging	Підключено, не заряджається
+Power status unavailable	Стан живлення недоступний
+Remaining:	Залишилось:
+Battery saver: On	Економія заряду: Увімкнено
+Critically low battery	Критично низький рівень заряду
+Power settings	Налаштування живлення
+hr	год
+m	хв
+
+# Workflows parity: confirm step, speak skip notes
+Confirmation required	Потрібне підтвердження дії
+Run (Enter)	Виконати (Enter)
+Cancel (Esc)	Скасувати (Esc)
+Confirm	Підтвердження
+❓ Ask user confirmation	❓ Запитати підтвердження дії
+Confirmation message before continuing...	Запитання для підтвердження перед продовженням...
+Empty text	Порожній текст
+Recording in progress	Триває запис
+
+# Dictaphone microphone choice and live draft
+Default microphone	Типовий мікрофон
+Saved microphone is not connected — using Windows default	Збережений мікрофон не підключено — використовується типовий Windows
+Speaker	Співрозмовник
+Draft	Чернетка
+Live draft	Чернетка наживо
+Draft · will be replaced by full transcript	Чернетка · буде замінена повним текстом
+Full transcript with timestamps will appear after stopping.	Повний текст із таймкодами з'явиться після зупинки.
+Summary and Spec will appear once the transcript is ready.	«Підсумок» і «ТЗ» з'являться, коли текст буде готовий.
+Text will appear as you talk	Текст з’явиться під час розмови
+Draft is falling behind — full text after stop	Чернетка не встигає — повний текст буде після зупинки
+Live draft is lagging — full transcript will be ready after stopping	Чернетка наживо не встигає — повний текст буде після зупинки
+Echo replies are muted while recording	Відповіді Ехо зараз не озвучуються
+You will be notified when ready	Прийде сповіщення, коли буде готово
+Mic & PC audio	Мікрофон і звук ПК
+Mic only	Лише мікрофон
+Microphone sounded quiet during recording	Під час запису мікрофон звучав тихо
+
+# IP calculator popup
+Presets:	Пресети:
+Subnet prefix:	Префікс підмереж:
+subnets ×	підмереж по
+hosts	хостів
+Showing	Показано
+of	із
+First page	Перша сторінка
+Previous	Попередня
+Last page	Остання сторінка
+CIDR prefix	CIDR префікс
+IPv4 address	IPv4 адреса
+Page number	Номер сторінки
+Subnets	Підмережі
+used	використано
+
+# Dictaphone bar popup
+All	Усі
+What to record	Що записувати
+New recording	Новий запис
+Mic + PC	Мікрофон + ПК
+Start recording	Почати запис
+Recent recordings	Останні записи
+Calls & meetings, local transcription	Розмови й дзвінки, текст на цьому ПК
+Calls in Telegram, Zoom, Teams	Дзвінки в Telegram, Zoom, Teams
+In-room conversation	Розмова в кімнаті
+Record only with consent. Headphones recommended for calls.	Записуйте лише з відома співрозмовників. Для дзвінків краще навушники.
+Transcribing "{title}"	Розпізнаю «{title}»
+Transcribing…	Розпізнавання…
+Error	Помилка
+
+# Pill, Spotlight, Chat & Voice command parity
+Usage: /ask <question>	Використання: /ask <питання>
+This command is unavailable	Ця команда недоступна
+Confirmation required: {input}	Потрібне підтвердження: {input}
+Not run, it needs a confirmation: {input}	Не виконано, потрібне підтвердження: {input}
+
+# ChatGPT sign-in and Claude Code
+Signing in…	Вхід…
+Re-login required	Потрібен повторний вхід
+Plan disabled	План вимкнено
+Subscription connected	Підписку підключено
+CLI missing	CLI не знайдено
+Checks local Claude CLI login without sending a prompt.	Перевіряє вхід у Claude CLI, не надсилаючи запитів.
+Claude CLI (claude) was not found in PATH. Install Claude Code CLI first.	Claude CLI (claude) не знайдено в PATH. Спершу встановіть Claude Code CLI.
+Sign in to Claude Code in terminal (claude), then check again.	Увійдіть у Claude Code в терміналі (claude) і перевірте ще раз.
+Ready to chat using your local Claude Code CLI login.	Можна спілкуватися через ваш локальний вхід у Claude Code CLI.
+Signed in	Вхід виконано
+Signed in as {email}	Вхід виконано: {email}
+Complete sign-in in your browser…	Завершіть вхід у браузері…
+ChatGPT session has expired.	Сесія ChatGPT завершилась.
+Sign in again	Увійти знову
+You are signed in, but ChatGPT plan usage is not enabled.	Вхід виконано, але використання плану ChatGPT не дозволено.
+Enable plan usage	Дозволити використання плану
+Use OpenAI API key	Використати API-ключ OpenAI
+Got it	Зрозуміло
+You're using your ChatGPT plan	Ви використовуєте свій план ChatGPT
+Using ChatGPT plan	Використовується план ChatGPT
+Manage usage	Керувати використанням
+Your ChatGPT plan's usage limit is used up.	Ліміт використання вашого плану ChatGPT вичерпано.
+This account cannot use its ChatGPT plan in Echo. Choose another provider or an API key.	Цей акаунт не може використовувати свій план ChatGPT в Ехо. Виберіть іншого провайдера або API-ключ.
+Your ChatGPT plan does not support this request. Try another model or no attachments.	Ваш план ChatGPT не підтримує такий запит. Спробуйте іншу модель або без вкладень.
+Your ChatGPT plan offers no models now. Try later or choose another provider.	Ваш план ChatGPT зараз не пропонує жодної моделі. Спробуйте пізніше або виберіть іншого провайдера.
+Runs your own Claude Code with your subscription. Anthropic's rules on this are not clear-cut; an API key is the safe way.	Запускає ваш власний Claude Code з вашою підпискою. Правила Anthropic щодо цього неоднозначні; безпечний шлях — API-ключ.
+Requests go to your ChatGPT plan. Echo charges no separate fee.	Запити йдуть у ваш план ChatGPT. Ехо окремо нічого не стягує.
+Sign out	Вийти
+Usage	Використання
+Continue with ChatGPT	Увійти через ChatGPT
+AI requests will use your ChatGPT Plus or Pro plan. No API key required.	Запити до ШІ підуть у ваш план ChatGPT Plus або Pro. API-ключ не потрібен.
+Claude Code	Claude Code
+Local CLI login · no API key needed	Вхід у локальному CLI · без API-ключа
+Plan usage is not enabled.	Використання плану не дозволено.
+Usage: /model [gemini|chatgpt|claude|claude_code|openai|ollama|lmstudio|local]	Використання: /model [gemini|chatgpt|claude|claude_code|openai|ollama|lmstudio|local]
+Sign in to ChatGPT and enable plan usage	Увійдіть у ChatGPT і дозвольте використання плану
+Sign in to Claude Code CLI first	Спершу увійдіть у Claude Code CLI
+Switch AI model to Claude Code (local CLI)	Перемкнути модель ШІ на Claude Code (локальний CLI)
+Invalid OAuth state parameter	Некоректний параметр state
+Sign-in cancelled by user	Вхід скасовано користувачем
+Authorization failed	Помилка авторизації
+The server did not return an authorization code	Сервер не повернув код авторизації
+Registration incomplete: missing client_id	Реєстрацію не завершено: відсутній client_id
+Invalid issued client_id	Некоректний виданий client_id
+The server returned a different client_id	Сервер повернув інший client_id
+Unreadable answer from the sign-in server	Не вдалося розібрати відповідь сервера входу
+Could not load the ID token signing keys	Не вдалося завантажити ключі підпису ID-токена
+ID token signing key not found	Не знайдено ключ підпису ID-токена
+Invalid ID token signing key	Некоректний ключ підпису ID-токена
+Invalid ID token signature	Невірний підпис ID-токена
+Invalid ID token format	Некоректний формат ID-токена
+Invalid ID token header	Некоректний заголовок ID-токена
+Invalid ID token header JSON	Некоректний JSON заголовка ID-токена
+Unsupported ID token algorithm	Непідтримуваний алгоритм ID-токена
+Invalid ID token payload	Некоректне тіло ID-токена
+Invalid ID token payload JSON	Некоректний JSON тіла ID-токена
+Invalid issuer in ID token	Некоректний iss в ID-токені
+Invalid audience in ID token	Некоректний aud в ID-токені
+ID token has expired	Строк дії ID-токена минув
+Invalid nonce in ID token	Некоректний nonce в ID-токені
+Missing sub in ID token	Відсутній sub в ID-токені
+Sign-in cancelled.	Вхід скасовано.
+Authorization failed.	Помилка авторизації.
+Signed in. You can return to Echo.	Вхід виконано. Можна повернутися в Ехо.
+Sign-in timed out	Час очікування входу минув
+Sign-in already in progress	Вхід уже триває
+Could not open the browser	Не вдалося відкрити браузер
+Port 1455 is busy (another Codex sign-in may be running). Close it and try again.	Порт 1455 зайнятий (можливо, саме триває вхід у Codex). Закрийте його і спробуйте ще раз.
+This is a different ChatGPT account. Sign out first.	Це інший акаунт ChatGPT. Спершу вийдіть.
+ChatGPT session has expired, sign in again	Сесія ChatGPT завершилась, увійдіть знову
+Not signed in to ChatGPT	Вхід у ChatGPT не виконано
+ChatGPT plan usage is not enabled for this sign-in	Для цього входу не дозволено використання плану ChatGPT
+Credential store error	Помилка сховища облікових даних
+
+# Model, Piper and voice downloads
+Download cancelled	Завантаження скасовано
+Built-in engine	Вбудований рушій
+CUDA runtime	Середовище CUDA
+Built-in model (Qwen 1.5B)	Вбудована модель (Qwen 1.5B)
+Piper voice synthesizer	Синтезатор мовлення Piper
+Voice configuration	Конфігурація голосу
+Echo voice model	Модель голосу Ехо
+Piper (~32 MB)	Piper (~32 МБ)
+Download them in Settings, AI, or pick another model.	Завантажте їх у Налаштуваннях, ШІ або оберіть іншу модель.
+Cancel voice download	Скасувати завантаження голосу
+Retry voice download	Повторити завантаження голосу
+Download voice	Завантажити голос
+
+# Screen reader names
+Echo bar	Панель Ехо
+Results	Результати
+Suggestions	Підказки
+active	активне
+needs attention	потребує уваги
+muted	звук вимкнено
+{n} window	{n} вікно|{n} вікна|{n} вікон
+Answer: {text}	Відповідь: {text}
+Answering: {text}	Триває відповідь: {text}
+
+# Downloads that belong to the app, Ollama pull
+Ollama model	Модель Ollama
+Model {model} downloaded	Модель {model} завантажено
+Cancel model download	Скасувати завантаження моделі
+max length	найдовший запис
+
+# Project folders in the bar, the user's commands.yaml
+Add folder…	Додати теку…
+Failed to save folders	Не вдалося зберегти теки
+commands.yaml has a problem; the previous commands stay	У commands.yaml помилка; діють попередні команди
+
+# Wizard key check
+The API key was not accepted	API-ключ не прийнято
+The service returned an error (HTTP {code})	Сервіс повернув помилку (HTTP {code})
+Could not connect. Check the internet connection	Немає з’єднання. Перевірте інтернет
+The server is not answering at this address	Сервер за цією адресою не відповідає
+The server has no downloaded models	На сервері немає завантажених моделей
+# Privacy preview
+Redaction preview	Перегляд знеособлення
+Review transcript, question, and history before sending to cloud.	Перевірте текст, питання та історію перед надсиланням у хмару.
+Word to redact	Слово для заміни
+Add redaction	Додати заміну
+Sending cancelled	Надсилання скасовано
+Question:	Питання:
+Cannot read the anonymization map	Не вдалося прочитати мапу знеособлення
+Cannot save the anonymization map	Не вдалося зберегти мапу знеособлення
+The local model failed; names were masked using rules only. Review the text: 	Локальна модель не спрацювала, імена прибрано лише за правилами — перевірте текст: 
+Based on condensed notes of a long conversation	За стислим конспектом довгої розмови
+
+
+# The "Screen" panel tab
+A code editor is open. The build output reports one error in the last file.	Відкрито редактор коду. У виводі збірки одна помилка в останньому файлі.
+A question or instruction about the picture…	Уточнення або питання до зображення…
+Analysis & summary	Аналіз та суть
+Analysis result	Результат аналізу
+Analyze	Аналіз
+Analyzing the image with AI…	Обробка зображення через ШІ…
+Capture a window or the screen, or press Win+Shift+S and paste it here	Зробіть знімок вікна чи екрана, або натисніть Win+Shift+S і вставте сюди
+Captured picture	Знімок
+Clear capture	Очистити знімок
+Clipboard	З буфера
+Code and error analysis on screen	Аналіз коду та помилки на екрані
+Code error	Помилка коду
+Custom prompt	Власний запит
+Diagnostics & fix	Діагностика й виправлення
+Extract text	Розпізнати текст
+File	Файл
+Full screen	Весь екран
+Image analysis	Аналіз зображення
+Into English	Українською мовою
+No file was chosen.	Файл не вибрано.
+No image in the clipboard.	У буфері обміну немає зображення.
+On this computer, nothing is sent	На цьому комп’ютері, нікуди не надсилається
+Paste from clipboard	Вставити з буфера
+Prompt for capture	Промпт до знімка
+Question about the picture	Питання про зображення
+Reset zoom	Скинути масштаб
+Screen capture failed:	Помилка захоплення екрана:
+Screenshot analysis	Аналіз знімка екрана
+Screenshot or picture	Знімок екрана або зображення
+Screenshot, picture or text from it	Знімок, зображення або текст із нього
+Table	Таблиця
+Table from a screenshot	Витяг таблиці зі скріншота
+Take a screenshot or choose a picture first	Спочатку зробіть знімок або завантажте зображення
+Take screenshot	Зробити знімок
+Text recognition from a screenshot	Розпізнавання тексту зі скріншота
+This is not a picture.	Це не зображення.
+Translate	Перекласти
+Translation of the text on screen	Переклад тексту з екрана
+What's on screen?	Що на екрані?
+Window	Вікно
+Window capture failed:	Помилка захоплення вікна:
+
+# Bar extras: mute, seek, System Load, undo and the group menu
+Mute	Вимкнути звук
+Unmute	Увімкнути звук
+Nothing is playing	Зараз нічого не грає
+Playback position	Позиція відтворення
+Processor (CPU)	Процесор (CPU)
+Memory (RAM)	Пам'ять (RAM)
+Graphics processor (GPU)	Графічний процесор (GPU)
+Threads	Потоків
+Drives	Накопичувачі
+Free:	Вільно:
+Undo	Скасувати зміну
+Undo (Ctrl+Z)	Скасувати зміну (Ctrl+Z)
+align|Start	Початок
+size|Medium	Середній
+Group position	Положення групи
+Left edge	Лівий край
+Right edge	Правий край
+Top edge	Верхній край
+Bottom edge	Нижній край
+Distribute groups evenly	Розподілити групи рівномірно
+Offset	Відступ
+No offset	Без відступу
+Small	Малий
+Large	Великий
+Separate from previous	Від'єднати від попереднього
+Join with previous	Об'єднати з попереднім
+Close menu	Закрити меню
+Group options	Параметри групи
+
+# Recordings panel in the chat
+Actions	Дії
+Ask about this conversation…	Запитайте про цю розмову…
+Asks when a call app takes the microphone	Запитає, коли програма для дзвінків увімкне мікрофон
+Audio deleted. The transcript stays.	Аудіо видалено. Транскрипт залишився.
+Calls in a browser tab count too	Дзвінки у вкладці браузера теж враховуються
+Close recordings	Закрити записи
+Copied	Скопійовано
+Copy text	Копіювати текст
+Delete recording	Видалити запис
+Import	Імпортувати
+More actions	Інші дії
+Muted. Press to hear it.	Вимкнено. Натисніть, щоб чути.
+No speech found	Мовлення не знайдено
+Open recordings folder	Відкрити теку записів
+Press to mute.	Натисніть, щоб вимкнути.
+Record a call from the bar, or bring recordings from the old Echo.	Запишіть дзвінок із панелі або перенесіть записи зі старого Ехо.
+Recording options	Параметри записів
+Recording was interrupted	Запис перервано
+The audio is kept. Try to transcribe it again.	Аудіо збережено. Спробуйте розпізнати ще раз.
+Transcribe again	Розпізнати ще раз
+Transcribe what was saved.	Розпізнайте те, що збереглося.
+Transcript will stay	Транскрипт залишиться
+Transcription did not finish	Розпізнавання не завершилося
+
+# Reliability: feeds, updates and small defects
+widget|Start	Пуск
+{n} min ago	{n} хв тому
+{n} h ago	{n} год тому
+{n} days ago	{n} дн. тому
+
+# Windows tools
+Control Panel	Панель керування
+Windows tools	Утиліти Windows
+Windows folder	Папка Windows
+Windows tool	утиліта
+
+# Port tail: Gemini check and release notes
+No Gemini model answers now: quota, network or key	Жодна модель Gemini зараз не відповідає: квота, мережа або ключ
+What's new	Що нового
+Download size	Розмір завантаження
+Show all	Показати все
+Show less	Згорнути
+The model check stopped. Try again	Перевірка моделей перервалася. Спробуйте ще раз
+widget|Clipboard	Буфер обміну
+Pictures	Картинки
+Texts	Тексти
+8 hours	8 годин
+1 day	1 день
+This program runs as administrator. It is on the clipboard: press Ctrl+V	Ця програма запущена від імені адміністратора. Запис уже в буфері: натисніть Ctrl+V
+It is on the clipboard: press Ctrl+V where you need it	Запис уже в буфері: натисніть Ctrl+V там, де треба
+Another program is using the clipboard. Try again	Буфер обміну зайнятий іншою програмою. Спробуйте ще раз
+Could not open it	Не вдалося відкрити
+The file was moved or deleted	Файл перемістили або видалили
+The shelf is full. Remove something first	Полиця заповнена. Спершу приберіть щось
+Too many pinned entries. Unpin something first	Забагато закріплених записів. Спершу відкріпіть якийсь
+This could not be put on the shelf	Не вдалося покласти це на полицю
+On the shelf	Уже на полиці
+Clipboard and shelf	Буфер обміну й полиця
+Delete…	Видалити…
+Missing	Файлу немає
+{n} files	Файлів: {n}
+Paste as text	Вставити як текст
+Paste the path	Вставити шлях
+Show in folder	Показати в теці
+Put on the shelf	Покласти на полицю
+Attach to chat	Додати в чат
+Unpin	Відкріпити
+Pin	Закріпити
+Echo can keep what you copy: texts, links, pictures and files. It stays on this computer, encrypted for your Windows account, and goes to the AI only when you attach it to a chat. What password managers mark as private is not kept.	Ехо може зберігати те, що ви копіюєте: тексти, посилання, картинки й файли. Усе лишається на цьому комп'ютері, зашифроване для вашого облікового запису Windows, і потрапляє до ШІ, лише коли ви самі додасте це в чат. Те, що менеджери паролів позначають як приватне, не зберігається.
+Clipboard history is off	Історію буфера обміну вимкнено
+Turn on	Увімкнути
+Selected: {n}	Вибрано: {n}
+Shelf	Полиця
+Keep open	Не закривати
+Nothing copied yet	Ще нічого не скопійовано
+What you copy from now on appears here.	Тут з'являтиметься те, що ви копіюєте.
+The shelf is empty	Полиця порожня
+Drop files, pictures or text here, on the pill or on the shelf button. Drag them out where you need them.	Перетягніть сюди, на пілюлю або на кнопку полиці файли, картинки чи текст. Потім перетягніть їх туди, де вони потрібні.
+Try other words or another filter.	Спробуйте інші слова або інший фільтр.
+Entries	Записи
+Picture	Картинка
+Delete the clipboard history	Видалити історію буфера обміну
+Everything Echo stored from the clipboard will be deleted, pinned entries too. The shelf stays.	Усе, що Ехо зберегло з буфера обміну, буде видалено, разом із закріпленим. Полиця лишиться.
+Open the history	Відкрити історію
+What you copied lately	Що ви нещодавно копіювали
+Files, pictures and texts at hand: drop them here, drag them out	Файли, картинки й тексти під рукою: кладіть сюди й перетягуйте звідси
+Clipboard history	Історія буфера обміну
+Shelf: drop files, pictures or text here	Полиця: перетягніть сюди файли, картинки чи текст
+Clipboard history: what you copied lately	Історія буфера обміну: що ви копіювали
+Shelf: files, pictures and texts you keep at hand	Полиця: файли, картинки й тексти під рукою
+Keeps what you copy on this computer, encrypted for your Windows account. What programs mark as private is not kept.	Зберігає те, що ви копіюєте, на цьому комп'ютері, зашифрованим для вашого облікового запису Windows. Те, що програми позначають як приватне, не зберігається.
+Works while the history is on. Off, Win+V opens the history of Windows.	Працює, поки історію ввімкнено. Коли вимкнено, Win+V відкриває історію Windows.
+Keep copied entries	Зберігати скопійоване
+Pinned entries stay until you delete them.	Закріплене лишається, доки ви його не видалите.
+Everything stored, pinned entries too	Усе збережене, разом із закріпленим
+Remove from the shelf after dragging out	Прибирати з полиці після перетягування
+Your files are never moved or deleted	Самі файли ніколи не переміщуються й не видаляються
+entry|Pinned	Закріплено
+On the shelf: {name}	На полиці: {name}
+Screenshot: drag it anywhere	Скріншот: тягніть будь-куди
+Show what I copy on the pill	Показувати скопійоване на пілюлі
+For a few seconds: drag it on, or point at it for more	На кілька секунд: перетягніть далі або наведіть вказівник, щоб побачити більше
+Everything	Усе
+Screenshots and files	Скріншоти й файли
+
+# Small fixes: the recording notice and the exhausted limit
+Record conversations only with participants' knowledge	Записуйте розмову лише з відома співрозмовників
+Limit exhausted, retry in ~{seconds} s	Ліміт вичерпано, повтор приблизно через {seconds} с
+Limit exhausted, retry in ~{minutes} min	Ліміт вичерпано, повтор приблизно через {minutes} хв
+Limit exhausted, try again later	Ліміт вичерпано, спробуйте пізніше
+
+# Internet speed test
+speed|Download	Завантаження
+speed|Upload	Вивантаження
+Mbit/s	Мбіт/с
+{size} MB used	витрачено {size} МБ
+Kyiv	Київ
+Warsaw	Варшава
+Frankfurt	Франкфурт
+Vienna	Відень
+Prague	Прага
+Budapest	Будапешт
+Bucharest	Бухарест
+Sofia	Софія
+Chisinau	Кишинів
+Berlin	Берлін
+Munich	Мюнхен
+Amsterdam	Амстердам
+Paris	Париж
+London	Лондон
+Milan	Мілан
+Stockholm	Стокгольм
+Istanbul	Стамбул
+Mobile network	Мобільна мережа
+Measured through the proxy and the VPN	Виміряно через проксі та VPN
+Measured through the proxy	Виміряно через проксі
+Measured through the VPN	Виміряно через VPN
+Connecting…	З'єднання…
+Measuring ping…	Вимірюю пінг…
+Measuring download…	Вимірюю завантаження…
+Measuring upload…	Вимірюю вивантаження…
+No connection to the test server. Check the internet connection.	Немає зв'язку із сервером тесту. Перевірте інтернет.
+The proxy does not let the test through.	Проксі не пропускає тест.
+The test server does not answer. Try again later.	Сервер тесту не відповідає. Спробуйте пізніше.
+The test server refused the test (HTTP {status}). Try again later.	Сервер тесту відмовив (HTTP {status}). Спробуйте пізніше.
+The test server limits how much can be tested. Try again in about {minutes} min (HTTP 429).	Сервер тесту обмежує обсяг перевірок. Спробуйте приблизно через {minutes} хв (HTTP 429).
+The test server limits how much can be tested. Try again in an hour (HTTP 429).	Сервер тесту обмежує обсяг перевірок. Спробуйте через годину (HTTP 429).
+The test server gave an unexpected answer. This test may no longer work.	Сервер тесту відповів не так, як очікувалося. Можливо, цей тест більше не працює.
+Data stopped coming in the middle of the test. Check the network.	Посеред тесту дані перестали надходити. Перевірте мережу.
+The connection broke in the middle of the test.	З'єднання обірвалося посеред тесту.
+The connection is too slow to measure.	З'єднання надто повільне, щоб його виміряти.
+Test speed	Перевірити швидкість
+Test again	Перевірити ще раз
+Test anyway	Усе одно перевірити
+One test uses up to 600 MB of traffic	Одна перевірка витрачає до 600 МБ трафіку
+Windows marks this connection as metered. A test may use up to 600 MB of traffic.	Windows вважає це з'єднання лімітним. Перевірка може витратити до 600 МБ трафіку.
+To run it anyway, type /speedtest now	Щоб усе одно перевірити, введіть /speedtest now
+A speed test is already running	Перевірка швидкості вже триває
+Jitter	Джитер
+Server:	Сервер:
+Ping is measured over HTTP	Пінг виміряно через HTTP
+Recent results	Останні результати
+proxy	проксі
+Internet speed test: download, upload, ping	Перевірка швидкості інтернету: завантаження, вивантаження, пінг
+Usage: /speedtest	Використання: /speedtest
+widget|Speed test	Спідтест
+Internet speed: the last result and a new test	Швидкість інтернету: останній результат і нова перевірка
+The last test failed	Остання перевірка не вдалася
+Start test	Почати перевірку
+Stop test	Зупинити перевірку
+
+# Updates from the server
+There are no updates on the server yet	На сервері ще немає оновлень
+the update server does not answer	сервер оновлень не відповідає
+the update address in the settings must start with https://	адреса оновлень у налаштуваннях має починатися з https://
+the update information on the server is damaged	відомості про оновлення на сервері пошкоджені
+the update file is not on the server	файлу оновлення немає на сервері
+the downloaded file is damaged, nothing was changed	завантажений файл пошкоджений, нічого не змінено
+the downloaded version does not start, nothing was changed	завантажена версія не запускається, нічого не змінено
+the program file could not be replaced	не вдалося замінити файл програми
+The shelf was damaged and starts empty. The old one is kept for 7 days in the Echo folder	Полицю пошкоджено, тож вона починається порожньою. Стара лежить 7 днів у теці Ехо
+The shelf cannot be read right now. Echo will try again	Зараз полицю не вдається прочитати. Ехо спробує ще раз
+
+# Music widget: the player behind it
+Open {name}	Відкрити {name}
+Opening {name}…	{name} відкривається…
+Choose a music player	Вибрати музичний програвач
+Choose player…	Вибрати програвач…
+Hide when nothing is playing	Ховати, коли нічого не грає
+Music player	Музичний програвач
+What do you listen with?	У чому ви слухаєте музику?
+Don't open anything	Нічого не запускати
+Other app…	Інша програма…
+Other app	Інша програма
+Search apps	Пошук програм
+No music players found on this PC	На цьому ПК не знайдено музичних програвачів
+{name} is no longer on this PC	{name}: програми вже немає на цьому ПК
+{name} did not start	{name}: не вдалося запустити
+age|now	щойно
+{n} min	{n} хв
+{n} h	{n} год
+size|B	Б
+entry|Link	Посилання
+{n} character	{n} символ|{n} символи|{n} символів
+{n} entry	{n} запис|{n} записи|{n} записів
+and {n} more	та ще {n}
+Filters	Фільтри
+More	Більше
+Take off the shelf	Прибрати з полиці
+Taken off the shelf	Прибрано з полиці
+Drag everything out	Перетягнути все
+Now drag any of the entries: all of them go along	Тепер тягніть будь-який із записів: з ним підуть усі
+Clear the shelf. Pinned entries stay	Очистити полицю. Закріплене лишиться
+Clear the history. Pinned entries and the shelf stay	Очистити історію. Закріплене й полиця лишаться
+Clear the shelf?	Очистити полицю?
+Clear the history?	Очистити історію?
+Entries to take off: {n}. Pinned entries stay, and so do your files on the disk.	Буде прибрано записів: {n}. Закріплене лишиться, самі файли на диску теж.
+Entries to delete: {n}. Pinned entries and what lies on the shelf stay.	Буде видалено записів: {n}. Закріплене й те, що на полиці, лишиться.
+Delete what is still stored: {n}	Видалити збережене: {n}
+What you copy is kept on this PC only, encrypted, and deleted after {time} unless you pin it. What password managers mark as private is not kept.	Те, що ви копіюєте, зберігається лише на цьому ПК, у зашифрованому вигляді, і видаляється через {time}, якщо не закріпити. Те, що менеджери паролів позначають як приватне, не зберігається.
+{key} opens it instead of the clipboard history of Windows.	{key} відкриває цю історію замість історії буфера Windows.
+Win+V can keep what you copied	Win+V може зберігати скопійоване
+Click to turn it on	Натисніть, щоб увімкнути
+Echo keeps what you copy	Ехо зберігає скопійоване
+Click for details	Натисніть для деталей
+Win+V can keep copies	Win+V зберігатиме копії
+No, thanks	Ні, дякую
+Keep it on	Залишити
+Turn off and delete	Вимкнути й видалити
+Echo keeps what you copy, encrypted and on this PC only, for {time}. You can turn it off in Settings > General.	Ехо зберігає скопійоване лише на цьому ПК, зашифрованим, і видаляє через {time}. Вимкнути можна в Налаштування > Загальні.
+Clipboard history is off. Here is what lies on the shelf	Історію буфера вимкнено. Тут лише те, що на полиці
+No pictures here	Картинок немає
+No texts here	Текстів немає
+No files here	Файлів немає
+Open link	Відкрити посилання
+Copy link	Копіювати посилання
+Select all	Вибрати все
+
+# The update card, its notices and marks
+Echo update	Оновлення Ехо
+Update Echo	Оновити Ехо
+Echo {version} is here	Вийшло Ехо {version}
+Echo is now {version}	Ехо оновлено до {version}
+Click to see what's new	Натисніть: що нового
+Echo was not updated	Ехо не оновлено
+Click to see why	Натисніть, щоб дізнатися чому
+Echo {version} did not start; the previous version is back	Ехо {version} не запустилося; повернуто попередню версію
+You have {version}	У вас {version}
+You have the newest version	У вас найновіша версія
+What's new in this version	Що нового в цій версії
+Later	Пізніше
+Update now	Оновити зараз
+Update after the recording	Оновити після запису
+A recording is under way. Echo restarts only when it ends	Триває запис. Ехо перезапуститься лише після його завершення
+Everything is ready. Echo restarts when the recording ends	Усе готово. Ехо перезапуститься, коли запис завершиться
+Waiting for the recording to end…	Чекаю на кінець запису…
+This version did not start on this PC last time	Минулого разу ця версія не запустилася на цьому комп’ютері
+Downloading {percent}%	Завантаження {percent}%
+Restarting Echo…	Перезапускаю Ехо…
+Check for updates automatically	Перевіряти оновлення автоматично
+Echo asks the server about once an hour and installs nothing by itself.	Ехо питає сервер приблизно раз на годину й нічого не встановлює саме.
+Could not check for updates	Не вдалося перевірити оновлення
+Echo {version} is available	Доступне Ехо {version}
+Echo {version} did not start on this PC and is not offered	Ехо {version} не запустилося на цьому комп’ютері, тому не пропонується
+Newest version	Найновіша версія
+checked at {time}	перевірено о {time}
+checked on {date} at {time}	перевірено {date} о {time}
+Not checked yet	Ще не перевірено

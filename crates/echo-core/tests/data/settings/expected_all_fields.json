@@ -1,0 +1,149 @@
+{
+  "language": "uk",
+  "stt_language": "auto",
+  "news_language": "en",
+  "privacy_anonymize": true,
+  "privacy_provider": "regex",
+  "privacy_preview": false,
+  "privacy_restore_names": true,
+  "recorder_call_prompt": false,
+  "recorder_call_prompt_browsers": false,
+  "recorder_call_auto_stop": false,
+  "recorder_system_audio": false,
+  "recorder_live": false,
+  "recorder_max_minutes": 123,
+  "recorder_keep_audio_days": 12,
+  "recorder_consent_shown": true,
+  "ai_provider": "openai",
+  "gemini_model": "fixture-gemini_model",
+  "openai_model": "fixture-openai_model",
+  "openai_base_url": "fixture-openai_base_url",
+  "claude_model": "fixture-claude_model",
+  "chatgpt_model": "fixture-chatgpt_model",
+  "ollama_endpoint": "fixture-ollama_endpoint",
+  "ollama_model": "fixture-ollama_model",
+  "lmstudio_endpoint": "fixture-lmstudio_endpoint",
+  "lmstudio_model": "fixture-lmstudio_model",
+  "enable_offline_fallback": false,
+  "fallback_provider": "ollama",
+  "request_timeout_sec": 37,
+  "chat_history_limit": 100,
+  "voice_hotkey": "fixture-voice_hotkey",
+  "text_hotkey": "fixture-text_hotkey",
+  "tts_voice": "fixture-tts_voice",
+  "tts_speed": 1.25,
+  "speak_replies": "always",
+  "open_chat_on_reply": false,
+  "speak_short_max_chars": 64,
+  "stt_engine": "whisper-turbo",
+  "stt_model_path": "fixture-stt_model_path",
+  "piper_path": "fixture-piper_path",
+  "input_device_id": 7,
+  "default_city": "fixture-default_city",
+  "currency_provider": "privat",
+  "currency_base": "EUR",
+  "currency_quote": "GBP",
+  "crypto_coin": "ETH",
+  "crypto_quote": "EUR",
+  "project_roots": "fixture-project_roots",
+  "preferred_ide": "fixture-preferred_ide",
+  "voice_dir": "fixture-voice_dir",
+  "voice_enabled": false,
+  "setup_completed": true,
+  "local_model_allow_cpu": true,
+  "local_model_enabled": false,
+  "simple_answers_local": false,
+  "auto_update_enabled": false,
+  "update_server_url": "fixture-update_server_url",
+  "file_search_engine": "go",
+  "enabled_home_widgets": [
+    "timer",
+    "weather"
+  ],
+  "home_widgets_order": [
+    "timer",
+    "weather"
+  ],
+  "enabled_companion_tabs": [
+    "timer",
+    "weather"
+  ],
+  "widgets_left": [
+    "timer",
+    "weather"
+  ],
+  "widgets_right": [
+    "timer",
+    "weather"
+  ],
+  "widgets_top": [
+    "timer",
+    "weather"
+  ],
+  "widgets_bottom": [
+    "timer",
+    "weather"
+  ],
+  "widget_panel_mode": "4_sides",
+  "widget_single_side": "left",
+  "widget_display_style": "outside",
+  "shell_mode": "bar",
+  "bar_layout": {
+    "dock": "top",
+    "length": 0.7,
+    "align": "end",
+    "version": 5,
+    "main_screen": 1,
+    "entries": [
+      {
+        "id": "pinned",
+        "type": "widget",
+        "at": 0.0
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "compact"
+      },
+      {
+        "id": "page",
+        "type": "spacer",
+        "page": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "analog",
+        "at": 0.75
+      },
+      {
+        "id": "app:fixture",
+        "type": "app",
+        "offset": 17
+      }
+    ],
+    "items": {
+      "pinned": {
+        "removed": true,
+        "pins": [
+          "app:fixture"
+        ]
+      },
+      "app:hidden-fixture": {
+        "hidden": true
+      },
+      "clock": {
+        "zone": "UTC"
+      }
+    }
+  },
+  "window_width": 1111,
+  "window_height": 777,
+  "theme": "midnight",
+  "follow_windows_theme": false,
+  "window_scale": "100%",
+  "remember_window_size": true,
+  "seen_features": [
+    "fixture-feature"
+  ]
+}

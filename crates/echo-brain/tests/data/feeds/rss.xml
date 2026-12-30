@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Mezha.Media</title>
+    <item>
+      <title><![CDATA[Новий ШІ процесор від Intel]]></title>
+      <link>https://mezha.media/news/intel-ai-chip/</link>
+      <description><![CDATA[<p>Компанія Intel представила нову лінійку процесорів <strong>Lunar Lake</strong>.</p>]]></description>
+      <pubDate>Fri, 25 Sep 2026 14:00:00 +0000</pubDate>
+      <enclosure url="https://mezha.media/wp-content/uploads/intel.jpg" type="image/jpeg" />
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,12 @@
+[package]
+name = "echo-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+echo-core.workspace = true
+pulldown-cmark.workspace = true
+unicode-segmentation.workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "echo-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "echo-aide"
+path = "src/main.rs"
+
+# Its binary also plays the Echo that is being updated, so it has its own main.
+[[test]]
+name = "update_e2e"
+harness = false
+
+[dependencies]
+echo-core.workspace = true
+echo-motion.workspace = true
+echo-brain.workspace = true
+echo-docs.workspace = true
+echo-voice.workspace = true
+echo-platform.workspace = true
+echo-gfx.workspace = true
+echo-ui.workspace = true
+serde_json.workspace = true
+windows-numerics.workspace = true

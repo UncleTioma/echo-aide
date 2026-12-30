@@ -1,0 +1,14 @@
+[
+  {
+    "ccy": "USD",
+    "base_ccy": "UAH",
+    "buy": "41.20",
+    "sale": "41.80"
+  },
+  {
+    "ccy": "EUR",
+    "base_ccy": "UAH",
+    "buy": "45.00",
+    "sale": "46.00"
+  }
+]

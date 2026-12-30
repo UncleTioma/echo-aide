@@ -1,0 +1,429 @@
+//! App buttons of the bar: pins and their order, reorder math, hover timing and popup sizes.
+
+use crate::app_menu::{merge_pins, pinned_apps_from_layout, unpin_from_bar, AppMenuItem};
+use crate::apps::{Identity, MiddleClick, PinnedApp};
+use crate::settings::{BarEntry, BarLayout, Settings};
+use serde_json::Value;
+use std::collections::HashMap;
+
+/// `items["pinned"]` of the layout, the same place the old Echo used: `order`, `apps`, `middle_click`.
+const PINNED: &str = "pinned";
+
+fn pinned_item<'a>(layout: &'a BarLayout, key: &str) -> Option<&'a Value> {
+    layout.items.get(PINNED).and_then(|m| m.get(key))
+}
+
+/// Order key of a button.
+pub fn order_key(identity: &Identity) -> String {
+    format!("app:{}", identity.key())
+}
+
+/// Apps the old Echo pinned itself (`pinned.apps: [{key, name}]`).
+fn legacy_pins(layout: &BarLayout) -> Vec<PinnedApp> {
+    let mut tmp = BarLayout::default();
+    tmp.entries.clear();
+    tmp.items.clear();
+    for app in pinned_item(layout, "apps").and_then(Value::as_array).into_iter().flatten() {
+        let Some(key) = app.get("key").and_then(Value::as_str) else { continue };
+        let id = format!("app:{key}");
+        let meta = tmp.items.entry(id.clone()).or_default();
+        if let Some(name) = app.get("name") {
+            meta.insert("name".into(), name.clone());
+        }
+        tmp.entries.push(BarEntry { id, r#type: "app".into(), ..BarEntry::default() });
+    }
+    pinned_apps_from_layout(&tmp)
+}
+
+/// The pinned buttons as the bar shows them: Windows pins and Echo pins, minus the hidden ones,
+/// in the saved order (unknown ones follow in their default order).
+pub fn pins(windows_pins: &[PinnedApp], layout: &BarLayout) -> Vec<PinnedApp> {
+    let mut out = merge_pins(windows_pins, layout);
+    for pin in legacy_pins(layout) {
+        let hidden = crate::app_menu::is_hidden_in_layout(layout, &pin.identity);
+        if !hidden && !out.iter().any(|p| p.identity.key() == pin.identity.key()) {
+            out.push(pin);
+        }
+    }
+    let order: HashMap<&str, usize> = pinned_item(layout, "order")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .enumerate()
+        .map(|(i, k)| (k, i))
+        .collect();
+    let after = order.len();
+    out.sort_by_key(|p| order.get(order_key(&p.identity).as_str()).copied().unwrap_or(after)); // stable
+    out
+}
+
+/// Unpins for good: also from the old Echo list, and hides a Windows taskbar pin of the same app.
+pub fn unpin(settings: &mut Settings, identity: &Identity) {
+    let key = identity.key();
+    if let Some(Value::Array(apps)) = settings.bar_layout.items.get_mut(PINNED).and_then(|m| m.get_mut("apps")) {
+        apps.retain(|a| a.get("key").and_then(Value::as_str) != Some(key.as_str()));
+    }
+    unpin_from_bar(settings, identity, true);
+}
+
+/// Moves `from` to where `to` is: after it when moving right, before it when moving left.
+pub fn move_item<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
+    if from == to || from >= list.len() || to >= list.len() {
+        return false;
+    }
+    let item = list.remove(from);
+    list.insert(to, item);
+    true
+}
+
+pub fn set_order(layout: &mut BarLayout, keys: Vec<String>) {
+    let item = layout.items.entry(PINNED.into()).or_default();
+    item.insert("order".into(), Value::Array(keys.into_iter().map(Value::String).collect()));
+}
+
+pub fn middle_click(layout: &BarLayout) -> MiddleClick {
+    MiddleClick::parse(pinned_item(layout, "middle_click").and_then(Value::as_str).unwrap_or(""))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hover
+// ---------------------------------------------------------------------------------------------
+
+pub const HOVER_OPEN_MS: u64 = 400;
+/// Delay when the previews are already up and the pointer moves to another button.
+pub const HOVER_SWITCH_MS: u64 = 100;
+/// Time to cross the gap between the bar and the popup.
+pub const PREVIEW_GRACE_MS: u64 = 300;
+pub const MENU_GRACE_MS: u64 = 1200;
+pub const UNPIN_DISTANCE_DIP: f32 = 24.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuEvent {
+    PointerDown { inside_menu: bool },
+    RightClickButton(usize),
+    ItemClicked,
+    Escape,
+    FocusLost,
+    HoverTimeout,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuDecision {
+    Keep,
+    Close,
+    Open(usize),
+}
+
+pub fn menu_decision(open_button: usize, event: MenuEvent) -> MenuDecision {
+    match event {
+        MenuEvent::PointerDown { inside_menu: true } => MenuDecision::Keep,
+        MenuEvent::PointerDown { inside_menu: false }
+        | MenuEvent::ItemClicked
+        | MenuEvent::Escape
+        | MenuEvent::FocusLost
+        | MenuEvent::HoverTimeout => MenuDecision::Close,
+        MenuEvent::RightClickButton(button) if button == open_button => MenuDecision::Close,
+        MenuEvent::RightClickButton(button) => MenuDecision::Open(button),
+    }
+}
+
+pub fn bar_distance_dip(x: f32, y: f32, w: f32, h: f32) -> f32 {
+    let dx = (-x).max(x - w).max(0.0);
+    let dy = (-y).max(y - h).max(0.0);
+    dx.hypot(dy)
+}
+
+pub fn should_unpin_on_drop(x: f32, y: f32, w: f32, h: f32) -> bool {
+    bar_distance_dip(x, y, w, h) > UNPIN_DISTANCE_DIP
+}
+
+pub fn drop_slot(slots: &[(f32, f32)], from: usize, pos: f32) -> Option<(usize, usize)> {
+    let n = slots.len();
+    if n <= 1 || from >= n {
+        return None;
+    }
+    let gap = slots.iter().filter(|&&(start, end)| pos >= (start + end) * 0.5).count();
+    if gap == from || gap == from + 1 {
+        return None;
+    }
+    let to = if gap < from { gap } else { gap - 1 };
+    Some((gap, to))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PinnedDrop {
+    None,
+    Reorder { gap: usize, to: usize },
+    Unpin,
+}
+
+pub fn pinned_drop(
+    slots: &[(f32, f32)],
+    from: usize,
+    bar_pos: (f32, f32),
+    bar_size: (f32, f32),
+    vertical: bool,
+) -> PinnedDrop {
+    if should_unpin_on_drop(bar_pos.0, bar_pos.1, bar_size.0, bar_size.1) {
+        return PinnedDrop::Unpin;
+    }
+    let along = if vertical { bar_pos.1 } else { bar_pos.0 };
+    match drop_slot(slots, from, along) {
+        Some((gap, to)) => PinnedDrop::Reorder { gap, to },
+        None => PinnedDrop::None,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Over {
+    Button(usize),
+    Popup,
+    Away,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoverChange {
+    Open(usize),
+    Close,
+}
+
+/// Delayed open and close of an app popup; only asks to be woken while something is pending.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hover {
+    open: Option<(usize, u64)>,
+    close: Option<u64>,
+}
+
+impl Hover {
+    /// `shown` is the button whose popup is up now.
+    pub fn pointer(&mut self, over: Over, shown: Option<usize>, grace_ms: u64, now: u64) {
+        match over {
+            Over::Popup => *self = Hover::default(),
+            Over::Button(i) if shown == Some(i) => *self = Hover::default(),
+            Over::Button(i) => {
+                self.close = None;
+                if self.open.is_none_or(|(at, _)| at != i) {
+                    let delay = if shown.is_some() { HOVER_SWITCH_MS } else { HOVER_OPEN_MS };
+                    self.open = Some((i, now + delay));
+                }
+            }
+            Over::Away => {
+                self.open = None;
+                self.close = shown.map(|_| self.close.unwrap_or(now + grace_ms));
+            }
+        }
+    }
+
+    pub fn poll(&mut self, now: u64) -> Option<HoverChange> {
+        if let Some((i, at)) = self.open {
+            if now >= at {
+                self.open = None;
+                return Some(HoverChange::Open(i));
+            }
+        }
+        if self.close.is_some_and(|at| now >= at) {
+            self.close = None;
+            return Some(HoverChange::Close);
+        }
+        None
+    }
+
+    /// Milliseconds until the next change, `None` when nothing is pending.
+    pub fn wait(&self, now: u64) -> Option<u64> {
+        [self.open.map(|(_, at)| at), self.close].into_iter().flatten().min().map(|at| at.saturating_sub(now).max(1))
+    }
+
+    pub fn cancel(&mut self) {
+        *self = Hover::default();
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Popup sizes, DIPs
+// ---------------------------------------------------------------------------------------------
+
+pub const PREVIEW_MAX: usize = 5;
+pub const PREVIEW_CARD: (f32, f32) = (208.0, 160.0);
+pub const PREVIEW_TITLE: f32 = 28.0;
+pub const PREVIEW_MEDIA_H: f32 = 30.0;
+const PREVIEW_PAD: f32 = 12.0;
+const PREVIEW_GAP: f32 = 8.0;
+pub const MENU_WIDTH: f32 = 280.0;
+const MENU_PAD: f32 = 8.0;
+
+pub fn preview_size(windows: usize) -> (f32, f32) {
+    let n = windows.clamp(1, PREVIEW_MAX) as f32;
+    (2.0 * PREVIEW_PAD + n * PREVIEW_CARD.0 + (n - 1.0) * PREVIEW_GAP, 2.0 * PREVIEW_PAD + PREVIEW_CARD.1)
+}
+
+/// Top left of preview card `i` inside the popup.
+pub fn preview_card(i: usize) -> (f32, f32) {
+    (PREVIEW_PAD + i as f32 * (PREVIEW_CARD.0 + PREVIEW_GAP), PREVIEW_PAD)
+}
+
+/// Where the live picture of a card goes, relative to the card: x, y, width, height.
+pub fn preview_thumb() -> (f32, f32, f32, f32) {
+    preview_thumb_for(false)
+}
+
+pub fn preview_thumb_for(has_media: bool) -> (f32, f32, f32, f32) {
+    let extra = if has_media { PREVIEW_MEDIA_H } else { 0.0 };
+    (6.0, PREVIEW_TITLE + 4.0, PREVIEW_CARD.0 - 12.0, PREVIEW_CARD.1 - PREVIEW_TITLE - 10.0 - extra)
+}
+
+/// Height of the menu and the (y, height) of every row.
+pub fn menu_rows(items: &[AppMenuItem]) -> (f32, Vec<(f32, f32)>) {
+    let mut y = MENU_PAD;
+    let rows = items
+        .iter()
+        .map(|item| {
+            let h = match item {
+                AppMenuItem::Item { .. } => 30.0,
+                AppMenuItem::Header(_) => 22.0,
+                AppMenuItem::Separator => 9.0,
+            };
+            y += h;
+            (y - h, h)
+        })
+        .collect();
+    (y + MENU_PAD, rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn pin(exe: &str) -> PinnedApp {
+        PinnedApp {
+            identity: Identity { exe_path: exe.into(), ..Default::default() },
+            name: exe.into(),
+            launch_target: exe.into(),
+        }
+    }
+
+    fn names(pins: &[PinnedApp]) -> Vec<&str> {
+        pins.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    #[test]
+    fn saved_order_and_old_echo_pins() {
+        let mut layout = BarLayout::default();
+        let windows = [pin("c:\\a.exe"), pin("c:\\b.exe")];
+        let c = pin("c:\\c.exe").identity.key();
+        let item = layout.items.entry(PINNED.into()).or_default();
+        item.insert("apps".into(), json!([{"key": c, "name": "C"}]));
+        assert_eq!(names(&pins(&windows, &layout)), ["c:\\a.exe", "c:\\b.exe", "C"]);
+        set_order(&mut layout, vec![format!("app:{c}"), order_key(&windows[1].identity)]);
+        assert_eq!(names(&pins(&windows, &layout)), ["C", "c:\\b.exe", "c:\\a.exe"]);
+    }
+
+    #[test]
+    fn unpin_removes_echo_and_windows_pins() {
+        let mut s = Settings::default();
+        let windows = [pin("c:\\a.exe")];
+        let c = pin("c:\\c.exe").identity;
+        s.bar_layout
+            .items
+            .entry(PINNED.into())
+            .or_default()
+            .insert("apps".into(), json!([{"key": c.key(), "name": "C"}]));
+        unpin(&mut s, &c);
+        unpin(&mut s, &windows[0].identity);
+        assert!(pins(&windows, &s.bar_layout).is_empty());
+    }
+
+    #[test]
+    fn move_item_goes_past_the_target() {
+        let mut v = vec![1, 2, 3, 4];
+        assert!(move_item(&mut v, 0, 2));
+        assert_eq!(v, [2, 3, 1, 4]);
+        assert!(move_item(&mut v, 3, 0));
+        assert_eq!(v, [4, 2, 3, 1]);
+        assert!(!move_item(&mut v, 1, 1));
+        assert!(!move_item(&mut v, 9, 0));
+    }
+
+    #[test]
+    fn hover_waits_then_opens_and_gives_time_to_cross() {
+        let mut h = Hover::default();
+        assert_eq!(h.wait(0), None);
+        h.pointer(Over::Button(1), None, PREVIEW_GRACE_MS, 0);
+        h.pointer(Over::Button(1), None, PREVIEW_GRACE_MS, 200);
+        assert_eq!(h.poll(399), None);
+        assert_eq!(h.poll(400), Some(HoverChange::Open(1)));
+        assert_eq!(h.wait(400), None);
+        h.pointer(Over::Away, Some(1), PREVIEW_GRACE_MS, 500);
+        h.pointer(Over::Popup, Some(1), PREVIEW_GRACE_MS, 600);
+        assert_eq!(h.poll(900), None);
+        h.pointer(Over::Away, Some(1), PREVIEW_GRACE_MS, 1000);
+        assert_eq!(h.poll(1300), Some(HoverChange::Close));
+        h.pointer(Over::Button(2), Some(1), PREVIEW_GRACE_MS, 2000);
+        assert_eq!(h.poll(2100), Some(HoverChange::Open(2)));
+    }
+
+    #[test]
+    fn popup_sizes() {
+        assert_eq!(preview_size(1), (232.0, 184.0));
+        assert_eq!(preview_size(99), preview_size(PREVIEW_MAX));
+        let items = [AppMenuItem::Header("h".into()), AppMenuItem::Separator];
+        assert_eq!(menu_rows(&items), (47.0, vec![(8.0, 22.0), (30.0, 9.0)]));
+        assert!(preview_thumb_for(true).3 < preview_thumb_for(false).3);
+    }
+
+    #[test]
+    fn menu_close_rules_table() {
+        assert_eq!(menu_decision(1, MenuEvent::PointerDown { inside_menu: true }), MenuDecision::Keep);
+        assert_eq!(menu_decision(1, MenuEvent::PointerDown { inside_menu: false }), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::ItemClicked), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::Escape), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::FocusLost), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::HoverTimeout), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::RightClickButton(1)), MenuDecision::Close);
+        assert_eq!(menu_decision(1, MenuEvent::RightClickButton(2)), MenuDecision::Open(2));
+    }
+
+    #[test]
+    fn unpin_threshold_measures_distance_from_bar() {
+        assert!(!should_unpin_on_drop(50.0, 20.0, 400.0, 40.0));
+        assert!(!should_unpin_on_drop(50.0, -24.0, 400.0, 40.0));
+        assert!(should_unpin_on_drop(50.0, -24.1, 400.0, 40.0));
+        assert!(should_unpin_on_drop(50.0, 64.1, 400.0, 40.0));
+        assert!(!should_unpin_on_drop(-24.0, 20.0, 400.0, 40.0));
+        assert!(should_unpin_on_drop(-24.1, 20.0, 400.0, 40.0));
+        assert!(!should_unpin_on_drop(-10.0, -10.0, 400.0, 40.0));
+        assert!(should_unpin_on_drop(-18.0, -18.0, 400.0, 40.0));
+    }
+
+    #[test]
+    fn drop_slot_and_unpin_on_pinned_drag() {
+        let slots = [(10.0, 46.0), (49.0, 85.0), (88.0, 124.0), (127.0, 163.0)];
+        assert_eq!(drop_slot(&slots, 0, 15.0), None);
+        assert_eq!(drop_slot(&slots, 0, 40.0), None);
+        assert_eq!(drop_slot(&slots, 0, 67.0), Some((2, 1)));
+        assert_eq!(drop_slot(&slots, 0, 170.0), Some((4, 3)));
+        assert_eq!(drop_slot(&slots, 3, 20.0), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, 3, 55.0), Some((1, 1)));
+        assert_eq!(drop_slot(&slots, 2, 95.0), None);
+        assert_eq!(drop_slot(&slots, 2, 110.0), None);
+        assert_eq!(drop_slot(&[(0.0, 36.0)], 0, 50.0), None);
+
+        assert_eq!(
+            pinned_drop(&slots, 0, (67.0, 20.0), (400.0, 40.0), false),
+            PinnedDrop::Reorder { gap: 2, to: 1 }
+        );
+        assert_eq!(
+            pinned_drop(&slots, 0, (67.0, -25.0), (400.0, 40.0), false),
+            PinnedDrop::Unpin
+        );
+        assert_eq!(
+            pinned_drop(&[(0.0, 36.0)], 0, (20.0, -25.0), (400.0, 40.0), false),
+            PinnedDrop::Unpin
+        );
+        assert_eq!(
+            pinned_drop(&slots, 0, (20.0, 67.0), (40.0, 400.0), true),
+            PinnedDrop::Reorder { gap: 2, to: 1 }
+        );
+    }
+}

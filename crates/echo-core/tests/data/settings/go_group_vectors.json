@@ -1,0 +1,963 @@
+[
+  {
+    "name": "0_flex_spacers_centers_at_0_5",
+    "input": [
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro"
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ],
+    "expected": [
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro",
+        "at": 0.5
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ]
+  },
+  {
+    "name": "1_flex_spacer_splits_0_and_1",
+    "input": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "2_flex_spacers_split_0_0_5_1",
+    "input": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "3_flex_spacers_split_0_third_two_thirds_1",
+    "input": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "start",
+        "type": "widget"
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-3",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.3333
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.6667
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "4_flex_spacers_split_quarters",
+    "input": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "start",
+        "type": "widget"
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-3",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip"
+      },
+      {
+        "id": "sp-4",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.25
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "at": 0.75
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "empty_leading_segment",
+    "input": [
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      }
+    ],
+    "expected": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "empty_trailing_segment",
+    "input": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      }
+    ],
+    "expected": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.0
+      }
+    ]
+  },
+  {
+    "name": "empty_leading_and_trailing_segments",
+    "input": [
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "flex": true
+      }
+    ],
+    "expected": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      }
+    ]
+  },
+  {
+    "name": "empty_middle_segment_preserves_index",
+    "input": [
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip"
+      },
+      {
+        "id": "sp-3",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      }
+    ],
+    "expected": [
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 0.0
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "at": 0.6667
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "fixed_spacers_inside_and_on_segment_edges",
+    "input": [
+      {
+        "id": "sp-lead",
+        "type": "spacer",
+        "size": "l"
+      },
+      {
+        "id": "start",
+        "type": "widget"
+      },
+      {
+        "id": "sp-s",
+        "type": "spacer",
+        "size": "s"
+      },
+      {
+        "id": "terminal",
+        "type": "widget"
+      },
+      {
+        "id": "sp-m",
+        "type": "spacer",
+        "size": "m"
+      },
+      {
+        "id": "password",
+        "type": "widget"
+      },
+      {
+        "id": "sp-l",
+        "type": "spacer",
+        "size": "l"
+      },
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro"
+      },
+      {
+        "id": "sp-w",
+        "type": "spacer",
+        "width": 150,
+        "size": "l"
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-seg-end",
+        "type": "spacer",
+        "size": "m"
+      },
+      {
+        "id": "sp-flex",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "sp-seg2-start",
+        "type": "spacer",
+        "size": "s"
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      },
+      {
+        "id": "sp-trail",
+        "type": "spacer",
+        "width": 200
+      }
+    ],
+    "expected": [
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.0
+      },
+      {
+        "id": "terminal",
+        "type": "widget",
+        "offset": 12
+      },
+      {
+        "id": "password",
+        "type": "widget",
+        "offset": 32
+      },
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro",
+        "offset": 96
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "offset": 150
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "adjacent_fixed_spacers_sum_and_clamp",
+    "input": [
+      {
+        "id": "start",
+        "type": "widget"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "width": 200
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "size": "l"
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-3",
+        "type": "spacer",
+        "width": 1073741824
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      },
+      {
+        "id": "sp-4",
+        "type": "spacer"
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip"
+      },
+      {
+        "id": "sp-5",
+        "type": "spacer",
+        "width": 1
+      },
+      {
+        "id": "layout",
+        "type": "widget"
+      }
+    ],
+    "expected": [
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.5
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "offset": 296
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "offset": 8192
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "offset": 32
+      },
+      {
+        "id": "layout",
+        "type": "widget",
+        "offset": 1
+      }
+    ]
+  },
+  {
+    "name": "flex_spacer_ignores_width",
+    "input": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true,
+        "width": 300
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      }
+    ],
+    "expected": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.0
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "capsules_and_fixed_spacers",
+    "input": [
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "joined": true
+      },
+      {
+        "id": "battery",
+        "type": "widget",
+        "variant": "chip",
+        "joined": true
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "size": "m"
+      },
+      {
+        "id": "volume",
+        "type": "widget",
+        "variant": "icon",
+        "joined": true,
+        "offset": 10
+      },
+      {
+        "id": "layout",
+        "type": "widget",
+        "joined": true,
+        "offset": 48
+      },
+      {
+        "id": "sp-flex",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro",
+        "joined": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      }
+    ],
+    "expected": [
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "at": 0.0
+      },
+      {
+        "id": "battery",
+        "type": "widget",
+        "variant": "chip",
+        "joined": true
+      },
+      {
+        "id": "volume",
+        "type": "widget",
+        "variant": "icon",
+        "offset": 42
+      },
+      {
+        "id": "layout",
+        "type": "widget",
+        "joined": true
+      },
+      {
+        "id": "timer",
+        "type": "widget",
+        "variant": "pomodoro",
+        "at": 1.0
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard"
+      }
+    ]
+  },
+  {
+    "name": "multiple_screens_and_empty_screen_preserve_meta",
+    "input": [
+      {
+        "id": "quota_claude",
+        "type": "widget",
+        "variant": "chip",
+        "window": "5h"
+      },
+      {
+        "id": "sp-1",
+        "type": "spacer",
+        "flex": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "compact"
+      },
+      {
+        "id": "sp-page-1",
+        "type": "spacer",
+        "page": true
+      },
+      {
+        "id": "sp-page-2",
+        "type": "spacer",
+        "page": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "analog"
+      },
+      {
+        "id": "sp-2",
+        "type": "spacer",
+        "size": "s"
+      },
+      {
+        "id": "app:tool",
+        "type": "app"
+      }
+    ],
+    "expected": [
+      {
+        "id": "quota_claude",
+        "type": "widget",
+        "variant": "chip",
+        "window": "5h",
+        "at": 0.0
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "compact",
+        "at": 1.0
+      },
+      {
+        "id": "sp-page-1",
+        "type": "spacer",
+        "page": true
+      },
+      {
+        "id": "sp-page-2",
+        "type": "spacer",
+        "page": true
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "analog",
+        "at": 0.5
+      },
+      {
+        "id": "app:tool",
+        "type": "app",
+        "offset": 12
+      }
+    ]
+  },
+  {
+    "name": "clamps_and_rounds_at_and_preserves_zero",
+    "input": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": -0.5
+      },
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.123456
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 1.75
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "start",
+        "type": "widget",
+        "at": 0.1235
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 1.0
+      }
+    ]
+  },
+  {
+    "name": "sorts_groups_stably_and_clears_head_joined_and_offset",
+    "input": [
+      {
+        "id": "projects",
+        "type": "widget",
+        "at": 0.8,
+        "joined": true,
+        "offset": 40
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital",
+        "offset": -15
+      },
+      {
+        "id": "app:late",
+        "type": "app",
+        "offset": 9000,
+        "joined": true
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "at": 0.5,
+        "offset": 20
+      },
+      {
+        "id": "battery",
+        "type": "widget",
+        "variant": "chip",
+        "joined": true,
+        "offset": 32
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      },
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      }
+    ],
+    "expected": [
+      {
+        "id": "music",
+        "type": "widget",
+        "variant": "full",
+        "at": 0.0
+      },
+      {
+        "id": "weather",
+        "type": "widget",
+        "variant": "chip",
+        "at": 0.5
+      },
+      {
+        "id": "battery",
+        "type": "widget",
+        "variant": "chip",
+        "joined": true
+      },
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      },
+      {
+        "id": "projects",
+        "type": "widget",
+        "at": 0.8
+      },
+      {
+        "id": "clock",
+        "type": "widget",
+        "variant": "digital"
+      },
+      {
+        "id": "app:late",
+        "type": "app",
+        "offset": 8192
+      }
+    ]
+  },
+  {
+    "name": "strips_legacy_fields_even_on_v5_input",
+    "input": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5,
+        "size": "l",
+        "width": 120,
+        "flex": true
+      },
+      {
+        "id": "app:custom",
+        "type": "app",
+        "at": 0.9,
+        "offset": 24,
+        "size": "s",
+        "width": 12,
+        "flex": true
+      }
+    ],
+    "expected": [
+      {
+        "id": "echo",
+        "type": "widget",
+        "preset": "standard",
+        "at": 0.5
+      },
+      {
+        "id": "app:custom",
+        "type": "app",
+        "at": 0.9
+      }
+    ]
+  }
+]
