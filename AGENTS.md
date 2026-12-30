@@ -30,6 +30,9 @@ cargo clippy -p <crate> --all-targets -- -D warnings
 - Format before you commit: `cargo fmt --all`. CI checks it.
 - Look at a changed view without opening it: `echo-aide --render <view> out.png [light] [uk] [scale=1.5]`.
 
+## Branches
+`main` holds releases only. Start a task from `dev` (`git worktree add -b task/<name> <folder> dev`) and merge it back into `dev`. What users see goes under `[Unreleased]` in the changelogs. See `docs/release.md`.
+
 ## Rules
 - Code from other projects only if its licence allows use under GPL-3.0-only; name it in `THIRD_PARTY.md`.
 - A new dependency needs a reason, and a line in `THIRD_PARTY.md` and `THIRD_PARTY_LICENSES.txt`. Never change the `windows` version in passing.
