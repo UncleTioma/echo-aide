@@ -21,6 +21,12 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
+## [0.51.2] - 2026-12-30
+
+- **Echo starts on every PC.** Versions 0.51.0 and 0.51.1 did not start where the Microsoft Visual C++ library was missing ("VCRUNTIME140.dll was not found"). Echo now has it inside.
+- **If Echo does not start after an update,** install this library from Microsoft and start Echo again: https://aka.ms/vs/17/release/vc_redist.x64.exe Your settings and chats are still there.
+- **Good to know.** Speech recognition on your PC still needs the same library.
+
 ## [0.51.1] - 2026-12-30
 
 ### Clipboard history

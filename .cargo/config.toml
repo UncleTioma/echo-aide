@@ -1,0 +1,4 @@
+# The Visual C++ runtime goes into the exe. Without this Echo needs VCRUNTIME140.dll, which a clean
+# Windows does not have.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]

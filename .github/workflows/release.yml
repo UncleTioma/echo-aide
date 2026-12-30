@@ -40,6 +40,13 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: ./scripts/publish_release.ps1 -To dry -Tag $env:TAG -Repo $env:REPO
+      # A clean Windows does not have this library, so Echo would not start there.
+      - name: No Visual C++ runtime needed
+        shell: pwsh
+        run: |
+          $exe = Get-Item target/publish/stable/echo-aide_v*.exe
+          $text = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes($exe.FullName))
+          if ($text -match '(?i)(vcruntime|msvcp)140[_\d]*\.dll') { throw "$($exe.Name) needs $($Matches[0])" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release

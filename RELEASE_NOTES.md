@@ -4,6 +4,12 @@
 
 The short version of each **Echo Aide** release. Echo shows it when it offers an update. Versions before 0.51 are in the [changelog](CHANGELOG.md).
 
+## [0.51.2] - 2026-12-30
+
+- **Echo starts on every PC.** Versions 0.51.0 and 0.51.1 did not start where the Microsoft Visual C++ library was missing ("VCRUNTIME140.dll was not found"). Echo now has it inside.
+- **If Echo does not start after an update,** install this library from Microsoft and start Echo again: https://aka.ms/vs/17/release/vc_redist.x64.exe Your settings and chats are still there.
+- **Good to know.** Speech recognition on your PC still needs the same library.
+
 ## [0.51.1] - 2026-12-30
 
 - **Win+V works from the start.** For new users, and for those who come from Echo 0.50, the clipboard history is on. It stays on your PC, encrypted, for a day unless you pin something. Turn it off in **Settings > General**, and it stays off. If yours is off now, Echo offers it once and turns nothing on by itself.

@@ -10,7 +10,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: ""
 
 jobs:
   build:
@@ -42,6 +41,13 @@ jobs:
         run: ./scripts/test_release.ps1
       - name: release build
         run: cargo build --release --locked -p echo-app
+      # A clean Windows does not have this library, so Echo would not start there.
+      - name: No Visual C++ runtime needed
+        shell: pwsh
+        run: |
+          $exe = Get-Item target/release/echo-aide.exe
+          $text = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes($exe.FullName))
+          if ($text -match '(?i)(vcruntime|msvcp)140[_\d]*\.dll') { throw "$($exe.Name) needs $($Matches[0])" }
       - name: echo-aide.exe size (max 20 MB)
         shell: pwsh
         run: |
