@@ -7,11 +7,11 @@ use echo_core::{
 use echo_ui::{Point, PopupRequest, Rect, Role, Spec, TextAlign, Ui};
 
 use super::super::settings_look::{
-    aligned, button, button_a11y, hex, icon, input_box, mono_of, put, ring, style, style_of, toggle_switch,
-    wrap_lines, Look, Mark, Tone,
+    aligned, button, button_a11y, hex, icon, input_box, mono_of, put, ring, style, style_of, toggle_switch, wrap_lines,
+    Look, Mark, Tone,
 };
-use super::marks;
 use super::fetch::{describe_state, State, Status};
+use super::marks;
 use super::{ServerState, SettingsPage};
 
 pub(super) const ROW_PAD_Y: f32 = 14.0;
@@ -242,7 +242,13 @@ impl SettingsPage {
             12.0,
             k.ink1,
         );
-        put(ui, tr("Advanced"), Rect::new(band.x + 34.0, head_r.center().y - 9.0, 140.0, 18.0), style(13.0, 400), k.ink1);
+        put(
+            ui,
+            tr("Advanced"),
+            Rect::new(band.x + 34.0, head_r.center().y - 9.0, 140.0, 18.0),
+            style(13.0, 400),
+            k.ink1,
+        );
         aligned(
             ui,
             adv.summary,
@@ -312,7 +318,15 @@ impl SettingsPage {
     ) {
         let w = band.w;
         let follow = self.settings.follow_windows_theme;
-        let r_theme = RowSpec::measure(ui, w, tr("Echo theme"), tr("Applies to the Echo window and Echo Bar."), Point::new(0.0, 0.0), false).feature("settings:general.theme");
+        let r_theme = RowSpec::measure(
+            ui,
+            w,
+            tr("Echo theme"),
+            tr("Applies to the Echo window and Echo Bar."),
+            Point::new(0.0, 0.0),
+            false,
+        )
+        .feature("settings:general.theme");
         let r_follow = RowSpec::measure(
             ui,
             w,
@@ -321,17 +335,19 @@ impl SettingsPage {
             Point::new(34.0, 20.0),
             true,
         ).feature("settings:general.follow_windows_theme");
-        draw_group(ui, k, band, y, Some(tr("Appearance")), &[r_theme.height, r_follow.height, 148.0], |ui, i, area| match i {
-            0 => {
-                r_theme.draw_text(ui, k, area);
-            }
-            1 => {
-                let c = r_follow.draw_text(ui, k, area);
-                if toggle_switch(ui, k, c, tr("Follow Windows theme"), follow, noop) {
-                    self.change(|s| s.follow_windows_theme = !follow);
+        draw_group(ui, k, band, y, Some(tr("Appearance")), &[r_theme.height, r_follow.height, 148.0], |ui, i, area| {
+            match i {
+                0 => {
+                    r_theme.draw_text(ui, k, area);
                 }
+                1 => {
+                    let c = r_follow.draw_text(ui, k, area);
+                    if toggle_switch(ui, k, c, tr("Follow Windows theme"), follow, noop) {
+                        self.change(|s| s.follow_windows_theme = !follow);
+                    }
+                }
+                _ => self.draw_theme_cards(ui, k, area, noop),
             }
-            _ => self.draw_theme_cards(ui, k, area, noop),
         });
 
         let lang_opts = form::choices(Id::Language, &self.settings, &self.context);
@@ -345,7 +361,8 @@ impl SettingsPage {
             tr("Changes app UI, voice prompts, and command responses."),
             Point::new(lang_w, 32.0),
             false,
-        ).feature("settings:general.language");
+        )
+        .feature("settings:general.language");
         let r_news = RowSpec::measure(
             ui,
             w,
@@ -353,13 +370,11 @@ impl SettingsPage {
             tr("Choose English or Ukrainian news feeds, or match the interface language."),
             Point::new(news_w, 32.0),
             false,
-        ).feature("settings:general.news_language");
+        )
+        .feature("settings:general.news_language");
         draw_group(ui, k, band, y, Some(tr("Language")), &[r_lang.height, r_news.height], |ui, i, area| {
-            let (id, spec, opts) = if i == 0 {
-                (Id::Language, &r_lang, &lang_opts)
-            } else {
-                (Id::NewsLanguage, &r_news, &news_opts)
-            };
+            let (id, spec, opts) =
+                if i == 0 { (Id::Language, &r_lang, &lang_opts) } else { (Id::NewsLanguage, &r_news, &news_opts) };
             let c = spec.draw_text(ui, k, area);
             ui.push_id(&id);
             let cur = form::value(id, &self.settings);
@@ -371,7 +386,9 @@ impl SettingsPage {
 
         let bar_opts = form::choices(Id::BarMode, &self.settings, &self.context);
         let bar_w = segmented_width(ui, &bar_opts);
-        let r_bar = RowSpec::measure(ui, w, tr("Bar behaviour"), tr(form::BAR_MODE_HINT), Point::new(bar_w, 32.0), false).feature("settings:general.bar_mode");
+        let r_bar =
+            RowSpec::measure(ui, w, tr("Bar behaviour"), tr(form::BAR_MODE_HINT), Point::new(bar_w, 32.0), false)
+                .feature("settings:general.bar_mode");
         let has_bar = ShellMode::parse(&self.settings.shell_mode).surfaces().bar;
         let mut mode_rows = vec![176.0];
         if has_bar {
@@ -398,7 +415,8 @@ impl SettingsPage {
             "",
             Point::new(34.0, 20.0),
             true,
-        ).feature("settings:general.pill_volume");
+        )
+        .feature("settings:general.pill_volume");
         draw_group(ui, k, band, y, Some(tr("Echo Bar")), &[r_vol.height], |ui, _, area| {
             let c = r_vol.draw_text(ui, k, area);
             let on = self.settings.pill_volume;
@@ -407,8 +425,16 @@ impl SettingsPage {
             }
         });
 
-        let r_vh = RowSpec::measure(ui, w, tr("Talk to Echo"), tr("Hold or press to start listening"), Point::new(240.0, 32.0), false);
-        let r_th = RowSpec::measure(ui, w, tr("Type to Echo"), tr("Open text input window"), Point::new(240.0, 32.0), false);
+        let r_vh = RowSpec::measure(
+            ui,
+            w,
+            tr("Talk to Echo"),
+            tr("Hold or press to start listening"),
+            Point::new(240.0, 32.0),
+            false,
+        );
+        let r_th =
+            RowSpec::measure(ui, w, tr("Type to Echo"), tr("Open text input window"), Point::new(240.0, 32.0), false);
         let vh_err = self.hotkey_errors.get(&Id::VoiceHotkey).cloned();
         let th_err = self.hotkey_errors.get(&Id::TextHotkey).cloned();
         let vh_h = r_vh.height + if vh_err.is_some() { 18.0 } else { 0.0 };
@@ -433,7 +459,8 @@ impl SettingsPage {
             tr("Rate source for the currency converter and bar widget."),
             Point::new(cp_w, 32.0),
             false,
-        ).feature("settings:general.currency_provider");
+        )
+        .feature("settings:general.currency_provider");
         let r_fiat = RowSpec::measure(
             ui,
             w,
@@ -441,7 +468,8 @@ impl SettingsPage {
             tr("Base and quote ISO codes for the bar widget (e.g. USD / UAH, EUR / USD)."),
             Point::new(242.0, 32.0),
             false,
-        ).feature("settings:general.currency_pair");
+        )
+        .feature("settings:general.currency_pair");
         let r_crypto = RowSpec::measure(
             ui,
             w,
@@ -449,23 +477,47 @@ impl SettingsPage {
             tr("Coin and quote currency for the crypto bar widget (CoinGecko)."),
             Point::new(242.0, 32.0),
             false,
-        ).feature("settings:general.crypto_pair");
-        draw_group(ui, k, band, y, Some(tr("Currency & Crypto")), &[r_cp.height, r_fiat.height, r_crypto.height], |ui, i, area| match i {
-            0 => {
-                let c = r_cp.draw_text(ui, k, area);
-                if let Some(p) = self.draw_select(ui, k, Id::CurrencyProvider, tr("Currency provider"), c, &cp_opts) {
-                    popups.push(p);
+        )
+        .feature("settings:general.crypto_pair");
+        draw_group(
+            ui,
+            k,
+            band,
+            y,
+            Some(tr("Currency & Crypto")),
+            &[r_cp.height, r_fiat.height, r_crypto.height],
+            |ui, i, area| match i {
+                0 => {
+                    let c = r_cp.draw_text(ui, k, area);
+                    if let Some(p) = self.draw_select(ui, k, Id::CurrencyProvider, tr("Currency provider"), c, &cp_opts)
+                    {
+                        popups.push(p);
+                    }
                 }
-            }
-            1 => {
-                let c = r_fiat.draw_text(ui, k, area);
-                self.draw_pair_selects(ui, k, c, (Id::CurrencyBase, tr("Base currency")), (Id::CurrencyQuote, tr("Quote currency")), popups);
-            }
-            _ => {
-                let c = r_crypto.draw_text(ui, k, area);
-                self.draw_pair_selects(ui, k, c, (Id::CryptoCoin, tr("Cryptocurrency")), (Id::CryptoQuote, tr("Crypto quote currency")), popups);
-            }
-        });
+                1 => {
+                    let c = r_fiat.draw_text(ui, k, area);
+                    self.draw_pair_selects(
+                        ui,
+                        k,
+                        c,
+                        (Id::CurrencyBase, tr("Base currency")),
+                        (Id::CurrencyQuote, tr("Quote currency")),
+                        popups,
+                    );
+                }
+                _ => {
+                    let c = r_crypto.draw_text(ui, k, area);
+                    self.draw_pair_selects(
+                        ui,
+                        k,
+                        c,
+                        (Id::CryptoCoin, tr("Cryptocurrency")),
+                        (Id::CryptoQuote, tr("Crypto quote currency")),
+                        popups,
+                    );
+                }
+            },
+        );
 
         let r_auto = RowSpec::measure(
             ui,
@@ -566,10 +618,22 @@ impl SettingsPage {
                 ui.fill(bot_bar, 6.0, k.accent.with_alpha(0.15));
                 ui.stroke(bot_bar, 6.0, 1.0, k.accent);
             }
-            put(ui, tr(title), Rect::new(card.x + 12.0, shot.bottom() + 12.0, w - 24.0, 18.0), style(13.0, 500), k.ink1);
+            put(
+                ui,
+                tr(title),
+                Rect::new(card.x + 12.0, shot.bottom() + 12.0, w - 24.0, 18.0),
+                style(13.0, 500),
+                k.ink1,
+            );
             let d_lines = wrap_lines(ui, tr(desc), w - 24.0, &style_of(12.0));
             for (li, line) in d_lines.iter().take(2).enumerate() {
-                put(ui, line, Rect::new(card.x + 12.0, shot.bottom() + 32.0 + li as f32 * 15.0, w - 24.0, 15.0), style_of(12.0), k.ink4);
+                put(
+                    ui,
+                    line,
+                    Rect::new(card.x + 12.0, shot.bottom() + 32.0 + li as f32 * 15.0, w - 24.0, 15.0),
+                    style_of(12.0),
+                    k.ink4,
+                );
             }
             ring(ui, &r, 12.0);
             if r.clicked && !selected {

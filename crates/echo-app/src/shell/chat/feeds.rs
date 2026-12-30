@@ -126,13 +126,7 @@ impl ChatView {
             Some(Widget::News { topic, state }) => (topic.as_str(), Some(state)),
             _ => ("it", None),
         };
-        out.again |= super::news::paint_drawer(
-            ui,
-            topic,
-            state,
-            &mut self.panel.news_query,
-            &mut self.panel.scroll,
-            area,
-        );
+        out.again |=
+            super::news::paint_drawer(ui, topic, state, &mut self.panel.news_query, &mut self.panel.scroll, area);
     }
 }

@@ -49,7 +49,11 @@ pub enum View {
 #[derive(Clone, Debug, PartialEq)]
 pub enum QuickMsg {
     /// The mouse wheel over the panel: delta, height of the pointer in it, time.
-    Wheel { delta: i32, y: f32, at: u64 },
+    Wheel {
+        delta: i32,
+        y: f32,
+        at: u64,
+    },
     Open(View),
     Page(usize),
     Drag(String, u8),
@@ -580,7 +584,15 @@ pub fn dot_page(msg: &Msg) -> Option<usize> {
 }
 
 /// `mark`: which of several displays this is, its number and its name.
-fn quick_slider(ui: &mut Ui<Msg>, card: Rect, (icon, icon_dim): (Icon, bool), name: &str, mark: Option<(usize, &str)>, value: f32, focused: bool) {
+fn quick_slider(
+    ui: &mut Ui<Msg>,
+    card: Rect,
+    (icon, icon_dim): (Icon, bool),
+    name: &str,
+    mark: Option<(usize, &str)>,
+    value: f32,
+    focused: bool,
+) {
     let t = ui.theme();
     ui.fill(card, RADIUS_CARD, t.fill);
     ui.stroke(card, RADIUS_CARD, 1.0, if focused { t.accent_line } else { t.line });
@@ -604,7 +616,14 @@ fn quick_slider(ui: &mut Ui<Msg>, card: Rect, (icon, icon_dim): (Icon, bool), na
     // The name takes the free space above the track, so the panel stays as tall as it was.
     let area = match mark {
         Some((_, display)) if !display.is_empty() => {
-            draw_text(ui, display, Rect::new(area.x, card.y + 5.0, area.w, 14.0), TextStyle::new(10.0, 400), t.text_dim, TextAlign::Start);
+            draw_text(
+                ui,
+                display,
+                Rect::new(area.x, card.y + 5.0, area.w, 14.0),
+                TextStyle::new(10.0, 400),
+                t.text_dim,
+                TextAlign::Start,
+            );
             Rect::new(area.x, card.bottom() - 25.0, area.w, 22.0)
         }
         _ => area,
@@ -660,7 +679,13 @@ fn draw_button(ui: &mut Ui<Msg>, key: &str, r: Rect, icon: Option<Icon>, label: 
     let id = ui.make_id(key);
     let resp = ui.widget(id, r, Spec::clickable(Role::Button, label, msg));
     let fill = if primary {
-        if resp.pressed { t.accent_pressed } else if resp.hovered { t.accent_hover } else { t.accent_bg }
+        if resp.pressed {
+            t.accent_pressed
+        } else if resp.hovered {
+            t.accent_hover
+        } else {
+            t.accent_bg
+        }
     } else if resp.pressed {
         t.hover
     } else if resp.hovered {
@@ -685,16 +710,37 @@ fn draw_button(ui: &mut Ui<Msg>, key: &str, r: Rect, icon: Option<Icon>, label: 
         let sx = r.x + ((r.w - content_w) / 2.0).max(6.0);
         lucide::draw(ui, ic, Rect::new(sx, r.y + (r.h - 15.0) / 2.0, 15.0, 15.0), 15.0, text_color);
         let tx = sx + 21.0;
-        draw_text(ui, label, Rect::new(tx, r.y, (r.right() - 6.0 - tx).max(0.0), r.h), style, text_color, TextAlign::Start);
+        draw_text(
+            ui,
+            label,
+            Rect::new(tx, r.y, (r.right() - 6.0 - tx).max(0.0), r.h),
+            style,
+            text_color,
+            TextAlign::Start,
+        );
     } else {
-        draw_text(ui, label, Rect::new(r.x + 8.0, r.y, (r.w - 16.0).max(0.0), r.h), style, text_color, TextAlign::Center);
+        draw_text(
+            ui,
+            label,
+            Rect::new(r.x + 8.0, r.y, (r.w - 16.0).max(0.0), r.h),
+            style,
+            text_color,
+            TextAlign::Center,
+        );
     }
 }
 
 fn error_banner(ui: &mut Ui<Msg>, r: Rect, message: &str) {
     let t = ui.theme();
     ui.fill(r, RADIUS_SM, t.danger_bg);
-    draw_text(ui, message, Rect::new(r.x + 10.0, r.y, r.w - 20.0, r.h), TextStyle::new(11.0, 400), t.danger, TextAlign::Start);
+    draw_text(
+        ui,
+        message,
+        Rect::new(r.x + 10.0, r.y, r.w - 20.0, r.h),
+        TextStyle::new(11.0, 400),
+        t.danger,
+        TextAlign::Start,
+    );
 }
 
 fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
@@ -744,14 +790,30 @@ fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         if let Some(volume) = data.system.volume {
             let name = tr("Volume");
             let icon = if data.system.muted { Icon::VolumeOff } else { Icon::Volume };
-            quick_slider(ui, Rect::new(x, y, w, SLIDER_H), (icon, data.system.muted), name, None, volume * 100.0, q.focus.as_deref() == Some(name));
+            quick_slider(
+                ui,
+                Rect::new(x, y, w, SLIDER_H),
+                (icon, data.system.muted),
+                name,
+                None,
+                volume * 100.0,
+                q.focus.as_deref() == Some(name),
+            );
             y += SLIDER_H + SLIDER_GAP;
         }
         for (i, display) in q.state.displays.iter().take(MAX_DISPLAYS).enumerate() {
             let name = brightness_name(i);
             let shown = if display.id == "lcd" { tr("Built-in display") } else { &display.name };
             let mark = (q.state.displays.len() > 1).then_some((i + 1, shown));
-            quick_slider(ui, Rect::new(x, y, w, SLIDER_H), (Icon::Sun, false), &name, mark, f32::from(display.level), q.focus.as_deref() == Some(&name));
+            quick_slider(
+                ui,
+                Rect::new(x, y, w, SLIDER_H),
+                (Icon::Sun, false),
+                &name,
+                mark,
+                f32::from(display.level),
+                q.focus.as_deref() == Some(&name),
+            );
             y += SLIDER_H + SLIDER_GAP;
         }
         y -= SLIDER_GAP;
@@ -772,16 +834,34 @@ fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     let sys_style = TextStyle::new(11.0, 400);
     let sys_w = (15.0 + 6.0 + ui.measure(sys_label, &sys_style).x + 20.0).min((w - 76.0).max(0.0));
     let sys_r = Rect::new(x + w - sys_w, row_y, sys_w, row_h);
-    chip_button(ui, "system-quick-settings", sys_r, Some(Icon::Sliders), sys_label, Msg::Quick(QuickMsg::SystemQuickSettings));
+    chip_button(
+        ui,
+        "system-quick-settings",
+        sys_r,
+        Some(Icon::Sliders),
+        sys_label,
+        Msg::Quick(QuickMsg::SystemQuickSettings),
+    );
 
     let left_w = (sys_r.x - x - 8.0).max(0.0);
     if q.busy || !q.loaded {
-        draw_text(ui, tr("Working…"), Rect::new(x, row_y, left_w, row_h), TextStyle::new(12.0, 400), t.text_dim, TextAlign::Start);
+        draw_text(
+            ui,
+            tr("Working…"),
+            Rect::new(x, row_y, left_w, row_h),
+            TextStyle::new(12.0, 400),
+            t.text_dim,
+            TextAlign::Start,
+        );
     } else if let Some(battery) = data.system.battery {
         let bat_r = Rect::new(x, row_y, left_w.min(72.0), row_h);
         let id = ui.make_id("battery-info");
         let label = format!("{} {battery}%", tr("Battery"));
-        let resp = ui.widget(id, bat_r, Spec::clickable(Role::Button, label, Msg::Quick(QuickMsg::Settings(quick::ENERGY_SAVER_URI))));
+        let resp = ui.widget(
+            id,
+            bat_r,
+            Spec::clickable(Role::Button, label, Msg::Quick(QuickMsg::Settings(quick::ENERGY_SAVER_URI))),
+        );
         if resp.hovered || resp.pressed {
             ui.fill(bat_r, RADIUS_SM, t.hover);
         }
@@ -817,14 +897,38 @@ fn subpage_header(ui: &mut Ui<Msg>, r: Rect, title: &str, parent: View) -> f32 {
     let back_r = Rect::new(x, y, back_w, 28.0);
     let id = ui.make_id("back");
     let resp = ui.widget(id, back_r, Spec::clickable(Role::Button, back_label, Msg::Quick(QuickMsg::Open(parent))));
-    ui.fill(back_r, RADIUS_SM, if resp.pressed { t.hover } else if resp.hovered { t.fill_hover } else { t.fill });
+    ui.fill(
+        back_r,
+        RADIUS_SM,
+        if resp.pressed {
+            t.hover
+        } else if resp.hovered {
+            t.fill_hover
+        } else {
+            t.fill
+        },
+    );
     ui.stroke(back_r, RADIUS_SM, 1.0, if resp.hovered { t.accent_line } else { t.line });
     let ic_c = t.text;
     lucide::draw(ui, Icon::ArrowLeft, Rect::new(back_r.x + 8.0, back_r.y + 6.0, 16.0, 16.0), 16.0, ic_c);
-    draw_text(ui, back_label, Rect::new(back_r.x + 26.0, back_r.y, back_r.w - 32.0, back_r.h), back_style, t.text, TextAlign::Start);
+    draw_text(
+        ui,
+        back_label,
+        Rect::new(back_r.x + 26.0, back_r.y, back_r.w - 32.0, back_r.h),
+        back_style,
+        t.text,
+        TextAlign::Start,
+    );
 
     let tx = back_r.right() + 10.0;
-    draw_text(ui, title, Rect::new(tx, y, (x + w - tx).max(0.0), 28.0), TextStyle::new(13.0, 600), t.text, TextAlign::Start);
+    draw_text(
+        ui,
+        title,
+        Rect::new(tx, y, (x + w - tx).max(0.0), 28.0),
+        TextStyle::new(13.0, 600),
+        t.text,
+        TextAlign::Start,
+    );
     ui.fill(Rect::new(x, y + 35.0, w, 1.0), 0.0, t.line);
     y + 46.0
 }
@@ -839,8 +943,22 @@ fn switch_card(ui: &mut Ui<Msg>, r: Rect, title: &str, radio: Radio, on: bool) {
     ui.fill(r, RADIUS_CARD, if resp.hovered { t.fill_hover } else { t.fill });
     ui.stroke(r, RADIUS_CARD, 1.0, if resp.hovered { t.accent_line } else { t.line });
     let tw = (r.w - 64.0).max(0.0);
-    draw_text(ui, title, Rect::new(r.x + 12.0, r.y + 7.0, tw, 16.0), TextStyle::new(12.0, 600), t.text, TextAlign::Start);
-    draw_text(ui, status, Rect::new(r.x + 12.0, r.y + 24.0, tw, 15.0), TextStyle::new(11.0, 400), t.text_dim, TextAlign::Start);
+    draw_text(
+        ui,
+        title,
+        Rect::new(r.x + 12.0, r.y + 7.0, tw, 16.0),
+        TextStyle::new(12.0, 600),
+        t.text,
+        TextAlign::Start,
+    );
+    draw_text(
+        ui,
+        status,
+        Rect::new(r.x + 12.0, r.y + 24.0, tw, 15.0),
+        TextStyle::new(11.0, 400),
+        t.text_dim,
+        TextAlign::Start,
+    );
     let track = Rect::new(r.right() - 48.0, r.y + (r.h - 20.0) / 2.0, 36.0, 20.0);
     ui.fill(track, 10.0, if on { t.accent } else { t.track });
     ui.stroke(track, 10.0, 1.0, if on { t.accent_line_strong } else { t.line });
@@ -930,7 +1048,10 @@ fn draw_detail_row(ui: &mut Ui<Msg>, row: &DetailRow, r: Rect) {
 
     let (main_r, side_r) = if let Some((label, _)) = &row.side {
         let sw = (ui.measure(label, &TextStyle::new(11.0, 400)).x + 18.0).clamp(58.0, 92.0);
-        (Rect::new(r.x, r.y, (r.w - sw - 6.0).max(60.0), r.h), Some(Rect::new(r.right() - sw, r.y + 7.0, sw, r.h - 14.0)))
+        (
+            Rect::new(r.x, r.y, (r.w - sw - 6.0).max(60.0), r.h),
+            Some(Rect::new(r.right() - sw, r.y + 7.0, sw, r.h - 14.0)),
+        )
     } else {
         (r, None)
     };
@@ -969,7 +1090,14 @@ fn draw_detail_row(ui: &mut Ui<Msg>, row: &DetailRow, r: Rect) {
     } else {
         if row.lock {
             let measured = ui.measure(&row.title, &title_style).x.min((tw - 18.0).max(0.0));
-            draw_text(ui, &row.title, Rect::new(tx, r.y + 5.0, measured + 2.0, 16.0), title_style, t.text, TextAlign::Start);
+            draw_text(
+                ui,
+                &row.title,
+                Rect::new(tx, r.y + 5.0, measured + 2.0, 16.0),
+                title_style,
+                t.text,
+                TextAlign::Start,
+            );
             lucide::draw(ui, Icon::Lock, Rect::new(tx + measured + 5.0, r.y + 7.0, 12.0, 12.0), 12.0, t.text_dim);
         } else {
             draw_text(ui, &row.title, Rect::new(tx, r.y + 5.0, tw, 16.0), title_style, t.text, TextAlign::Start);
@@ -978,7 +1106,13 @@ fn draw_detail_row(ui: &mut Ui<Msg>, row: &DetailRow, r: Rect) {
     }
 
     if row.check && row.selected {
-        lucide::draw(ui, Icon::Check, Rect::new(r.right() - 26.0, r.y + (r.h - 16.0) / 2.0, 16.0, 16.0), 16.0, t.accent);
+        lucide::draw(
+            ui,
+            Icon::Check,
+            Rect::new(r.right() - 26.0, r.y + (r.h - 16.0) / 2.0, 16.0, 16.0),
+            16.0,
+            t.accent,
+        );
     }
 
     if let (Some((label, msg)), Some(sr)) = (&row.side, side_r) {
@@ -1010,8 +1144,19 @@ fn password_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
     let eye_r = Rect::new(field.right() + 6.0, y, 34.0, 34.0);
     let eye_label = tr(if shown { "Hide password" } else { "Show password" });
     let eye_id = ui.make_id("show");
-    let eye_resp = ui.widget(eye_id, eye_r, Spec::clickable(Role::Button, eye_label, Msg::Quick(QuickMsg::ShowPassword)));
-    ui.fill(eye_r, RADIUS_SM, if eye_resp.pressed { t.hover } else if eye_resp.hovered { t.fill_hover } else { t.fill });
+    let eye_resp =
+        ui.widget(eye_id, eye_r, Spec::clickable(Role::Button, eye_label, Msg::Quick(QuickMsg::ShowPassword)));
+    ui.fill(
+        eye_r,
+        RADIUS_SM,
+        if eye_resp.pressed {
+            t.hover
+        } else if eye_resp.hovered {
+            t.fill_hover
+        } else {
+            t.fill
+        },
+    );
     ui.stroke(eye_r, RADIUS_SM, 1.0, if eye_resp.hovered { t.accent_line } else { t.line });
     lucide::draw(ui, if shown { Icon::EyeOff } else { Icon::Eye }, eye_r, 16.0, t.text_dim);
     y += 44.0;
@@ -1022,7 +1167,14 @@ fn password_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
     if let Some(err) = data.error {
         error_banner(ui, Rect::new(x, y, w, 28.0), tr(err));
     } else if data.busy {
-        draw_text(ui, tr("Working…"), Rect::new(x, y, w, 22.0), TextStyle::new(11.0, 400), t.text_dim, TextAlign::Start);
+        draw_text(
+            ui,
+            tr("Working…"),
+            Rect::new(x, y, w, 22.0),
+            TextStyle::new(11.0, 400),
+            t.text_dim,
+            TextAlign::Start,
+        );
     }
 }
 
@@ -1046,22 +1198,58 @@ fn detail_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
         switch_card(ui, Rect::new(x, y, w, 46.0), "Wi-Fi", Radio::Wifi, on);
         y += 56.0;
         if !on {
-            draw_text(ui, tr("Wi-Fi is turned off"), Rect::new(x, y + 6.0, w, 30.0), TextStyle::new(12.0, 400), t.text_dim, TextAlign::Center);
+            draw_text(
+                ui,
+                tr("Wi-Fi is turned off"),
+                Rect::new(x, y + 6.0, w, 30.0),
+                TextStyle::new(12.0, 400),
+                t.text_dim,
+                TextAlign::Center,
+            );
         } else {
             if s.wifi.denied {
                 let banner = Rect::new(x, y, w, 68.0);
                 ui.fill(banner, RADIUS_SM, t.accent_bg);
                 ui.stroke(banner, RADIUS_SM, 1.0, t.accent_line);
-                draw_text(ui, tr("Allow location access"), Rect::new(x + 10.0, y + 6.0, w - 20.0, 16.0), TextStyle::new(12.0, 600), t.text, TextAlign::Start);
-                draw_text(ui, tr("Windows hides networks without it"), Rect::new(x + 10.0, y + 22.0, w - 20.0, 14.0), TextStyle::new(11.0, 400), t.text_dim, TextAlign::Start);
-                let btn_w = (ui.measure(tr("Allow location access"), &TextStyle::new(11.0, 400)).x + 20.0).min(w - 20.0);
-                chip_button(ui, "location", Rect::new(x + 10.0, y + 40.0, btn_w, 22.0), None, tr("Allow location access"), Msg::Quick(QuickMsg::Settings(quick::LOCATION_URI)));
+                draw_text(
+                    ui,
+                    tr("Allow location access"),
+                    Rect::new(x + 10.0, y + 6.0, w - 20.0, 16.0),
+                    TextStyle::new(12.0, 600),
+                    t.text,
+                    TextAlign::Start,
+                );
+                draw_text(
+                    ui,
+                    tr("Windows hides networks without it"),
+                    Rect::new(x + 10.0, y + 22.0, w - 20.0, 14.0),
+                    TextStyle::new(11.0, 400),
+                    t.text_dim,
+                    TextAlign::Start,
+                );
+                let btn_w =
+                    (ui.measure(tr("Allow location access"), &TextStyle::new(11.0, 400)).x + 20.0).min(w - 20.0);
+                chip_button(
+                    ui,
+                    "location",
+                    Rect::new(x + 10.0, y + 40.0, btn_w, 22.0),
+                    None,
+                    tr("Allow location access"),
+                    Msg::Quick(QuickMsg::Settings(quick::LOCATION_URI)),
+                );
                 y += 76.0;
             }
             let rows = wifi_rows(s);
             let per_page = if s.wifi.denied { 4 } else { DETAIL_ROWS_PER_PAGE };
             if rows.is_empty() {
-                draw_text(ui, tr("No networks found"), Rect::new(x, y + 6.0, w, 28.0), TextStyle::new(12.0, 400), t.text_dim, TextAlign::Center);
+                draw_text(
+                    ui,
+                    tr("No networks found"),
+                    Rect::new(x, y + 6.0, w, 28.0),
+                    TextStyle::new(12.0, 400),
+                    t.text_dim,
+                    TextAlign::Center,
+                );
             } else {
                 for row in quick::page_of(&rows, data.page, per_page) {
                     draw_detail_row(ui, row, Rect::new(x, y, w, 42.0));
@@ -1075,11 +1263,33 @@ fn detail_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
         let fy = r.bottom() - PAD - 38.0;
         ui.fill(Rect::new(x, fy, w, 1.0), 0.0, t.line);
         let ref_w = (15.0 + 6.0 + ui.measure(tr("Refresh"), &TextStyle::new(11.0, 400)).x + 20.0).min(120.0);
-        chip_button(ui, "scan", Rect::new(x, fy + 9.0, ref_w, 29.0), Some(Icon::Refresh), tr("Refresh"), run(Command::Refresh));
+        chip_button(
+            ui,
+            "scan",
+            Rect::new(x, fy + 9.0, ref_w, 29.0),
+            Some(Icon::Refresh),
+            tr("Refresh"),
+            run(Command::Refresh),
+        );
         let set_label = tr("More Wi-Fi settings");
-        let set_w = (15.0 + 6.0 + ui.measure(set_label, &TextStyle::new(11.0, 400)).x + 20.0).min(w - ref_w - 8.0 - 37.0);
-        icon_button(ui, "speed-test", Rect::new(x + ref_w + 4.0, fy + 9.0, 29.0, 29.0), Icon::Gauge, tr("Test speed"), Msg::Open(super::view::PanelKind::Network));
-        chip_button(ui, "wifi-settings", Rect::new(x + w - set_w, fy + 9.0, set_w, 29.0), Some(Icon::Sliders), set_label, Msg::Quick(QuickMsg::Settings(quick::NETWORKS_URI)));
+        let set_w =
+            (15.0 + 6.0 + ui.measure(set_label, &TextStyle::new(11.0, 400)).x + 20.0).min(w - ref_w - 8.0 - 37.0);
+        icon_button(
+            ui,
+            "speed-test",
+            Rect::new(x + ref_w + 4.0, fy + 9.0, 29.0, 29.0),
+            Icon::Gauge,
+            tr("Test speed"),
+            Msg::Open(super::view::PanelKind::Network),
+        );
+        chip_button(
+            ui,
+            "wifi-settings",
+            Rect::new(x + w - set_w, fy + 9.0, set_w, 29.0),
+            Some(Icon::Sliders),
+            set_label,
+            Msg::Quick(QuickMsg::Settings(quick::NETWORKS_URI)),
+        );
         if let Some(err) = data.error {
             error_banner(ui, Rect::new(x, fy - 28.0, w, 22.0), tr(err));
         }
@@ -1091,11 +1301,25 @@ fn detail_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
         switch_card(ui, Rect::new(x, y, w, 46.0), "Bluetooth", Radio::Bluetooth, on);
         y += 56.0;
         if !on {
-            draw_text(ui, tr("Bluetooth is off"), Rect::new(x, y + 6.0, w, 30.0), TextStyle::new(12.0, 400), t.text_dim, TextAlign::Center);
+            draw_text(
+                ui,
+                tr("Bluetooth is off"),
+                Rect::new(x, y + 6.0, w, 30.0),
+                TextStyle::new(12.0, 400),
+                t.text_dim,
+                TextAlign::Center,
+            );
         } else {
             let rows = device_rows(s);
             if rows.is_empty() && data.loaded {
-                draw_text(ui, tr("No paired devices"), Rect::new(x, y + 6.0, w, 28.0), TextStyle::new(12.0, 400), t.text_dim, TextAlign::Center);
+                draw_text(
+                    ui,
+                    tr("No paired devices"),
+                    Rect::new(x, y + 6.0, w, 28.0),
+                    TextStyle::new(12.0, 400),
+                    t.text_dim,
+                    TextAlign::Center,
+                );
             } else {
                 for row in quick::page_of(&rows, data.page, DETAIL_ROWS_PER_PAGE) {
                     draw_detail_row(ui, row, Rect::new(x, y, w, 42.0));
@@ -1110,7 +1334,14 @@ fn detail_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
         ui.fill(Rect::new(x, fy, w, 1.0), 0.0, t.line);
         let set_label = tr("Bluetooth settings");
         let set_w = (15.0 + 6.0 + ui.measure(set_label, &TextStyle::new(11.0, 400)).x + 20.0).min(w);
-        chip_button(ui, "bt-settings", Rect::new(x + w - set_w, fy + 9.0, set_w, 29.0), Some(Icon::Sliders), set_label, Msg::Quick(QuickMsg::Settings(quick::BLUETOOTH_URI)));
+        chip_button(
+            ui,
+            "bt-settings",
+            Rect::new(x + w - set_w, fy + 9.0, set_w, 29.0),
+            Some(Icon::Sliders),
+            set_label,
+            Msg::Quick(QuickMsg::Settings(quick::BLUETOOTH_URI)),
+        );
         if let Some(err) = data.error {
             error_banner(ui, Rect::new(x, fy - 28.0, w, 22.0), tr(err));
         }
@@ -1178,7 +1409,14 @@ fn detail_page(ui: &mut Ui<Msg>, data: &QuickData, r: Rect) {
         ui.fill(Rect::new(x, fy, w, 1.0), 0.0, t.line);
         let label = tr("Open sound settings");
         let bw = (15.0 + 6.0 + ui.measure(label, &TextStyle::new(11.0, 400)).x + 20.0).min(w);
-        chip_button(ui, "sound-settings", Rect::new(x + w - bw, fy + 9.0, bw, 29.0), Some(Icon::Sliders), label, Msg::Quick(QuickMsg::Settings("ms-settings:sound")));
+        chip_button(
+            ui,
+            "sound-settings",
+            Rect::new(x + w - bw, fy + 9.0, bw, 29.0),
+            Some(Icon::Sliders),
+            label,
+            Msg::Quick(QuickMsg::Settings("ms-settings:sound")),
+        );
     }
     if let Some(err) = data.error {
         error_banner(ui, Rect::new(x, r.bottom() - PAD - 24.0, w, 24.0), tr(err));
@@ -1203,11 +1441,8 @@ pub fn size_dip(data: &BarData) -> (i32, i32) {
             let pages = quick::page_count(tiles.len(), TILES_PER_PAGE);
             let pager = if pages > 1 { 6.0 + PAGER_H } else { 0.0 };
             let sliders = usize::from(data.system.volume.is_some()) + s.displays.len().min(MAX_DISPLAYS);
-            let sliders_h = if sliders > 0 {
-                GAP + sliders as f32 * SLIDER_H + (sliders - 1) as f32 * SLIDER_GAP
-            } else {
-                0.0
-            };
+            let sliders_h =
+                if sliders > 0 { GAP + sliders as f32 * SLIDER_H + (sliders - 1) as f32 * SLIDER_GAP } else { 0.0 };
             let err_h = if q.error.is_some() { 32.0 } else { 0.0 };
             PAD + TILES_H + pager + sliders_h + err_h + GAP + FOOTER_H + PAD
         }
@@ -1237,7 +1472,8 @@ pub fn size_dip(data: &BarData) -> (i32, i32) {
             } else {
                 let count = s.devices.len().min(DETAIL_ROWS_PER_PAGE);
                 let rows = if count == 0 { 40.0 } else { count as f32 * 48.0 };
-                let pager = if quick::page_count(s.devices.len(), DETAIL_ROWS_PER_PAGE) > 1 { PAGER_H + 8.0 } else { 0.0 };
+                let pager =
+                    if quick::page_count(s.devices.len(), DETAIL_ROWS_PER_PAGE) > 1 { PAGER_H + 8.0 } else { 0.0 };
                 rows + pager
             };
             let err_h = if q.error.is_some() { 30.0 } else { 0.0 };
@@ -1426,8 +1662,15 @@ mod tests {
             let (w, h) = size_dip(data);
             let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
             let mut session = Session::<Msg>::new();
-            session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| panel(ui, data, bounds));
-            let names = session.frame().hits.iter().filter(|h| h.role == Role::Slider).map(|h| h.name.clone()).collect::<Vec<_>>();
+            session
+                .paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| panel(ui, data, bounds));
+            let names = session
+                .frame()
+                .hits
+                .iter()
+                .filter(|h| h.role == Role::Slider)
+                .map(|h| h.name.clone())
+                .collect::<Vec<_>>();
             (format!("{:?}", canvas.ops), names, h)
         };
         let mut data = super::super::render::sample_data();
@@ -1561,7 +1804,9 @@ mod tests {
         let mut canvas = RecordingCanvas::new();
         let mut session = Session::<Msg>::new();
         let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
-        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| keyboard_panel(ui, &data, bounds));
+        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            keyboard_panel(ui, &data, bounds)
+        });
         let acts: Vec<_> = session.frame().hits.iter().filter_map(|hit| hit.action.clone()).collect();
         assert_eq!(acts, vec![Msg::Layout(0x0422), Msg::Layout(0x0409)]);
     }

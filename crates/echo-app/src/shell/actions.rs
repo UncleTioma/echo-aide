@@ -192,7 +192,8 @@ impl Actions {
 
     pub fn set_settings(&mut self, settings: &Settings) {
         let prev = &self.settings;
-        let mic_changed = settings.input_device != prev.input_device || settings.input_device_id != prev.input_device_id;
+        let mic_changed =
+            settings.input_device != prev.input_device || settings.input_device_id != prev.input_device_id;
         let stt_changed = settings.stt_engine != prev.stt_engine
             || settings.stt_language != prev.stt_language
             || settings.language != prev.language
@@ -294,7 +295,11 @@ impl Actions {
             data.aliases = list.iter().map(alias_button).collect();
             data.confirm = None;
         }
-        if close { Effect::ClosePanel } else { Effect::Nothing }
+        if close {
+            Effect::ClosePanel
+        } else {
+            Effect::Nothing
+        }
     }
 
     /// Takes what the media and recorder threads produced. True if the picture changed.
@@ -305,12 +310,8 @@ impl Actions {
             changed |= self.media_changed(data, images, now, Instant::now());
         }
         changed |= self.alias_host.poll(&mut data.aliases_panel);
-        let before = (
-            data.timer.clone(),
-            data.recorder,
-            data.recorder_view.clone(),
-            data.music.as_ref().map(|m| m.progress),
-        );
+        let before =
+            (data.timer.clone(), data.recorder, data.recorder_view.clone(), data.music.as_ref().map(|m| m.progress));
         self.refresh(data);
         changed
             || before
@@ -376,8 +377,8 @@ impl Actions {
                     && c.synced_at.elapsed() < Duration::from_secs(2)
             });
             if !same_clock {
-                self.music = n.state.position_ms.zip(n.state.duration_ms).map(|(position_ms, duration_ms)| {
-                    MusicClock {
+                self.music =
+                    n.state.position_ms.zip(n.state.duration_ms).map(|(position_ms, duration_ms)| MusicClock {
                         app_id: n.state.app_id.clone(),
                         title: n.state.title.clone(),
                         artist: n.state.artist.clone(),
@@ -385,8 +386,7 @@ impl Actions {
                         position_ms,
                         duration_ms,
                         synced_at: Instant::now(),
-                    }
-                });
+                    });
             }
             let cover = (!n.cover.is_empty())
                 .then(|| echo_gfx::Image::decode(&n.cover, Some(64)).ok())
@@ -843,11 +843,8 @@ impl Actions {
                 effect = open_recording(data.recorder_view.recent.get(i).map(|r| &r.id));
             }
             ActionMsg::RecordStart => {
-                let options = StartOptions {
-                    system_audio: self.system_audio(),
-                    source: "bar".into(),
-                    call_app: String::new(),
-                };
+                let options =
+                    StartOptions { system_audio: self.system_audio(), source: "bar".into(), call_app: String::new() };
                 self.recorder_done = None;
                 self.recorder_error = None;
                 self.recorder();
@@ -1104,7 +1101,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("echo-actions-alias-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (mut a, mut data, _) = actions(&dir);
-        data.aliases = vec![AliasButton { name: "Clean".into(), slash: "clean".into(), guarded: true, ..Default::default() }];
+        data.aliases =
+            vec![AliasButton { name: "Clean".into(), slash: "clean".into(), guarded: true, ..Default::default() }];
         assert_eq!(a.click(ActionMsg::RunAlias(0), &mut data), Effect::OpenAliases);
         assert_eq!(data.confirm, Some(0));
         std::fs::remove_dir_all(dir).ok();

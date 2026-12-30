@@ -1,7 +1,9 @@
 use crate::http::CancelToken;
 use crate::llama::LOCAL_MODEL_ID;
 use crate::providers::{ChatRequest, Message, Part, Provider, ProviderError, Role, ToolSpec};
-use crate::router::prompts::{clean_generated_title, current_prompt_date_utc, no_tools_instruction, system_instruction, title_prompt};
+use crate::router::prompts::{
+    clean_generated_title, current_prompt_date_utc, no_tools_instruction, system_instruction, title_prompt,
+};
 use crate::router::tools::{build_tool_specs, select_tools};
 use crate::router::{BrainResponse, LlmClient, RawAttachment};
 use echo_core::chat::{provider_history_limits, trim_chat_history, ChatMessage, HistoryLimits};
@@ -199,11 +201,7 @@ impl LlmClient for ProviderClient {
                 ..Default::default()
             });
         }
-        Ok(BrainResponse {
-            has_function_call: false,
-            text_response: resp.text,
-            ..Default::default()
-        })
+        Ok(BrainResponse { has_function_call: false, text_response: resp.text, ..Default::default() })
     }
 
     fn generate_title(&self, prompt: &str, lang: Language, cancel: &CancelToken) -> Result<String, ProviderError> {

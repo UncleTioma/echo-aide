@@ -92,11 +92,8 @@ impl SettingsPage {
             l if l.connected && l.waiting => (tr("The numbers come after the first answer of Claude Code in a terminal. Its VS Code extension does not pass them on."), k.ink2),
             _ => ("", k.ink4),
         };
-        let more = if more.is_empty() {
-            Vec::new()
-        } else {
-            wrap_lines(ui, more, band.w - 2.0 * PAD_X, &style_of(12.0))
-        };
+        let more =
+            if more.is_empty() { Vec::new() } else { wrap_lines(ui, more, band.w - 2.0 * PAD_X, &style_of(12.0)) };
         let extra = if more.is_empty() { 0.0 } else { more.len() as f32 * 16.0 + 12.0 };
         draw_group(ui, k, band, y, Some(tr("Subscription limits")), &[row.height + extra], |ui, _, area| {
             let top = Rect::new(area.x, area.y, area.w, row.height);

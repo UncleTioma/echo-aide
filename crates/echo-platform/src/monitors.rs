@@ -56,9 +56,7 @@ pub fn handle_at(point: Option<(i32, i32)>) -> isize {
     // SAFETY: plain queries; a window that is gone counts as the primary monitor.
     unsafe {
         let monitor = match point {
-            Some((x, y)) => {
-                MonitorFromPoint(windows::Win32::Foundation::POINT { x, y }, MONITOR_DEFAULTTONEAREST)
-            }
+            Some((x, y)) => MonitorFromPoint(windows::Win32::Foundation::POINT { x, y }, MONITOR_DEFAULTTONEAREST),
             None => MonitorFromWindow(
                 windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow(),
                 MONITOR_DEFAULTTOPRIMARY,

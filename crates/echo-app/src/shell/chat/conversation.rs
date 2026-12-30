@@ -412,11 +412,7 @@ impl Conversation {
         if !switch && id != self.current {
             return Ok(false);
         }
-        let mut session = if switch {
-            self.store.set_active_session(id)?
-        } else {
-            self.store.get_session(id)?
-        };
+        let mut session = if switch { self.store.set_active_session(id)? } else { self.store.get_session(id)? };
         if let Some(live) = self.live.as_ref().filter(|l| l.reply.session == session.id) {
             session.messages.retain(|m| m.id != live.reply.message.id);
         }

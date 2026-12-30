@@ -34,7 +34,9 @@ fn is_test_exe(exe: &Path) -> bool {
     let unit = parent.and_then(Path::parent);
     match name(parent) {
         Some("deps") => true,
-        Some("out") => name(unit).is_some_and(hex) && name(unit.and_then(Path::parent).and_then(Path::parent)) == Some("build"),
+        Some("out") => {
+            name(unit).is_some_and(hex) && name(unit.and_then(Path::parent).and_then(Path::parent)) == Some("build")
+        }
         _ => false,
     }
 }

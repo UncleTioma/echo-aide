@@ -38,7 +38,15 @@ fn samples(uk: bool) -> Vec<(Body, &'static str, bool)> {
     };
     vec![
         (text("git log --oneline --graph --decorate -20"), "Windows Terminal", true),
-        (Body::Files(vec![file("D:\\Photos\\sea.jpg", false), file("D:\\Photos\\hills.jpg", false), file("D:\\Photos\\old", true)]), "Explorer", false),
+        (
+            Body::Files(vec![
+                file("D:\\Photos\\sea.jpg", false),
+                file("D:\\Photos\\hills.jpg", false),
+                file("D:\\Photos\\old", true),
+            ]),
+            "Explorer",
+            false,
+        ),
         (text("#e2a248"), "Figma", false),
         (text(note), "Telegram", false),
         (Body::Files(vec![file("D:\\Work\\Reports\\Budget 2026.xlsx", false)]), "Explorer", false),
@@ -96,9 +104,15 @@ pub fn card(name: &str, data: &mut BarData) -> Option<()> {
 fn reading(uk: bool, long: bool) -> String {
     let link = "https://shop.example.com/catalog/digital-oscilloscope-four-channel?ref=SAMPLE-09&click_id=Ab1Cd2Ef3Gh4Jk5Lm6Np7Qr8St9U-Vw1Xy2Za3Bc4De5Fg6Hj";
     let (name, line) = if uk {
-        ("Цифровий осцилограф  1 82526", "крок: увімкнути живлення й перевірити всі чотири канали, довідка на www.example.com/довідка.")
+        (
+            "Цифровий осцилограф  1 82526",
+            "крок: увімкнути живлення й перевірити всі чотири канали, довідка на www.example.com/довідка.",
+        )
     } else {
-        ("Digital oscilloscope  1 82526", "step: switch the power on and check all four channels, help at www.example.com/help.")
+        (
+            "Digital oscilloscope  1 82526",
+            "step: switch the power on and check all four channels, help at www.example.com/help.",
+        )
     };
     if !long {
         return format!("{name}\r\n{link}");
@@ -146,7 +160,8 @@ fn lists(shot: &str, now: i64) -> Lists {
     }
     if shot.starts_with("clipboard-pictures") {
         for i in 0..14u32 {
-            let (id, size) = (lists.history.reserve_id(), [(1840, 1035), (1212, 873), (640, 900), (2560, 1080)][i as usize % 4]);
+            let (id, size) =
+                (lists.history.reserve_id(), [(1840, 1035), (1212, 873), (640, 900), (2560, 1080)][i as usize % 4]);
             let body = Body::Image { width: size.0, height: size.1 };
             let source = ["Snipping Tool", "Firefox", "Figma"][i as usize % 3];
             lists.history.add(id, new(body, 100 + u128::from(i), i64::from(i) * 37, source, 900_000, false), &HISTORY);
@@ -173,11 +188,23 @@ pub fn state(shot: &str) -> Option<State> {
     let key = |id: u64| id - 1;
     let choose = |state: &mut State, id: u64| state.selection.only(key(id));
     match shot {
-        "clipboard" | "clipboard-hint" | "clipboard-drop" | "clipboard-empty" | "clipboard-off" | "clipboard-off-empty" | "clipboard-pictures"
-        | "clipboard-texts" | "clipboard-files" | "clipboard-newest" | "shelf" | "shelf-empty" => {}
-        "clipboard-link" | "clipboard-link-selected" | "clipboard-link-hover" | "clipboard-link-menu" | "clipboard-long" => {
-            choose(&mut state, 201)
-        }
+        "clipboard"
+        | "clipboard-hint"
+        | "clipboard-drop"
+        | "clipboard-empty"
+        | "clipboard-off"
+        | "clipboard-off-empty"
+        | "clipboard-pictures"
+        | "clipboard-texts"
+        | "clipboard-files"
+        | "clipboard-newest"
+        | "shelf"
+        | "shelf-empty" => {}
+        "clipboard-link"
+        | "clipboard-link-selected"
+        | "clipboard-link-hover"
+        | "clipboard-link-menu"
+        | "clipboard-long" => choose(&mut state, 201),
         "clipboard-none" => {
             state.query.insert("zebra");
         }
@@ -254,7 +281,8 @@ pub fn run(shot: &str, path: &Path, theme: &Theme, scale: f32) -> Result<(), Str
         // What lies under a pointer is known only after a first pass.
         if shot.starts_with("clipboard-link-") {
             let mut first = MeasuredCanvas::new(&gfx);
-            session.paint(&mut first, theme, scale, &Input::default(), &[], bounds, |ui| drop(view::view(ui, &mut state)));
+            session
+                .paint(&mut first, theme, scale, &Input::default(), &[], bounds, |ui| drop(view::view(ui, &mut state)));
         }
         let link = session.frame().hits.iter().find(|h| h.role == Role::Link).map(|h| h.rect.center());
         let mut input = Input::default();

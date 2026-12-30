@@ -22,12 +22,7 @@ pub struct WinPortProcesses;
 impl PortProcesses for WinPortProcesses {
     fn listener(&self, port: u16) -> Result<Option<ProcessOwner>, LlamaError> {
         let owner = tcp_listener_owner(port).map_err(|e| LlamaError::Io(e.to_string()))?;
-        Ok(owner.map(|o| ProcessOwner {
-            pid: o.pid,
-            path: o.path,
-            parent_alive: o.parent_alive,
-            created: o.created,
-        }))
+        Ok(owner.map(|o| ProcessOwner { pid: o.pid, path: o.path, parent_alive: o.parent_alive, created: o.created }))
     }
 
     fn terminate(&self, owner: &ProcessOwner) -> Result<(), LlamaError> {
@@ -48,10 +43,7 @@ impl ProcessSpawner for WinProcessSpawner {
     fn spawn(&self, spec: &SpawnSpec, log_sink: LogSink) -> Result<Box<dyn ChildProcess>, LlamaError> {
         let job = Job::new().map_err(|e| LlamaError::SpawnFailed(format!("failed to create job object: {e}")))?;
         let mut cmd = Command::new(&spec.binary);
-        cmd.args(&spec.args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        cmd.args(&spec.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = job
             .spawn_no_window(&mut cmd)
             .map_err(|e| LlamaError::SpawnFailed(format!("failed to start llama-server: {e}")))?;

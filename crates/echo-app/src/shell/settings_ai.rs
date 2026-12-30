@@ -6,16 +6,16 @@ use echo_core::{
 };
 use echo_ui::{Point, PopupRequest, Rect, TextAlign, Ui};
 
+use super::super::fetch::Status;
 use super::super::settings_look::{
-    aligned, button, button_a11y, primary_button, provider_logo, put, status_chip, style, style_of,
-    toggle_switch, Look, Tone,
+    aligned, button, button_a11y, primary_button, provider_logo, put, status_chip, style, style_of, toggle_switch,
+    Look, Tone,
 };
+use super::super::subscriptions::{chatgpt_chip, claude_chip, claude_note, plan_ready, ClaudeCliUi};
 use super::sections::{
     download_action_label, download_extra_height, draw_ai_helper_text, draw_download_footer, draw_group,
     draw_segmented, provider_server_tone, select_width, Advanced, RowSpec, PAD_X,
 };
-use super::super::subscriptions::{chatgpt_chip, claude_chip, claude_note, plan_ready, ClaudeCliUi};
-use super::super::fetch::Status;
 use super::{ServerState, SettingsPage};
 
 struct ProviderCard {
@@ -27,11 +27,35 @@ struct ProviderCard {
 }
 
 const CLOUD: [ProviderCard; 5] = [
-    ProviderCard { id: "gemini", letter: "G", color: 0x4f8cff, name: "Gemini", caption: "Google · fast and affordable" },
-    ProviderCard { id: "chatgpt", letter: "C", color: 0x19c37d, name: "ChatGPT", caption: "Subscription-based, no key needed" },
+    ProviderCard {
+        id: "gemini",
+        letter: "G",
+        color: 0x4f8cff,
+        name: "Gemini",
+        caption: "Google · fast and affordable",
+    },
+    ProviderCard {
+        id: "chatgpt",
+        letter: "C",
+        color: 0x19c37d,
+        name: "ChatGPT",
+        caption: "Subscription-based, no key needed",
+    },
     ProviderCard { id: "claude", letter: "C", color: 0xd97757, name: "Claude", caption: "Anthropic · API key" },
-    ProviderCard { id: "claude_code", letter: "CC", color: 0xcc785c, name: "Claude Code", caption: "Local CLI login · no API key needed" },
-    ProviderCard { id: "openai", letter: "O", color: 0x10a37f, name: "OpenAI & compatible", caption: "API key · OpenAI-compatible, DeepSeek" },
+    ProviderCard {
+        id: "claude_code",
+        letter: "CC",
+        color: 0xcc785c,
+        name: "Claude Code",
+        caption: "Local CLI login · no API key needed",
+    },
+    ProviderCard {
+        id: "openai",
+        letter: "O",
+        color: 0x10a37f,
+        name: "OpenAI & compatible",
+        caption: "API key · OpenAI-compatible, DeepSeek",
+    },
 ];
 
 const LOCAL: [ProviderCard; 2] = [
@@ -83,8 +107,9 @@ impl SettingsPage {
             self.draw_provider_card(ui, k, &LOCAL[i], area, noop);
         });
 
-        let offline =
-            self.settings.local_model_enabled || self.settings.enable_offline_fallback || self.settings.ai_provider == "local";
+        let offline = self.settings.local_model_enabled
+            || self.settings.enable_offline_fallback
+            || self.settings.ai_provider == "local";
         let r_off = RowSpec::measure(
             ui,
             w,
@@ -92,7 +117,8 @@ impl SettingsPage {
             tr("When internet or primary quota is unavailable, the built-in local model responds instead."),
             Point::new(34.0, 20.0),
             true,
-        ).feature("settings:ai.local_model_enabled");
+        )
+        .feature("settings:ai.local_model_enabled");
         let router_extra = if offline && !self.context.local_model_ready {
             download_extra_height(ui, w, self.local_state.as_ref())
         } else {
@@ -466,11 +492,8 @@ impl SettingsPage {
         } else if self.context.local_model_ready {
             (Tone::Ok, tr("Ready"), tr("Local models downloaded").to_string(), false)
         } else {
-            let text = format!(
-                "{} · {}",
-                tr("Local models need to be downloaded"),
-                format_bytes_auto(ROUTER_MODEL_Q4_BYTES)
-            );
+            let text =
+                format!("{} · {}", tr("Local models need to be downloaded"), format_bytes_auto(ROUTER_MODEL_Q4_BYTES));
             (Tone::Warn, tr("Not ready"), text, true)
         };
         let top = Rect::new(area.x, area.y, area.w, 52.0);

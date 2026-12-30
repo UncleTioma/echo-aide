@@ -59,8 +59,14 @@ impl FileRef {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Body {
     /// `text` is the whole text, or its beginning when `more` is set.
-    Text { text: String, more: bool },
-    Image { width: u32, height: u32 },
+    Text {
+        text: String,
+        more: bool,
+    },
+    Image {
+        width: u32,
+        height: u32,
+    },
     Files(Vec<FileRef>),
 }
 
@@ -161,9 +167,9 @@ impl Filter {
 /// A web or mail address and nothing else.
 pub fn is_link(text: &str) -> bool {
     let t = text.trim();
-    let rest = ["https://", "http://", "mailto:"].iter().find_map(|p| {
-        t.get(..p.len()).filter(|head| head.eq_ignore_ascii_case(p)).map(|_| &t[p.len()..])
-    });
+    let rest = ["https://", "http://", "mailto:"]
+        .iter()
+        .find_map(|p| t.get(..p.len()).filter(|head| head.eq_ignore_ascii_case(p)).map(|_| &t[p.len()..]));
     rest.is_some_and(|r| !r.is_empty()) && t.len() <= 4096 && !t.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 

@@ -409,21 +409,9 @@ mod tests {
         assert_eq!(drop_slot(&slots, 2, 110.0), None);
         assert_eq!(drop_slot(&[(0.0, 36.0)], 0, 50.0), None);
 
-        assert_eq!(
-            pinned_drop(&slots, 0, (67.0, 20.0), (400.0, 40.0), false),
-            PinnedDrop::Reorder { gap: 2, to: 1 }
-        );
-        assert_eq!(
-            pinned_drop(&slots, 0, (67.0, -25.0), (400.0, 40.0), false),
-            PinnedDrop::Unpin
-        );
-        assert_eq!(
-            pinned_drop(&[(0.0, 36.0)], 0, (20.0, -25.0), (400.0, 40.0), false),
-            PinnedDrop::Unpin
-        );
-        assert_eq!(
-            pinned_drop(&slots, 0, (20.0, 67.0), (40.0, 400.0), true),
-            PinnedDrop::Reorder { gap: 2, to: 1 }
-        );
+        assert_eq!(pinned_drop(&slots, 0, (67.0, 20.0), (400.0, 40.0), false), PinnedDrop::Reorder { gap: 2, to: 1 });
+        assert_eq!(pinned_drop(&slots, 0, (67.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
+        assert_eq!(pinned_drop(&[(0.0, 36.0)], 0, (20.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
+        assert_eq!(pinned_drop(&slots, 0, (20.0, 67.0), (40.0, 400.0), true), PinnedDrop::Reorder { gap: 2, to: 1 });
     }
 }

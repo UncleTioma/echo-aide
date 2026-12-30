@@ -23,7 +23,6 @@ pub mod drop_target;
 pub mod exec;
 pub mod first_install;
 pub mod focus;
-pub mod save_dialog;
 pub mod icons;
 #[cfg(windows)]
 pub mod install;
@@ -36,13 +35,14 @@ pub mod modifiers;
 #[cfg(windows)]
 pub mod monitors;
 pub mod msgwin;
-pub mod quiet;
 #[cfg(windows)]
 pub mod notify;
 #[cfg(windows)]
 pub mod overlay;
 #[cfg(windows)]
 pub mod quick;
+pub mod quiet;
+pub mod save_dialog;
 pub mod scan;
 pub mod taskbar;
 pub mod timefmt;
@@ -52,36 +52,36 @@ pub mod update;
 pub mod windows;
 
 #[cfg(windows)]
-pub mod keys;
-#[cfg(windows)]
-pub mod volume_keys;
-#[cfg(windows)]
-pub mod launcher;
-#[cfg(windows)]
-pub mod screen;
-#[cfg(windows)]
-pub mod system_look;
-pub mod system_widgets;
-#[cfg(windows)]
-pub mod signature;
-pub mod uia;
-pub mod tray;
-pub mod thumbs;
-#[cfg(windows)]
-pub mod tray_icon;
-#[cfg(windows)]
-pub mod jumplist;
-pub mod callwatch;
-#[cfg(windows)]
 pub mod background;
 #[cfg(windows)]
 pub mod bar_buttons;
+pub mod callwatch;
 #[cfg(windows)]
 pub mod hardware;
+#[cfg(windows)]
+pub mod jumplist;
+#[cfg(windows)]
+pub mod keys;
+#[cfg(windows)]
+pub mod launcher;
 pub mod media;
 #[cfg(windows)]
-pub mod proxy;
-#[cfg(windows)]
 pub mod net_facts;
+#[cfg(windows)]
+pub mod proxy;
 pub mod recycle_bin;
+#[cfg(windows)]
+pub mod screen;
+#[cfg(windows)]
+pub mod signature;
+#[cfg(windows)]
+pub mod system_look;
+pub mod system_widgets;
+pub mod thumbs;
+pub mod tray;
+#[cfg(windows)]
+pub mod tray_icon;
+pub mod uia;
+#[cfg(windows)]
+pub mod volume_keys;
 pub mod workstation;

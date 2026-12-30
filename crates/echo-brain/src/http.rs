@@ -280,7 +280,8 @@ impl HttpClient {
         let at = format!("{}:{}", proxy.host(), proxy.port());
         let mut kept = self.proxied.lock().unwrap_or_else(|e| e.into_inner());
         if kept.as_ref().is_none_or(|(p, _)| *p != proxy) {
-            *kept = Some((proxy.clone(), Self::agent(&self.cfg, &self.token, &self.opened, self.stoppable, Some(proxy))));
+            *kept =
+                Some((proxy.clone(), Self::agent(&self.cfg, &self.token, &self.opened, self.stoppable, Some(proxy))));
         }
         let agent = kept.as_ref().map_or(&self.agent, |(_, agent)| agent).clone();
         Ok((agent, Some(at)))
@@ -433,11 +434,8 @@ impl HttpClient {
             .and_then(|v| v.strip_prefix("bytes "))
             .and_then(|v| v.split('-').next())
             .and_then(|v| v.trim().parse().ok());
-        let content_length = resp
-            .headers()
-            .get("content-length")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.trim().parse().ok());
+        let content_length =
+            resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse().ok());
         Ok((status, start, content_length, Box::new(resp.into_body().into_reader())))
     }
 
@@ -502,7 +500,9 @@ impl HttpClient {
                 ureq::Error::Timeout(ureq::Timeout::Connect) => Some("it does not answer".to_string()),
                 ureq::Error::ConnectProxyFailed(why) => Some(why.clone()),
                 ureq::Error::HostNotFound => Some("its name is not found".into()),
-                ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => Some("it is not running".into()),
+                ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => {
+                    Some("it is not running".into())
+                }
                 _ => None,
             };
             if let Some(why) = why {

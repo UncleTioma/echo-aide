@@ -185,11 +185,8 @@ impl AliasesPanel {
 
     pub fn open_row_menu(&mut self, index: usize, rel_at: Point) {
         if index < self.workflows.len() {
-            self.row_menu = Some(RowMenuState {
-                index,
-                rel_at,
-                menu: MenuState { open: Vec::new(), highlight: Some(0) },
-            });
+            self.row_menu =
+                Some(RowMenuState { index, rel_at, menu: MenuState { open: Vec::new(), highlight: Some(0) } });
         }
     }
 
@@ -386,7 +383,14 @@ impl AliasesPanel {
         }
     }
 
-    pub(crate) fn draw_icon<A: Clone>(&self, ui: &mut Ui<'_, A>, icon: &str, r: Rect, size: f32, color: echo_ui::Color) {
+    pub(crate) fn draw_icon<A: Clone>(
+        &self,
+        ui: &mut Ui<'_, A>,
+        icon: &str,
+        r: Rect,
+        size: f32,
+        color: echo_ui::Color,
+    ) {
         if let Some(id) = self.custom_icons.get(icon) {
             let box_ = Rect::new(r.x + (r.w - size) / 2.0, r.y + (r.h - size) / 2.0, size, size);
             ui.clip(box_, 4.0, |ui| ui.image(*id, box_));
@@ -413,7 +417,9 @@ impl AliasesPanel {
                 None
             }
             MenuOutcome::Close => Some(None),
-            MenuOutcome::Activate(_) => Some(style::row_menu_action(state.menu.highlight).map(|act| (state.index, act))),
+            MenuOutcome::Activate(_) => {
+                Some(style::row_menu_action(state.menu.highlight).map(|act| (state.index, act)))
+            }
         }
     }
 }
@@ -429,7 +435,12 @@ pub fn sample_panel(mode: FormMode) -> AliasesPanel {
         id: "wf_sample".into(),
         name: if language() == Language::Uk { "Робочий режим" } else { "Work mode" }.into(),
         alias: "work".into(),
-        description: if language() == Language::Uk { "IDE, браузер і термінал" } else { "IDE, browser and terminal" }.into(),
+        description: if language() == Language::Uk {
+            "IDE, браузер і термінал"
+        } else {
+            "IDE, browser and terminal"
+        }
+        .into(),
         icon: "rocket".into(),
         project_path: r"D:\Code\site".into(),
         steps: vec![
@@ -439,12 +450,7 @@ pub fn sample_panel(mode: FormMode) -> AliasesPanel {
                 working_dir: r"D:\Code\site".into(),
                 ..Default::default()
             },
-            WorkflowStep {
-                kind: StepType::App,
-                target: "code".into(),
-                delay_ms: 500,
-                ..Default::default()
-            },
+            WorkflowStep { kind: StepType::App, target: "code".into(), delay_ms: 500, ..Default::default() },
         ],
         ..Default::default()
     };

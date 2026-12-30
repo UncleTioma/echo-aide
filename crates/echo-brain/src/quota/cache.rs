@@ -75,7 +75,8 @@ impl QuotaCache {
                     if cancel.is_cancelled() {
                         return cancelled_snap();
                     }
-                    let (next, _) = entry.cv.wait_timeout(guard, Duration::from_millis(20)).unwrap_or_else(|e| e.into_inner());
+                    let (next, _) =
+                        entry.cv.wait_timeout(guard, Duration::from_millis(20)).unwrap_or_else(|e| e.into_inner());
                     guard = next;
                 }
                 // A concurrent fetch already produced a fresh snapshot.

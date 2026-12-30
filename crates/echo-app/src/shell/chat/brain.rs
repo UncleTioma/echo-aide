@@ -297,7 +297,11 @@ pub(crate) fn chain(
             ProviderClient::new(tap, provider::model_of(s, name)).with_history_limit(s.chat_history_limit)
         };
         Arc::new(Link {
-            inner: if commands && name != "claude_code" { client.with_commands(user::active().clone()) } else { client },
+            inner: if commands && name != "claude_code" {
+                client.with_commands(user::active().clone())
+            } else {
+                client
+            },
             name: name.to_string(),
             mask: (s.privacy_anonymize && cloud_provider(name)).then(|| masker.clone()),
             documents,

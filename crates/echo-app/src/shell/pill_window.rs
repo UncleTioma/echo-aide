@@ -41,9 +41,9 @@ use windows_numerics::Vector2;
 use super::{
     canvas::{replay, MeasuredCanvas, PainterCanvas},
     pill_brain::{lang_code, Job, PillWorker, Reply},
-    widgets::{self, Runner, TimerRequest},
     pill_view::{self, Msg},
     spotlight::{self as textwin, WindowEvent},
+    widgets::{self, Runner, TimerRequest},
 };
 
 /// Text handed to the chat window.
@@ -392,9 +392,9 @@ impl PillWindow {
 
     fn show_voice(&mut self, gfx: &Gfx, theme: &Theme, anchor: Option<Anchor>) -> Result<()> {
         // Without a bar there is nowhere to show it; the reply is still spoken.
-        let moved = anchor.filter(|_| self.voice.is_some()).map(|a| {
-            (a, layout::place(a.pill, a.card, a.area, a.dock, a.scale))
-        });
+        let moved = anchor
+            .filter(|_| self.voice.is_some())
+            .map(|a| (a, layout::place(a.pill, a.card, a.area, a.dock, a.scale)));
         if let Some((anchor, placement)) = moved.filter(|(_, p)| self.window.is_none() || self.placement != Some(*p)) {
             if self.window.is_none() {
                 self.window = Some(Window::new(gfx, theme, anchor.scale)?);
@@ -1152,7 +1152,8 @@ impl PillWindow {
             if panel_input.wheel.y != 0.0 {
                 if let Some(card) = &shown {
                     let overflow = (super::widgets::view::height(card) + HEADER_H + 16.0 - max_h).max(0.0);
-                    live.widget_scroll = (live.widget_scroll - panel_input.wheel.y * pill_view::ROW_H).clamp(0.0, overflow);
+                    live.widget_scroll =
+                        (live.widget_scroll - panel_input.wheel.y * pill_view::ROW_H).clamp(0.0, overflow);
                 } else {
                     live.answer.wheel(panel_input.wheel.y * pill_view::ROW_H);
                 }
@@ -1210,9 +1211,11 @@ impl PillWindow {
         });
         let shown = super::uia_surfaces::PillShown {
             voice: self.voice.as_ref(),
-            answer: self.live.as_ref().filter(|_| show_answer).map(|l| {
-                (l.answer.prompt.as_str(), l.answer.text(), l.answer.status() == Status::Streaming)
-            }),
+            answer: self
+                .live
+                .as_ref()
+                .filter(|_| show_answer)
+                .map(|l| (l.answer.prompt.as_str(), l.answer.text(), l.answer.status() == Status::Streaming)),
             items: self.input.list(),
             selected: self.input.selected(),
             arrowed: self.arrowed,

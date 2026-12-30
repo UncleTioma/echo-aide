@@ -37,11 +37,30 @@ pub(crate) struct WrappedLine {
 
 #[derive(Clone, Debug)]
 enum Atom {
-    Space { style: InlineStyle, text_style: TextStyle, width: f32 },
-    Run { text: String, style: InlineStyle, text_style: TextStyle, width: f32, pad_x: f32 },
-    Image { alt: String, url: String, width: f32, height: f32, text_style: TextStyle },
+    Space {
+        style: InlineStyle,
+        text_style: TextStyle,
+        width: f32,
+    },
+    Run {
+        text: String,
+        style: InlineStyle,
+        text_style: TextStyle,
+        width: f32,
+        pad_x: f32,
+    },
+    Image {
+        alt: String,
+        url: String,
+        width: f32,
+        height: f32,
+        text_style: TextStyle,
+    },
     Break,
-    Math { math: MathBox, display: bool },
+    Math {
+        math: MathBox,
+        display: bool,
+    },
     /// Ends the line if anything is on it.
     Flush,
 }
@@ -192,7 +211,16 @@ impl LineBuilder {
         // Segoe UI: the baseline is about 1.08 em below the top of a centred line.
         let text_ascent = (LINE_GAP * 0.5 + text_size * 1.08).min(base_height);
         let parts = Vec::new();
-        Self { parts, x: 0.0, height: base_height, base_height, pending_space: None, text_ascent, math: None, center: false }
+        Self {
+            parts,
+            x: 0.0,
+            height: base_height,
+            base_height,
+            pending_space: None,
+            text_ascent,
+            math: None,
+            center: false,
+        }
     }
 
     fn push_math(&mut self, math: MathBox, display: bool) {

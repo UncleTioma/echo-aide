@@ -7,9 +7,9 @@ pub mod sample;
 pub mod sudoku;
 pub mod view;
 
-pub use run::{Runner, TimerRequest};
 #[cfg(test)]
 pub use run::Backend;
+pub use run::{Runner, TimerRequest};
 
 use echo_core::i18n::tr;
 use echo_core::slash::Action;

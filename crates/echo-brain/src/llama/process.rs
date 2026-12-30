@@ -156,10 +156,8 @@ pub fn build_args(model_path: &Path, port: u16, api_key: Option<&str>, cache_ram
 pub fn pick_free_port() -> Result<u16, LlamaError> {
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .map_err(|e| LlamaError::Io(format!("failed to bind ephemeral port: {e}")))?;
-    let port = listener
-        .local_addr()
-        .map_err(|e| LlamaError::Io(format!("failed to inspect ephemeral port: {e}")))?
-        .port();
+    let port =
+        listener.local_addr().map_err(|e| LlamaError::Io(format!("failed to inspect ephemeral port: {e}")))?.port();
     Ok(port)
 }
 
@@ -213,10 +211,7 @@ pub fn prepare_llama_port_with_timeouts(
     }
 
     processes.terminate(&owner).map_err(|e| {
-        LlamaError::Io(tr_args(
-            "Failed to terminate orphaned llama-server: {err}",
-            &[("err", &e.to_string())],
-        ))
+        LlamaError::Io(tr_args("Failed to terminate orphaned llama-server: {err}", &[("err", &e.to_string())]))
     })?;
 
     let deadline = Instant::now() + release_timeout;

@@ -39,13 +39,7 @@ pub struct Selection {
 
 /// Drag over a markdown answer selects; a plain click clears. Runs before the answer is
 /// painted so that links and copy buttons stay on top.
-fn select_drag(
-    ui: &mut Ui<'_, Msg>,
-    md: &Markdown,
-    key: &str,
-    area: Rect,
-    selection: &mut Option<Selection>,
-) {
+fn select_drag(ui: &mut Ui<'_, Msg>, md: &Markdown, key: &str, area: Rect, selection: &mut Option<Selection>) {
     let id = ui.make_id("select");
     let mut spec: Spec<Msg> = Spec::new(Role::Pane, "");
     spec.draggable = true;
@@ -183,15 +177,8 @@ impl ChatView {
                         paint_user(ui, m, item, area, &time);
                     } else {
                         let flags = (data.streaming && last, data.can_continue && last);
-                        again |= paint_answer(
-                            ui,
-                            data,
-                            m,
-                            item,
-                            area,
-                            flags,
-                            (&time, &key, selection, news_states, rect),
-                        );
+                        again |=
+                            paint_answer(ui, data, m, item, area, flags, (&time, &key, selection, news_states, rect));
                     }
                 });
             }
@@ -269,11 +256,18 @@ impl ChatView {
                 let item = EXAMPLE_PROMPTS[(self.ideas + i) % EXAMPLE_PROMPTS.len()];
                 let r =
                     Rect::new(x + (i % prompt_cols) as f32 * (pw + 6.0), y + (i / prompt_cols) as f32 * 39.0, pw, 33.0);
-                let hit = style::hit(ui, item.label_key, r, tr(item.label_key), Msg::Prompt(tr(item.prompt_key).to_owned()));
+                let hit =
+                    style::hit(ui, item.label_key, r, tr(item.label_key), Msg::Prompt(tr(item.prompt_key).to_owned()));
                 ui.fill(r, 12.0, p.tint(if hit.hovered { 0.08 } else { 0.03 }));
                 ui.stroke(r, 12.0, 1.0, p.tint(if hit.hovered { 0.15 } else { 0.05 }));
                 style::glyph(ui, prompt_glyph(item.icon), Point::new(r.x + 15.0, r.center().y), 14.0, hex(item.color));
-                style::label(ui, tr(item.label_key), Rect::new(r.x + 30.0, r.y, r.w - 38.0, r.h), text(11.0, 500), p.ink3);
+                style::label(
+                    ui,
+                    tr(item.label_key),
+                    Rect::new(r.x + 30.0, r.y, r.w - 38.0, r.h),
+                    text(11.0, 500),
+                    p.ink3,
+                );
                 style::focus_ring(ui, &hit, 12.0);
             }
         });

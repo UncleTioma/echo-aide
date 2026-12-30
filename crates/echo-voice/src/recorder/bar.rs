@@ -11,9 +11,7 @@ impl RecorderService {
             if m.status == Status::Transcribing {
                 let replace = match &final_meta {
                     None => true,
-                    Some(cur) => {
-                        m.started_at < cur.started_at || (m.started_at == cur.started_at && m.id < cur.id)
-                    }
+                    Some(cur) => m.started_at < cur.started_at || (m.started_at == cur.started_at && m.id < cur.id),
                 };
                 if replace {
                     final_meta = Some(m.clone());

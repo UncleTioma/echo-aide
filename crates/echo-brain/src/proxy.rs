@@ -19,7 +19,9 @@ pub(crate) fn find(uri: &Uri) -> Result<Option<Proxy>, HttpError> {
     let Some(fixed) = user.fixed else {
         if user.script {
             static SCRIPT: Once = Once::new();
-            SCRIPT.call_once(|| echo_platform::warn!("the proxy setup script of Windows is not used: connecting directly"));
+            SCRIPT.call_once(|| {
+                echo_platform::warn!("the proxy setup script of Windows is not used: connecting directly")
+            });
         }
         return Ok(None);
     };
@@ -64,7 +66,9 @@ mod tests {
 
     #[test]
     fn local_servers_are_reached_directly() {
-        for url in ["http://127.0.0.1:11434/api", "http://localhost:1234/v1", "http://192.168.0.7:11434", "http://[::1]:8080/"] {
+        for url in
+            ["http://127.0.0.1:11434/api", "http://localhost:1234/v1", "http://192.168.0.7:11434", "http://[::1]:8080/"]
+        {
             assert_eq!(find(&url.parse().unwrap()), Ok(None), "{url}");
         }
     }

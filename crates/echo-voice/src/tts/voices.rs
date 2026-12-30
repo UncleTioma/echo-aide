@@ -64,12 +64,7 @@ pub fn voice_download_info(voice_id: &str) -> Option<VoiceDownloadSpec> {
     let id = normalize_voice_id(voice_id);
     let (id, subdir) = VOICE_SUBDIRS.iter().copied().find(|(v, _)| *v == id)?;
     let base = format!("https://huggingface.co/rhasspy/piper-voices/resolve/main/{subdir}/{id}");
-    Some(VoiceDownloadSpec {
-        id,
-        subdir,
-        onnx_url: format!("{base}.onnx"),
-        json_url: format!("{base}.onnx.json"),
-    })
+    Some(VoiceDownloadSpec { id, subdir, onnx_url: format!("{base}.onnx"), json_url: format!("{base}.onnx.json") })
 }
 
 #[derive(Debug, Clone, Default)]

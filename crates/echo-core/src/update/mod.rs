@@ -73,11 +73,7 @@ impl Updater {
         // "min_version" is ignored, as in the old Echo.
         let available = is_newer_version(&manifest.version, current_version);
 
-        Ok(UpdateInfo {
-            available,
-            current_version: current_version.to_string(),
-            manifest: Some(manifest),
-        })
+        Ok(UpdateInfo { available, current_version: current_version.to_string(), manifest: Some(manifest) })
     }
 
     pub fn download_and_verify(
@@ -96,8 +92,7 @@ impl Updater {
             return Err(UpdateError::Cancelled);
         }
 
-        fs::create_dir_all(temp_dir)
-            .map_err(|e| UpdateError::Io(format!("failed to create temp directory: {e}")))?;
+        fs::create_dir_all(temp_dir).map_err(|e| UpdateError::Io(format!("failed to create temp directory: {e}")))?;
 
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let temp_path = temp_dir.join(make_temp_filename(&manifest.version, nanos));
@@ -124,11 +119,7 @@ impl Updater {
                         .filter(|&n| n > 0)
                         .or((manifest.size_bytes > 0).then_some(manifest.size_bytes))
                         .unwrap_or(0);
-                    let pct = if total > 0 {
-                        ((downloaded as f64 / total as f64) * 100.0).min(100.0)
-                    } else {
-                        0.0
-                    };
+                    let pct = if total > 0 { ((downloaded as f64 / total as f64) * 100.0).min(100.0) } else { 0.0 };
                     let elapsed = started.elapsed().as_secs_f64();
                     let speed = if elapsed > 0.0 { (downloaded as f64 / elapsed) as u64 } else { 0 };
                     on_progress(UpdateProgress {

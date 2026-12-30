@@ -21,7 +21,7 @@ use echo_brain::{http::CancelToken, llama::LOCAL_MODEL_ID, privacy::HttpTranspor
 use echo_core::{
     chat::ChatMessage,
     i18n::tr,
-    privacy::{self, detect_local, store, Engine, Endpoint, LocalConfig, MaskedResult, ModelError},
+    privacy::{self, detect_local, store, Endpoint, Engine, LocalConfig, MaskedResult, ModelError},
     settings::Settings,
 };
 use echo_platform::warn;
@@ -295,7 +295,8 @@ fn model_config(s: &Settings) -> (LocalConfig, Option<Arc<echo_brain::llama::Lla
         match provider::local_server(s) {
             Ok(server) => {
                 // The real address comes with the lease; this one only passes validation.
-                config.local = Endpoint { url: "http://127.0.0.1".into(), model: LOCAL_MODEL_ID.into(), ..Default::default() };
+                config.local =
+                    Endpoint { url: "http://127.0.0.1".into(), model: LOCAL_MODEL_ID.into(), ..Default::default() };
                 builtin = Some(server);
             }
             Err(reason) => config.local.unavailable_reason = Some(reason.replace('\n', "; ")),

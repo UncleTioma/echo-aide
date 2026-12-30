@@ -727,7 +727,11 @@ fn the_wizard_window_is_only_its_page() {
             GetWindowRect(hwnd, &mut window).unwrap();
             GetClientRect(hwnd, &mut client).unwrap();
         }
-        ((window.left, window.top), (window.right - window.left, window.bottom - window.top), (client.right, client.bottom))
+        (
+            (window.left, window.top),
+            (window.right - window.left, window.bottom - window.top),
+            (client.right, client.bottom),
+        )
     };
     let expected = |host: &Host<WizardPage>, scale: f32| {
         let (w, h) = host.page.size();
@@ -744,9 +748,8 @@ fn the_wizard_window_is_only_its_page() {
         unsafe { SendMessageW(hwnd, msg, Some(WPARAM(wp)), Some(LPARAM(lp))) }.0
     };
     let point = |x: i32, y: i32| ((y << 16) | (x & 0xffff)) as isize;
-    let test = |x: f32, y: f32| {
-        send(WM_NCHITTEST, 0, point(at.0 + (x * scale) as i32, at.1 + (y * scale) as i32)) as u32
-    };
+    let test =
+        |x: f32, y: f32| send(WM_NCHITTEST, 0, point(at.0 + (x * scale) as i32, at.1 + (y * scale) as i32)) as u32;
     let (w, h) = host.page.size();
     assert_eq!(test(2.0, 2.0), HTCAPTION, "dragged by the very corner, not sized");
     assert_eq!(test(w / 2.0, 60.0), HTCAPTION);

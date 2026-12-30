@@ -253,7 +253,14 @@ pub(super) fn tinted_button<A: Clone>(
     r.clicked
 }
 
-pub(super) fn toggle_switch<A: Clone>(ui: &mut Ui<'_, A>, k: &Look, track: Rect, label: &str, on: bool, noop: &A) -> bool {
+pub(super) fn toggle_switch<A: Clone>(
+    ui: &mut Ui<'_, A>,
+    k: &Look,
+    track: Rect,
+    label: &str,
+    on: bool,
+    noop: &A,
+) -> bool {
     let id = ui.make_id(label);
     let mut spec = Spec::clickable(Role::Switch, label, noop.clone());
     spec.checked = Some(on);
@@ -265,7 +272,14 @@ pub(super) fn toggle_switch<A: Clone>(ui: &mut Ui<'_, A>, k: &Look, track: Rect,
     r.clicked
 }
 
-pub(super) fn status_chip<A: Clone>(ui: &mut Ui<'_, A>, k: &Look, right_x: f32, cy: f32, tone: Tone, text: &str) -> f32 {
+pub(super) fn status_chip<A: Clone>(
+    ui: &mut Ui<'_, A>,
+    k: &Look,
+    right_x: f32,
+    cy: f32,
+    tone: Tone,
+    text: &str,
+) -> f32 {
     let st = style_of(11.0);
     let tw = ui.measure(text, &st).x.ceil();
     let w = tw + 28.0;

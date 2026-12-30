@@ -12,23 +12,22 @@ use windows::Win32::System::Variant::{VARIANT, VT_I4};
 use windows::Win32::UI::Accessibility::{
     IRawElementProviderFragment, IRawElementProviderFragmentRoot, IRawElementProviderFragmentRoot_Impl,
     IRawElementProviderFragment_Impl, IRawElementProviderSimple, IRawElementProviderSimple_Impl, NavigateDirection,
-    NavigateDirection_FirstChild, NavigateDirection_LastChild, NavigateDirection_NextSibling,
-    NavigateDirection_Parent, NavigateDirection_PreviousSibling, ProviderOptions, ProviderOptions_ServerSideProvider,
-    UiaAppendRuntimeId, UiaHostProviderFromHwnd, UiaRect, UIA_AutomationIdPropertyId, UIA_ButtonControlTypeId,
-    UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId, UIA_ControlTypePropertyId, UIA_EditControlTypeId,
-    UIA_HyperlinkControlTypeId,
-    UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_ExpandCollapsePatternId, UIA_FrameworkIdPropertyId,
-    UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId, UIA_ImageControlTypeId, UIA_InvokePatternId,
-    UIA_IsContentElementPropertyId, UIA_IsControlElementPropertyId, UIA_IsDialogPropertyId, UIA_IsEnabledPropertyId,
-    UIA_IsKeyboardFocusablePropertyId, UIA_IsOffscreenPropertyId, UIA_IsPasswordPropertyId, UIA_ListControlTypeId, UIA_ListItemControlTypeId,
-    UIA_MenuControlTypeId, UIA_MenuItemControlTypeId, UIA_NamePropertyId, UIA_PaneControlTypeId,
-    UIA_ProcessIdPropertyId, UIA_ProgressBarControlTypeId, UIA_RadioButtonControlTypeId, UIA_RangeValueIsReadOnlyPropertyId,
+    NavigateDirection_FirstChild, NavigateDirection_LastChild, NavigateDirection_NextSibling, NavigateDirection_Parent,
+    NavigateDirection_PreviousSibling, ProviderOptions, ProviderOptions_ServerSideProvider, UIA_AutomationIdPropertyId,
+    UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId, UIA_ControlTypePropertyId,
+    UIA_EditControlTypeId, UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_ExpandCollapsePatternId,
+    UIA_FrameworkIdPropertyId, UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId, UIA_HyperlinkControlTypeId,
+    UIA_ImageControlTypeId, UIA_InvokePatternId, UIA_IsContentElementPropertyId, UIA_IsControlElementPropertyId,
+    UIA_IsDialogPropertyId, UIA_IsEnabledPropertyId, UIA_IsKeyboardFocusablePropertyId, UIA_IsOffscreenPropertyId,
+    UIA_IsPasswordPropertyId, UIA_ListControlTypeId, UIA_ListItemControlTypeId, UIA_MenuControlTypeId,
+    UIA_MenuItemControlTypeId, UIA_NamePropertyId, UIA_PaneControlTypeId, UIA_ProcessIdPropertyId,
+    UIA_ProgressBarControlTypeId, UIA_RadioButtonControlTypeId, UIA_RangeValueIsReadOnlyPropertyId,
     UIA_RangeValueMaximumPropertyId, UIA_RangeValueMinimumPropertyId, UIA_RangeValuePatternId,
     UIA_RangeValueValuePropertyId, UIA_ScrollPatternId, UIA_SelectionItemIsSelectedPropertyId,
     UIA_SelectionItemPatternId, UIA_SliderControlTypeId, UIA_TabControlTypeId, UIA_TabItemControlTypeId,
     UIA_TextControlTypeId, UIA_TogglePatternId, UIA_ToggleToggleStatePropertyId, UIA_ToolTipControlTypeId,
-    UIA_ValueIsReadOnlyPropertyId, UIA_ValuePatternId, UIA_ValueValuePropertyId, UIA_CONTROLTYPE_ID,
-    UIA_PATTERN_ID, UIA_PROPERTY_ID,
+    UIA_ValueIsReadOnlyPropertyId, UIA_ValuePatternId, UIA_ValueValuePropertyId, UiaAppendRuntimeId,
+    UiaHostProviderFromHwnd, UiaRect, UIA_CONTROLTYPE_ID, UIA_PATTERN_ID, UIA_PROPERTY_ID,
 };
 
 use super::patterns::{
@@ -99,7 +98,11 @@ fn control_type(tree: &A11yTree, item: &A11yItem) -> UIA_CONTROLTYPE_ID {
         Role::Link => UIA_HyperlinkControlTypeId,
         Role::Group => {
             let has_tabs = item.children.iter().any(|&c| tree.nodes[c].role == Role::Tab);
-            if has_tabs { UIA_TabControlTypeId } else { UIA_GroupControlTypeId }
+            if has_tabs {
+                UIA_TabControlTypeId
+            } else {
+                UIA_GroupControlTypeId
+            }
         }
         Role::List => UIA_ListControlTypeId,
         Role::ListItem => UIA_ListItemControlTypeId,
@@ -183,9 +186,7 @@ fn property_value(tree: &A11yTree, item: &A11yItem, propertyid: UIA_PROPERTY_ID)
         p if p == UIA_ValueValuePropertyId && item.supports_value() => {
             Ok(VARIANT::from(BSTR::from(item.value.as_deref().unwrap_or(""))))
         }
-        p if p == UIA_ValueIsReadOnlyPropertyId && item.supports_value() => {
-            Ok(VARIANT::from(item.is_value_readonly()))
-        }
+        p if p == UIA_ValueIsReadOnlyPropertyId && item.supports_value() => Ok(VARIANT::from(item.is_value_readonly())),
         p if p == UIA_RangeValueValuePropertyId => {
             if let Some((_, _, now)) = item.range {
                 Ok(VARIANT::from(f64::from(now)))

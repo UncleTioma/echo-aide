@@ -432,7 +432,10 @@ mod tests {
         assert_eq!(bar.held, Held::Unsure(0));
         shell.calls.clear();
         assert!(bar.run(PLACE, &mut shell).is_some());
-        assert_eq!((bar.held, shell.calls.as_slice()), (Held::Yes, &["remove", "new", "query", "set 1000,1080"].map(String::from)[..]));
+        assert_eq!(
+            (bar.held, shell.calls.as_slice()),
+            (Held::Yes, &["remove", "new", "query", "set 1000,1080"].map(String::from)[..])
+        );
         bar.run(Cmd::Remove, &mut shell);
         assert!(!shell.known, "the strip is given back");
     }

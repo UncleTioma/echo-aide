@@ -14,7 +14,7 @@ use windows::core::{implement, Interface, Ref, Result, PCWSTR};
 use windows::Win32::Foundation::{HWND, POINTL, S_OK};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Com::Marshal::CoMarshalInterThreadInterfaceInStream;
-use windows::Win32::System::Com::StructuredStorage::{CoGetInterfaceAndReleaseStream, StgCreateDocfile, IStorage};
+use windows::Win32::System::Com::StructuredStorage::{CoGetInterfaceAndReleaseStream, IStorage, StgCreateDocfile};
 use windows::Win32::System::Com::{
     IDataObject, IStream, FORMATETC, STGM_CREATE, STGM_READWRITE, STGM_SHARE_EXCLUSIVE, TYMED_HGLOBAL, TYMED_ISTORAGE,
     TYMED_ISTREAM,
@@ -42,10 +42,17 @@ const FORMATS: [Format; 7] =
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Over {
     /// The answer says whether there is a place to drop at this point.
-    At { x: i32, y: i32 },
+    At {
+        x: i32,
+        y: i32,
+    },
     Leave,
     /// `own`: entries of our own popup came back; nothing was put on the shelf for them.
-    Dropped { x: i32, y: i32, own: bool },
+    Dropped {
+        x: i32,
+        y: i32,
+        own: bool,
+    },
 }
 
 /// Formats copied out of a drag, readable after it ended.
@@ -156,15 +163,11 @@ fn save_contents(data: &IDataObject, index: usize, to: &Path, left: &mut u64) ->
                     })
             }
             // A mail dragged out of Outlook.
-            t if t == TYMED_ISTORAGE.0 as u32 => {
-                (*medium.u.pstg).as_ref().is_some_and(|s: &IStorage| {
-                    let path = wide(&to.to_string_lossy());
-                    let mode = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
-                    StgCreateDocfile(PCWSTR(path.as_ptr()), mode, None)
-                        .and_then(|out| s.CopyTo(None, None, &out))
-                        .is_ok()
-                })
-            }
+            t if t == TYMED_ISTORAGE.0 as u32 => (*medium.u.pstg).as_ref().is_some_and(|s: &IStorage| {
+                let path = wide(&to.to_string_lossy());
+                let mode = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
+                StgCreateDocfile(PCWSTR(path.as_ptr()), mode, None).and_then(|out| s.CopyTo(None, None, &out)).is_ok()
+            }),
             _ => false,
         };
         ReleaseStgMedium(&mut medium);
@@ -249,7 +252,9 @@ fn only_a_shortcut(names: &[(String, bool)], has_text: bool) -> bool {
 
 fn take(data: &IDataObject, dropped: &Dropped) {
     let source = String::new();
-    if let Some(raw) = offers(data, Format::Files.id()).then(|| memory(data, &memory_format(Format::Files.id()))).flatten() {
+    if let Some(raw) =
+        offers(data, Format::Files.id()).then(|| memory(data, &memory_format(Format::Files.id()))).flatten()
+    {
         let paths = parse_dropfiles(&raw).unwrap_or_default();
         if !paths.is_empty() {
             return match adopt(paths, &std::env::temp_dir(), &new_folder(&dropped.files_dir)) {

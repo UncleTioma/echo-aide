@@ -101,12 +101,7 @@ pub fn list_recent_recordings(dir: &Path, limit: usize) -> Result<Vec<RecentReco
     }
     Ok(metas
         .into_iter()
-        .map(|m| RecentRecording {
-            id: m.id,
-            title: m.title,
-            duration_ms: m.duration_ms,
-            status: m.status,
-        })
+        .map(|m| RecentRecording { id: m.id, title: m.title, duration_ms: m.duration_ms, status: m.status })
         .collect())
 }
 

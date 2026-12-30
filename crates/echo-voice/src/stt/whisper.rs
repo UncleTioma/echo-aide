@@ -9,7 +9,7 @@ use crate::wav::{encode_wav_f32_mono, read_wav};
 use super::batch::batch_files;
 use super::primer::{speech_duration_ms_i16, trim_to_speech};
 use super::process::{CancelToken, ProcessRunner, ProcessSpec, SystemProcessRunner, DEFAULT_STT_TIMEOUT};
-use super::{SttEngine, SttError, TempWavFile, BatchTranscriber};
+use super::{BatchTranscriber, SttEngine, SttError, TempWavFile};
 
 #[derive(Clone)]
 pub struct WhisperCliStt {
@@ -232,9 +232,8 @@ impl SttEngine for WhisperCliStt {
         let wav_bytes = encode_wav_f32_mono(&trimmed, 16_000);
         let tmp = TempWavFile::create("echo_whisper", &wav_bytes)?;
         let args = self.single_args(tmp.path());
-        let output = self
-            .runner
-            .run(&ProcessSpec { program: &self.cli_path, args: &args, timeout: self.timeout, cancel })?;
+        let output =
+            self.runner.run(&ProcessSpec { program: &self.cli_path, args: &args, timeout: self.timeout, cancel })?;
         if cancel.is_cancelled() {
             return Err(SttError::Cancelled);
         }
@@ -354,7 +353,8 @@ mod tests {
 
     #[test]
     fn whisper_output_cleaning() {
-        let raw = "[00:00.000 --> 00:02.500]  [музика] Привіт, світе! (сміх) <|endoftext|> \n[00:02 --> 00:04] Як справи?";
+        let raw =
+            "[00:00.000 --> 00:02.500]  [музика] Привіт, світе! (сміх) <|endoftext|> \n[00:02 --> 00:04] Як справи?";
         assert_eq!(clean_whisper_output(raw), "Привіт, світе!   \n Як справи?");
         assert_eq!(clean_whisper_output("[unclosed (tag <ok>"), "[unclosed (tag");
     }

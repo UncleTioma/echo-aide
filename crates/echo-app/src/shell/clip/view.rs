@@ -195,7 +195,11 @@ pub fn fit(room: Point) -> Point {
 
 pub fn time_text(at: i64, now: i64) -> String {
     let ((month, day, hour, minute), today) = echo_platform::clip::service::local_clock(at, now);
-    if today { format!("{hour}:{minute:02}") } else { format!("{day}.{month:02} {hour}:{minute:02}") }
+    if today {
+        format!("{hour}:{minute:02}")
+    } else {
+        format!("{day}.{month:02} {hour}:{minute:02}")
+    }
 }
 
 /// "now", "5 min", "3 h", then the date.
@@ -292,7 +296,8 @@ impl State {
         if down {
             self.reveal();
         }
-        let shown = self.current.as_ref().filter(|(e, _)| self.selection.len() == 1 && !matches!(e.kind(), Kind::Color(_)));
+        let shown =
+            self.current.as_ref().filter(|(e, _)| self.selection.len() == 1 && !matches!(e.kind(), Kind::Color(_)));
         self.text.show(shown.and_then(|(e, _)| match &e.body {
             Body::Text { text, more } => Some((e.key(), text.as_str(), *more)),
             _ => None,
@@ -336,7 +341,11 @@ impl State {
 
     /// There is a line above the list.
     fn banded(&self) -> bool {
-        if self.on { self.hint.is_some() } else { !self.explains() }
+        if self.on {
+            self.hint.is_some()
+        } else {
+            !self.explains()
+        }
     }
 
     pub fn lay(&self) -> Lay {
@@ -690,7 +699,14 @@ fn list_row(ui: &mut Ui<'_, Msg>, state: &State, row: &Row, rect: Rect) {
         shelf_mark(ui, mark.right() - 13.0, mark.bottom() - 14.0);
     }
     let x = mark.right() + 13.0;
-    let right = rect.right() - if buttons { 94.0 } else if row.pinned { 34.0 } else { 10.0 };
+    let right = rect.right()
+        - if buttons {
+            94.0
+        } else if row.pinned {
+            34.0
+        } else {
+            10.0
+        };
     let title = TextStyle { weight: 500, ..t.font_body };
     let ink = if missing { t.text_faint } else { t.text_strong };
     ui.draw_text(&row.title, Rect::new(x, rect.y + 9.0, right - x, 21.0), &title, ink, plain(TextAlign::Start));
@@ -786,7 +802,8 @@ fn hint(ui: &mut Ui<'_, Msg>, state: &State) {
     let mut right = r.right() - 5.0;
     let told = state.hint.as_ref().filter(|_| state.on);
     let button = if told.is_some() { (tr("Settings"), Msg::Settings) } else { (tr("Turn on"), Msg::TurnOn) };
-    let stored = (told.is_none() && state.stored > 0).then(|| (stored_label(state), ButtonKind::Subtle, Msg::DeleteStored));
+    let stored =
+        (told.is_none() && state.stored > 0).then(|| (stored_label(state), ButtonKind::Subtle, Msg::DeleteStored));
     for (label, kind, msg) in [(button.0.to_string(), ButtonKind::Secondary, button.1)].into_iter().chain(stored) {
         let w = ui.measure(&label, &t.font_label).x + 24.0;
         right -= w;
@@ -888,7 +905,11 @@ fn card(ui: &mut Ui<'_, Msg>, state: &State, text: &mut TextView, field: Option<
     };
     let text_y = paste.y - 78.0;
     centred(ui, text_y, 22.0, &title, &t.font_title, t.text_strong);
-    let (line, ink) = if missing { (tr("The file was moved or deleted").to_string(), t.danger) } else { (facts(state, e, *place), t.text_dim) };
+    let (line, ink) = if missing {
+        (tr("The file was moved or deleted").to_string(), t.danger)
+    } else {
+        (facts(state, e, *place), t.text_dim)
+    };
     centred(ui, text_y + 23.0, 18.0, &line, &t.font_caption, ink);
     let now = state.clock.unwrap_or_else(now_ms);
     centred(ui, text_y + 41.0, 18.0, &joined(&[&e.source, &time_text(e.at, now)]), &t.font_caption, t.text_dim);
@@ -921,7 +942,9 @@ pub fn preview<A: Clone>(ui: &mut Ui<'_, A>, shown: Option<(ImageId, (u32, u32))
                 return ui.fill(area, 0.0, Color::hex(c, 1.0));
             }
             let room = (inner.h / 20.0).max(1.0) as usize;
-            for (i, line) in wrap(ui, text.trim_start_matches(['\r', '\n']), &t.font_body, inner.w, room).iter().enumerate() {
+            for (i, line) in
+                wrap(ui, text.trim_start_matches(['\r', '\n']), &t.font_body, inner.w, room).iter().enumerate()
+            {
                 let at = Rect::new(inner.x, inner.y + i as f32 * 20.0, inner.w, 20.0);
                 ui.draw_text(line, at, &t.font_body, t.text, TextOpts { ellipsis: false, ..plain(TextAlign::Start) });
             }
@@ -935,7 +958,8 @@ pub fn preview<A: Clone>(ui: &mut Ui<'_, A>, shown: Option<(ImageId, (u32, u32))
                 let at = Rect::new(inner.x + 26.0, y, inner.w - 26.0, 22.0);
                 let rest = files.len() - i;
                 let last = i + 1 == room && rest > 1;
-                let name = if last { tr_args("and {n} more", &[("n", &rest.to_string())]) } else { f.name().to_string() };
+                let name =
+                    if last { tr_args("and {n} more", &[("n", &rest.to_string())]) } else { f.name().to_string() };
                 ui.draw_text(&name, at, &t.font_body, t.text, plain(TextAlign::Start));
             }
         }
@@ -1019,7 +1043,11 @@ fn top(ui: &mut Ui<'_, Msg>, state: &mut State) -> FieldResponse {
         let widths = labels.each_ref().map(|l| ui.measure(l, &font).x.ceil() + 24.0);
         let strip_w = widths.iter().sum::<f32>() + 6.0;
         let two = w < ONE_LINE;
-        let strip = if two { Rect::new(PAD, 60.0, strip_w, 34.0) } else { Rect::new(corner(1.0).x - 10.0 - strip_w, 15.0, strip_w, 34.0) };
+        let strip = if two {
+            Rect::new(PAD, 60.0, strip_w, 34.0)
+        } else {
+            Rect::new(corner(1.0).x - 10.0 - strip_w, 15.0, strip_w, 34.0)
+        };
         let x = PAD + 44.0;
         let r = Rect::new(x, 14.0, (if two { corner(1.0).x } else { strip.x }) - 10.0 - x, 36.0);
         field = ui.text_field_after(r, 22.0, tr("Search"), &mut state.query, tr("Search"));
@@ -1213,7 +1241,13 @@ fn footer(ui: &mut Ui<'_, Msg>, state: &State) {
             x += w + 3.0;
         }
         x += 3.0;
-        ui.draw_text(label, Rect::new(x, y, label_w, FOOTER), &t.font_caption, t.text_dim, TextOpts { ellipsis: false, ..plain(TextAlign::Start) });
+        ui.draw_text(
+            label,
+            Rect::new(x, y, label_w, FOOTER),
+            &t.font_caption,
+            t.text_dim,
+            TextOpts { ellipsis: false, ..plain(TextAlign::Start) },
+        );
         x += label_w + 13.0;
     }
 }

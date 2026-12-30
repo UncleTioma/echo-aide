@@ -59,9 +59,8 @@ pub fn load_primer_with(
     if let Some(pcm) = embedded_wav.and_then(|bytes| decode_wav_mono_16k(bytes).ok()) {
         return Some(pcm);
     }
-    if let Some(pcm) = env_wav_path
-        .and_then(|path| fs::read(path).ok())
-        .and_then(|bytes| decode_wav_mono_16k(&bytes).ok())
+    if let Some(pcm) =
+        env_wav_path.and_then(|path| fs::read(path).ok()).and_then(|bytes| decode_wav_mono_16k(&bytes).ok())
     {
         return Some(pcm);
     }
@@ -160,9 +159,8 @@ pub fn build_primed_pcm(primer: &[f32], pcm: &[f32]) -> Option<(Vec<f32>, i32)> 
     out.resize(primer.len() + gap, 0.0);
     out.extend_from_slice(&pcm[start..end]);
 
-    let cutoff_cs =
-        ((primer.len() as f64 / f64::from(PRIMER_SAMPLE_RATE) + PRIMER_CUTOFF_MARGIN.as_secs_f64()) * 100.0).round()
-            as i32;
+    let cutoff_cs = ((primer.len() as f64 / f64::from(PRIMER_SAMPLE_RATE) + PRIMER_CUTOFF_MARGIN.as_secs_f64()) * 100.0)
+        .round() as i32;
     Some((out, cutoff_cs))
 }
 
@@ -310,8 +308,8 @@ pub fn normalize_primer_word(word: &str) -> String {
     for ch in word.chars() {
         let lower = ch.to_lowercase().next().unwrap_or(ch);
         match lower {
-            '.' | ',' | '!' | '?' | ';' | ':' | '…' | '"' | '«' | '»' | '(' | ')' | '—' | '-' | 'ь' | 'ъ'
-            | '\'' | '’' | 'ʼ' => {}
+            '.' | ',' | '!' | '?' | ';' | ':' | '…' | '"' | '«' | '»' | '(' | ')' | '—' | '-' | 'ь' | 'ъ' | '\''
+            | '’' | 'ʼ' => {}
             'і' | 'ї' | 'ы' => out.push('и'),
             'є' | 'э' | 'ё' => out.push('е'),
             other => out.push(other),
@@ -432,12 +430,9 @@ pub(crate) mod tests {
         let crlf = parse_parakeet_tokens(&fixture.replace('\n', "\r\n")).unwrap();
         assert_eq!(tokens, crlf);
 
-        for (cutoff, want) in [
-            (0, "Привіт, ехо! Ось моя команда українською. Тихіше."),
-            (440, "Тихіше."),
-            (340, "Тихіше."),
-            (600, ""),
-        ] {
+        for (cutoff, want) in
+            [(0, "Привіт, ехо! Ось моя команда українською. Тихіше."), (440, "Тихіше."), (340, "Тихіше."), (600, "")]
+        {
             assert_eq!(text_after_cutoff(&tokens, cutoff), want, "cutoff {cutoff}");
         }
 

@@ -3,7 +3,9 @@
 use echo_core::proxy::WinProxy;
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
-use windows::Win32::Networking::WinHttp::{WinHttpGetIEProxyConfigForCurrentUser, WINHTTP_CURRENT_USER_IE_PROXY_CONFIG};
+use windows::Win32::Networking::WinHttp::{
+    WinHttpGetIEProxyConfigForCurrentUser, WINHTTP_CURRENT_USER_IE_PROXY_CONFIG,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UserProxy {

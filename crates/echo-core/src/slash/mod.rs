@@ -7,8 +7,8 @@ pub mod surface;
 mod tests;
 
 pub use catalog::{
-    aliases_by_slug, builtin_names, canonical_builtin, canonicalize_command, complete, default_catalog,
-    full_catalog, named_app, names_app, resolve_app, suggest, AppItem, CatalogExtras, Category, ProjectItem, SlashCommand,
+    aliases_by_slug, builtin_names, canonical_builtin, canonicalize_command, complete, default_catalog, full_catalog,
+    named_app, names_app, resolve_app, suggest, AppItem, CatalogExtras, Category, ProjectItem, SlashCommand,
     SlashSuggestion, WorkflowItem,
 };
 pub use parse::{

@@ -636,8 +636,7 @@ mod tests {
 
     #[test]
     fn the_screen_tab_follows_the_old_bottom_drawer_setting() {
-        let settings =
-            echo_core::settings::Settings { widgets_bottom: vec!["timer".into()], ..Default::default() };
+        let settings = echo_core::settings::Settings { widgets_bottom: vec!["timer".into()], ..Default::default() };
         let mut view = ChatView::default();
         view.panel.configure(&settings);
         assert!(!view.panel.tabs(false).contains(&PanelTab::Screen));

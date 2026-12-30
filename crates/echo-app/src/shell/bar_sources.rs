@@ -1,5 +1,6 @@
 //! Workers that read what the bar's live widgets show. The app asks only while the bar is visible.
 
+use super::quota_sources;
 use echo_brain::{
     feeds::{
         currency,
@@ -19,7 +20,6 @@ use echo_platform::{
     bar_metrics, hardware,
     uiloop::{post, Event},
 };
-use super::quota_sources;
 use std::{
     path::Path,
     sync::{
@@ -126,13 +126,8 @@ impl Remote {
         } else {
             s.crypto_coin.as_str()
         };
-        let config = currency::Config::new(
-            &s.currency_provider,
-            &s.currency_base,
-            &s.currency_quote,
-            coin,
-            &s.crypto_quote,
-        );
+        let config =
+            currency::Config::new(&s.currency_provider, &s.currency_base, &s.currency_quote, coin, &s.crypto_quote);
         let (from, to) = config.pair("", "", true);
         let (symbols, quotes) = crypto_wanted(s, &from, &to);
         let asked = rates::crypto(&self.feeds, &self.client, &self.ends, &symbols, &quotes, false, &self.cancel);
@@ -178,9 +173,11 @@ pub(crate) fn crypto_wanted(s: &Settings, from: &str, to: &str) -> (Vec<String>,
     let mut symbols = vec![from.to_owned(), to.to_owned(), s.crypto_coin.clone()];
     symbols.extend(s.crypto_coins.iter().cloned());
     let mut quotes = vec![to.to_owned()];
-    quotes.extend([from.to_owned(), s.crypto_quote.clone()].into_iter().filter(|q| {
-        currency::FIAT_CODES.iter().any(|f| f.eq_ignore_ascii_case(q))
-    }));
+    quotes.extend(
+        [from.to_owned(), s.crypto_quote.clone()]
+            .into_iter()
+            .filter(|q| currency::FIAT_CODES.iter().any(|f| f.eq_ignore_ascii_case(q))),
+    );
     (symbols, quotes)
 }
 
@@ -412,8 +409,7 @@ impl Sources {
     /// Merges finished readings; true when something changed.
     pub fn receive(&mut self, into: &mut Readings, now: Duration) -> bool {
         let before = into.clone();
-        let answered =
-            self.workers.iter_mut().flatten().fold(Needs::default(), |all, w| all.union(w.receive(into)));
+        let answered = self.workers.iter_mut().flatten().fold(Needs::default(), |all, w| all.union(w.receive(into)));
         self.schedule.answered(answered, into, now);
         // The bar's own answer is on screen already.
         self.fresh[0] &= !(answered.rate && into.rate_failed.is_none());
@@ -670,8 +666,7 @@ mod tests {
         // `/crypto 2 eth usd` and a restart find the same answer.
         let restarted = SharedFeeds::new(&home, Arc::new(|| 1_000_100));
         let (symbols, quotes) = crypto_wanted(&r.settings, "ETH", "USD");
-        let (_, got) =
-            rates::crypto(&restarted, &r.client, &ends, &symbols, &quotes, false, &r.cancel).unwrap();
+        let (_, got) = rates::crypto(&restarted, &r.client, &ends, &symbols, &quotes, false, &r.cancel).unwrap();
         assert_eq!((got.age, got.value.prices["ETH"]["usd"]), (100, 3000.0));
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         // Refused later: the old price stays, with its age.

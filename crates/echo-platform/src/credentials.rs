@@ -254,10 +254,7 @@ fn split_utf8_chunks(value: &str, max_bytes: usize) -> Vec<&str> {
             end -= 1;
         }
         if end == start {
-            end = value[start..]
-                .char_indices()
-                .nth(1)
-                .map_or(value.len(), |(idx, _)| start + idx);
+            end = value[start..].char_indices().nth(1).map_or(value.len(), |(idx, _)| start + idx);
         }
         out.push(&value[start..end]);
         start = end;
@@ -285,11 +282,7 @@ pub fn read_chunked(provider: &str) -> Result<Option<SecretString>, CredentialEr
 }
 
 pub fn write_chunked(provider: &str, value: &str) -> Result<(), CredentialError> {
-    let prev_count = read(provider)
-        .ok()
-        .flatten()
-        .and_then(|s| parse_chunk_count(s.expose()))
-        .unwrap_or(0);
+    let prev_count = read(provider).ok().flatten().and_then(|s| parse_chunk_count(s.expose())).unwrap_or(0);
     let chunks = split_utf8_chunks(value, CHUNK_MAX_BYTES);
     // Its header could not be read back, nor its parts deleted.
     if chunks.len() > MAX_CHUNKS {

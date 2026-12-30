@@ -450,8 +450,8 @@ pub(crate) fn build_bmp_file_from_dib(dib: &[u8]) -> Result<Vec<u8>, ScreenError
         0
     };
     let data_offset = 14usize.saturating_add(bi_size).saturating_add(palette_bytes).min(14 + dib.len());
-    let file_size = u32::try_from(14 + dib.len())
-        .map_err(|_| ScreenError::InvalidDimensions("BMP exceeds 4 GiB".into()))?;
+    let file_size =
+        u32::try_from(14 + dib.len()).map_err(|_| ScreenError::InvalidDimensions("BMP exceeds 4 GiB".into()))?;
 
     let mut bmp = Vec::with_capacity(14 + dib.len());
     bmp.extend_from_slice(b"BM");

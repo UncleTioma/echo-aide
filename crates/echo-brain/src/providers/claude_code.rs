@@ -170,11 +170,7 @@ fn probe_auth_cmd(mut cmd: Command, timeout: Duration, cancel: &CancelToken) -> 
     let err = String::from_utf8_lossy(&err_bytes).into_owned();
     if let Ok(v) = serde_json::from_str::<Value>(out.trim()) {
         if let Some(logged_in) = v["loggedIn"].as_bool().or_else(|| v["logged_in"].as_bool()) {
-            return if logged_in {
-                ClaudeCliState::Ready
-            } else {
-                ClaudeCliState::NotSignedIn("not logged in".into())
-            };
+            return if logged_in { ClaudeCliState::Ready } else { ClaudeCliState::NotSignedIn("not logged in".into()) };
         }
     }
     let combined = format!("{out} {err}").to_lowercase();

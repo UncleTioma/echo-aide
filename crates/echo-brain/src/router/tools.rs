@@ -58,23 +58,120 @@ pub fn is_informational_question(prompt: &str) -> bool {
 
 pub fn infer_tool_hints(prompt: &str) -> Vec<String> {
     let lower = prompt.to_lowercase();
-    let token_set: HashSet<&str> = lower
-        .split(|c: char| !c.is_alphabetic() && !c.is_numeric() && c != '+')
-        .filter(|t| !t.is_empty())
-        .collect();
+    let token_set: HashSet<&str> =
+        lower.split(|c: char| !c.is_alphabetic() && !c.is_numeric() && c != '+').filter(|t| !t.is_empty()).collect();
     if token_set.is_empty() {
         return Vec::new();
     }
     const RULES: &[(&str, &[&str])] = &[
-        ("weather", &["погода", "погоду", "погоді", "похода", "походу", "температура", "градус", "градусів", "градуси", "дощ", "сніг", "weather", "forecast", "temperature", "rain", "snow", "degrees"]),
-        ("currency", &["валюта", "валют", "валюти", "долар", "долара", "доларів", "євро", "злотий", "злотих", "конвертуй", "конвертую", "конвертувати", "переведи", "перевести", "обміняй", "гривні", "гривень", "currency", "exchange", "convert", "dollar", "dollars", "euro", "euros", "usd", "eur", "uah", "pln"]),
-        ("timer", &["таймер", "нагадай", "нагадування", "засічи", "хвилин", "хвилину", "хвилини", "годин", "годину", "години", "секунд", "timer", "remind", "reminder", "minute", "minutes", "hour", "hours"]),
+        (
+            "weather",
+            &[
+                "погода",
+                "погоду",
+                "погоді",
+                "похода",
+                "походу",
+                "температура",
+                "градус",
+                "градусів",
+                "градуси",
+                "дощ",
+                "сніг",
+                "weather",
+                "forecast",
+                "temperature",
+                "rain",
+                "snow",
+                "degrees",
+            ],
+        ),
+        (
+            "currency",
+            &[
+                "валюта",
+                "валют",
+                "валюти",
+                "долар",
+                "долара",
+                "доларів",
+                "євро",
+                "злотий",
+                "злотих",
+                "конвертуй",
+                "конвертую",
+                "конвертувати",
+                "переведи",
+                "перевести",
+                "обміняй",
+                "гривні",
+                "гривень",
+                "currency",
+                "exchange",
+                "convert",
+                "dollar",
+                "dollars",
+                "euro",
+                "euros",
+                "usd",
+                "eur",
+                "uah",
+                "pln",
+            ],
+        ),
+        (
+            "timer",
+            &[
+                "таймер",
+                "нагадай",
+                "нагадування",
+                "засічи",
+                "хвилин",
+                "хвилину",
+                "хвилини",
+                "годин",
+                "годину",
+                "години",
+                "секунд",
+                "timer",
+                "remind",
+                "reminder",
+                "minute",
+                "minutes",
+                "hour",
+                "hours",
+            ],
+        ),
         ("stopwatch", &["секундомір", "хронометр", "stopwatch"]),
-        ("calc", &["порахуй", "обчисли", "калькулятор", "відсоток", "відсотки", "відсотків", "calculate", "calc", "percent"]),
+        (
+            "calc",
+            &["порахуй", "обчисли", "калькулятор", "відсоток", "відсотки", "відсотків", "calculate", "calc", "percent"],
+        ),
         ("find", &["знайди", "файл", "файли", "папку", "find", "file", "files", "folder"]),
         ("pass", &["пароль", "password"]),
         ("news", &["новини", "news"]),
-        ("hardware", &["процесор", "процесора", "оперативка", "оперативку", "оперативної", "оперативною", "пам'ять", "пам'яттю", "завантаження", "навантаження", "залізо", "cpu", "ram", "gpu", "memory", "disk", "usage"]),
+        (
+            "hardware",
+            &[
+                "процесор",
+                "процесора",
+                "оперативка",
+                "оперативку",
+                "оперативної",
+                "оперативною",
+                "пам'ять",
+                "пам'яттю",
+                "завантаження",
+                "навантаження",
+                "залізо",
+                "cpu",
+                "ram",
+                "gpu",
+                "memory",
+                "disk",
+                "usage",
+            ],
+        ),
         ("stats", &["процесор", "оперативка", "завантаження", "навантаження", "cpu", "ram", "usage"]),
         ("screen", &["скріншот", "скрін", "екран", "екрані", "екрана", "screenshot", "screen", "capture"]),
         ("ocr", &["розпізнай", "ocr", "recognize"]),
@@ -83,8 +180,42 @@ pub fn infer_tool_hints(prompt: &str) -> Vec<String> {
         ("netstat_port", &["порт", "порту", "netstat", "port"]),
         ("rdp", &["rdp", "mstsc"]),
         ("map", &["карта", "карті", "мапа", "мапі", "маршрут", "доїхати", "map", "route", "directions"]),
-        ("browser", &["сайт", "сайті", "сайту", "браузер", "браузері", "посилання", "вебсайт", "website", "site", "browser", "link", "url"]),
-        ("open_app", &["відкрий", "відкрити", "запусти", "запустити", "увімкни", "вруби", "програму", "додаток", "застосунок", "open", "launch", "start", "app", "program"]),
+        (
+            "browser",
+            &[
+                "сайт",
+                "сайті",
+                "сайту",
+                "браузер",
+                "браузері",
+                "посилання",
+                "вебсайт",
+                "website",
+                "site",
+                "browser",
+                "link",
+                "url",
+            ],
+        ),
+        (
+            "open_app",
+            &[
+                "відкрий",
+                "відкрити",
+                "запусти",
+                "запустити",
+                "увімкни",
+                "вруби",
+                "програму",
+                "додаток",
+                "застосунок",
+                "open",
+                "launch",
+                "start",
+                "app",
+                "program",
+            ],
+        ),
     ];
 
     let mut seen = HashSet::new();
@@ -223,19 +354,12 @@ pub fn extract_text_action(prompt: &str, text: &str) -> Option<(String, Value)> 
         }
     }
 
-    const REPLY_PREFIXES: &[&str] = &[
-        "запускаю ",
-        "відкриваю програму ",
-        "відкриваю додаток ",
-        "launching ",
-        "opening app ",
-    ];
+    const REPLY_PREFIXES: &[&str] =
+        &["запускаю ", "відкриваю програму ", "відкриваю додаток ", "launching ", "opening app "];
     for pfx in REPLY_PREFIXES {
         if lower_text.starts_with(pfx) {
             let tail: String = trimmed_text.chars().skip(pfx.chars().count()).collect();
-            let app_name = tail
-                .trim()
-                .trim_end_matches(['.', '!', '?', ',', ';', ':']);
+            let app_name = tail.trim().trim_end_matches(['.', '!', '?', ',', ';', ':']);
             if !app_name.is_empty() && !app_name.contains("://") && app_name.split_whitespace().count() <= 3 {
                 return Some(("open_app".into(), json!({ "app": app_name })));
             }
@@ -253,7 +377,9 @@ fn find_first_http_url(text: &str) -> Option<String> {
     };
     let tail = &text[idx..];
     let end = tail
-        .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '{' | '}' | '|' | '\\' | '^' | '`' | '[' | ']'))
+        .find(|c: char| {
+            c.is_whitespace() || matches!(c, '<' | '>' | '"' | '{' | '}' | '|' | '\\' | '^' | '`' | '[' | ']')
+        })
         .unwrap_or(tail.len());
     let cleaned = tail[..end].trim_end_matches(['.', ',', ';', ':', '!', '?', ')', '"', '\'', '»', '>']);
     if cleaned.is_empty() {
@@ -418,17 +544,11 @@ pub fn validate_command_reply(raw: &str, cfg: &CommandsConfig, lang: Language) -
             let args = args_from_json(&arguments);
             match cfg.validate(&name, &args) {
                 Ok(validated) => ValidatedCommandReply::Command(validated),
-                Err(_) => ValidatedCommandReply::Text {
-                    text: safe_junk_fallback(raw, lang),
-                    fallback_from_junk: true,
-                },
+                Err(_) => ValidatedCommandReply::Text { text: safe_junk_fallback(raw, lang), fallback_from_junk: true },
             }
         }
         Ok(CommandReply::Answer { text }) => ValidatedCommandReply::Text { text, fallback_from_junk: false },
-        Err(_) => ValidatedCommandReply::Text {
-            text: safe_junk_fallback(raw, lang),
-            fallback_from_junk: true,
-        },
+        Err(_) => ValidatedCommandReply::Text { text: safe_junk_fallback(raw, lang), fallback_from_junk: true },
     }
 }
 

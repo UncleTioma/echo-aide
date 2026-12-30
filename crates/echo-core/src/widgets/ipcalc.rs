@@ -161,22 +161,10 @@ pub fn split_subnet_paginated(
 ) -> SubnetSplitResult {
     let page_size = page_size.max(1);
     let Some(octets) = parse_ipv4(network_address) else {
-        return SubnetSplitResult {
-            items: Vec::new(),
-            total_subnets: 0,
-            total_pages: 0,
-            current_page: 1,
-            page_size,
-        };
+        return SubnetSplitResult { items: Vec::new(), total_subnets: 0, total_pages: 0, current_page: 1, page_size };
     };
     if current_cidr < 1 || target_cidr <= current_cidr || target_cidr > 32 {
-        return SubnetSplitResult {
-            items: Vec::new(),
-            total_subnets: 0,
-            total_pages: 0,
-            current_page: 1,
-            page_size,
-        };
+        return SubnetSplitResult { items: Vec::new(), total_subnets: 0, total_pages: 0, current_page: 1, page_size };
     }
 
     let base_network = octets_to_u32(octets) & cidr_to_mask_u32(current_cidr);
@@ -221,23 +209,12 @@ pub fn split_subnet_paginated(
         });
     }
 
-    SubnetSplitResult {
-        items,
-        total_subnets,
-        total_pages,
-        current_page: valid_page,
-        page_size,
-    }
+    SubnetSplitResult { items, total_subnets, total_pages, current_page: valid_page, page_size }
 }
 
 pub fn format_count(n: u64) -> String {
     let digits = n.to_string();
-    let chunks: Vec<&str> = digits
-        .as_bytes()
-        .rchunks(3)
-        .rev()
-        .filter_map(|c| std::str::from_utf8(c).ok())
-        .collect();
+    let chunks: Vec<&str> = digits.as_bytes().rchunks(3).rev().filter_map(|c| std::str::from_utf8(c).ok()).collect();
     chunks.join(" ")
 }
 
@@ -315,14 +292,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_cidr_and_bad_queries() {
-        for bad in [
-            "192.168.1.1/0",
-            "192.168.1.1/33",
-            "192.168.1.1/abc",
-            "192.168.1.1/24/8",
-            "not-an-ip",
-            "",
-        ] {
+        for bad in ["192.168.1.1/0", "192.168.1.1/33", "192.168.1.1/abc", "192.168.1.1/24/8", "not-an-ip", ""] {
             assert_eq!(calculate_subnet(bad, None), None, "{bad:?}");
         }
         let default_24 = calculate_subnet("10.0.0.1", None).unwrap();

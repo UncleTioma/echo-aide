@@ -688,7 +688,14 @@ mod tests {
         plat.exes.insert(0x10, (7, r"C:\app\half.exe".into()));
         plat.exes.insert(0x11, (8, r"C:\app\shy.exe".into()));
         // The end of an icon whose beginning went past us.
-        let tip = BlobSpec { op: NIM_MODIFY, cb_size: NID32_V4_SIZE, hwnd: 0x10, flags: NIF_TIP, tip: "x", ..Default::default() };
+        let tip = BlobSpec {
+            op: NIM_MODIFY,
+            cb_size: NID32_V4_SIZE,
+            hwnd: 0x10,
+            flags: NIF_TIP,
+            tip: "x",
+            ..Default::default()
+        };
         let shy = BlobSpec {
             op: NIM_ADD,
             cb_size: NID32_V4_SIZE,
@@ -705,7 +712,10 @@ mod tests {
         }
         let mut why: Vec<_> = st.skipped(&plat).into_iter().map(|(_, exe, why)| (exe, why)).collect();
         why.sort();
-        assert_eq!(why, [(r"C:\app\half.exe".into(), "it cannot be clicked"), (r"C:\app\shy.exe".into(), "the program hides it")]);
+        assert_eq!(
+            why,
+            [(r"C:\app\half.exe".into(), "it cannot be clicked"), (r"C:\app\shy.exe".into(), "the program hides it")]
+        );
         assert!(!st.has_icon_of(r"c:\app\HALF.exe"));
         assert!(st.has_icon_of(r"c:\app\SHY.exe"));
     }

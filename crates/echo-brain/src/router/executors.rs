@@ -246,15 +246,9 @@ impl CoreCommandDispatcher {
 impl CommandDispatcher for CoreCommandDispatcher {
     fn dispatch(&self, cmd_name: &str, args: &Value, _lang: Language) -> Result<ActionResult, RouterError> {
         let map_args = args_from_json(args);
-        let validated = self
-            .cfg
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .validate(cmd_name, &map_args)?;
-        let is_app_launch = matches!(
-            cmd_name,
-            "wt" | "terminal" | "open_terminal" | "browser" | "open_browser" | "open_app" | "rdp"
-        );
+        let validated = self.cfg.read().unwrap_or_else(|e| e.into_inner()).validate(cmd_name, &map_args)?;
+        let is_app_launch =
+            matches!(cmd_name, "wt" | "terminal" | "open_terminal" | "browser" | "open_browser" | "open_app" | "rdp");
         match &validated.action {
             WhitelistAction::Exec { plan } => {
                 let preview = plan.preview();
@@ -283,10 +277,7 @@ impl CommandDispatcher for CoreCommandDispatcher {
                 let data = serde_json::to_value(clean_args).unwrap_or(Value::Null);
                 if !is_app_launch {
                     if let Some(emit) = &self.emit_event {
-                        emit(
-                            "widget:render",
-                            &WidgetPayload { widget_type: widget_type.into(), data: data.clone() },
-                        );
+                        emit("widget:render", &WidgetPayload { widget_type: widget_type.into(), data: data.clone() });
                     }
                 }
                 Ok(ActionResult {

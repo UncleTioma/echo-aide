@@ -14,8 +14,8 @@ use echo_core::{
     },
     bar_faces::{Crypto, Readings},
     bar_mode::BarMode,
-    quota_view::{Quota, Window},
     i18n::{tr, tr_in},
+    quota_view::{Quota, Window},
     settings::{variants, BarEntry, BarLayout},
 };
 use echo_ui::{Color, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, Theme, ThemeKind, Ui};
@@ -101,8 +101,13 @@ fn top(ui: &mut Ui<Msg>, layout: &BarLayout, r: Rect) {
     };
     let mode = BarMode::parse(&layout.mode);
     let align = |a: &'static str, name| (name, layout.align == a, EditMsg::Align(a));
-    let end =
-        row(ui, 5.0, 4.0, 16.0, &[align("start", tr_in("align", "Start")), align("center", tr("Center")), align("end", tr("End"))]);
+    let end = row(
+        ui,
+        5.0,
+        4.0,
+        16.0,
+        &[align("start", tr_in("align", "Start")), align("center", tr("Center")), align("end", tr("End"))],
+    );
     let dock = |d: &'static str, name| (name, layout.dock == d, EditMsg::Dock(d));
     let docks =
         [dock("top", tr("Top")), dock("bottom", tr("Bottom")), dock("left", tr("Left")), dock("right", tr("Right"))];
@@ -448,8 +453,14 @@ fn block(ui: &mut Ui<Msg>, page: &mut Page<'_>, w: &Widget, at: Rect, shown: Rec
 }
 
 const HELP: [(&str, &str); 4] = [
-    ("Add and remove", "Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it."),
-    ("Groups", "Drop a widget onto another to make a capsule. Alt-drag, or pull the grip over a group, to move it whole."),
+    (
+        "Add and remove",
+        "Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it.",
+    ),
+    (
+        "Groups",
+        "Drop a widget onto another to make a capsule. Alt-drag, or pull the grip over a group, to move it whole.",
+    ),
     (
         "Screens",
         "Bar-width pages, up to 9. Switch by wheel, swipe, or PageUp/PageDown. The ★ star marks the main screen.",

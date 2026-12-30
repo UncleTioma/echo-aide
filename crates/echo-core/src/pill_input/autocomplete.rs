@@ -156,8 +156,7 @@ pub fn match_commands(draft: &str, commands: &[SlashCommand]) -> Vec<usize> {
     // Projects are offered only after their own command and a space.
     let head = command_head(draft);
     let offered = |c: &SlashCommand| {
-        c.category != Category::Project
-            || c.name.trim_start_matches('/').split(' ').next() == head.as_deref()
+        c.category != Category::Project || c.name.trim_start_matches('/').split(' ').next() == head.as_deref()
     };
     let mut ranked: Vec<(u8, usize)> = commands
         .iter()

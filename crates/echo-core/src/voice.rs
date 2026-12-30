@@ -313,8 +313,7 @@ pub const MIC_FALLBACK_NOTE: &str = "Saved microphone is not connected — using
 /// with an explanatory notice when the saved device is no longer connected.
 pub fn resolve_mic_choice(devices: &[MicDevice], saved_id: &str, legacy_index: i32) -> ResolvedMic {
     let default_dev = devices.iter().find(|d| d.is_default).or_else(|| devices.first());
-    let default_name =
-        default_dev.map(|d| d.name.clone()).unwrap_or_else(|| tr("Default microphone").to_string());
+    let default_name = default_dev.map(|d| d.name.clone()).unwrap_or_else(|| tr("Default microphone").to_string());
     let fallback_msg = || Some(tr(MIC_FALLBACK_NOTE).to_string());
 
     if !saved_id.is_empty() {
@@ -351,12 +350,7 @@ pub fn resolve_mic_choice(devices: &[MicDevice], saved_id: &str, legacy_index: i
         };
     }
 
-    ResolvedMic {
-        endpoint_id: None,
-        active_name: default_name,
-        fell_back_to_default: false,
-        fallback_note: None,
-    }
+    ResolvedMic { endpoint_id: None, active_name: default_name, fell_back_to_default: false, fallback_note: None }
 }
 
 /// Option list for microphone pickers: `"Same as Windows (auto)"` first, then active

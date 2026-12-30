@@ -265,8 +265,8 @@ impl OllamaProvider {
             if line.iter().all(u8::is_ascii_whitespace) {
                 continue;
             }
-            let v: Value = serde_json::from_slice(&line)
-                .map_err(|e| HttpError::Protocol(format!("bad JSON in stream: {e}")))?;
+            let v: Value =
+                serde_json::from_slice(&line).map_err(|e| HttpError::Protocol(format!("bad JSON in stream: {e}")))?;
             if let Some(message) = v["error"].as_str().filter(|m| !m.is_empty()) {
                 return Err(HttpError::Protocol(message.chars().take(500).collect()));
             }

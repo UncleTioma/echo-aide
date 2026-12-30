@@ -76,22 +76,10 @@ pub struct UserAlias {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AliasActionPlan {
-    LaunchApp {
-        target: String,
-        resolved_slug: String,
-        args: String,
-    },
-    OpenFolder {
-        path: String,
-    },
-    OpenUrl {
-        url: String,
-    },
-    RunCommand {
-        command: String,
-        args: String,
-        working_dir: Option<String>,
-    },
+    LaunchApp { target: String, resolved_slug: String, args: String },
+    OpenFolder { path: String },
+    OpenUrl { url: String },
+    RunCommand { command: String, args: String, working_dir: Option<String> },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -170,9 +158,7 @@ pub fn valid_alias_icon(icon: &str) -> bool {
     };
     let trimmed = b64.trim_end_matches('=');
     let pad = b64.len() - trimmed.len();
-    !b64.is_empty()
-        && pad <= 2
-        && trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/')
+    !b64.is_empty() && pad <= 2 && trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/')
 }
 
 pub fn normalize_alias_url(raw: &str) -> String {
@@ -250,9 +236,7 @@ pub fn derive_alias(name: &str, existing: &[UserAlias], self_id: &str, cfg: Opti
         base = "alias".to_string();
     }
     let taken = |candidate: &str| {
-        existing
-            .iter()
-            .any(|other| other.id != self_id && other.alias.eq_ignore_ascii_case(candidate))
+        existing.iter().any(|other| other.id != self_id && other.alias.eq_ignore_ascii_case(candidate))
             || is_reserved_command(candidate, cfg)
     };
     if !taken(&base) {
@@ -308,21 +292,9 @@ pub fn import_go_workflows_json(json: &str) -> Result<ImportReport, serde_json::
                 continue;
             }
             let step = &raw.steps[0];
-            (
-                step.kind.as_str(),
-                step.target.trim(),
-                step.args.trim(),
-                step.working_dir.trim(),
-                true,
-            )
+            (step.kind.as_str(), step.target.trim(), step.args.trim(), step.working_dir.trim(), true)
         } else {
-            (
-                raw.kind.as_str(),
-                raw.target.trim(),
-                raw.args.trim(),
-                raw.working_dir.trim(),
-                false,
-            )
+            (raw.kind.as_str(), raw.target.trim(), raw.args.trim(), raw.working_dir.trim(), false)
         };
 
         let kind = if kind_raw.trim().is_empty() && !is_go_wf {
@@ -338,22 +310,13 @@ pub fn import_go_workflows_json(json: &str) -> Result<ImportReport, serde_json::
             report.skipped_invalid += 1;
             continue;
         }
-        let alias = if raw.alias.trim().is_empty() {
-            sanitize_alias_slug(&raw.name)
-        } else {
-            sanitize_alias_slug(&raw.alias)
-        };
-        if !is_valid_alias_slug(&alias)
-            || seen_aliases.iter().any(|a| a.eq_ignore_ascii_case(&alias))
-        {
+        let alias =
+            if raw.alias.trim().is_empty() { sanitize_alias_slug(&raw.name) } else { sanitize_alias_slug(&raw.alias) };
+        if !is_valid_alias_slug(&alias) || seen_aliases.iter().any(|a| a.eq_ignore_ascii_case(&alias)) {
             report.skipped_invalid += 1;
             continue;
         }
-        let id = if raw.id.trim().is_empty() {
-            format!("alias_{alias}")
-        } else {
-            raw.id
-        };
+        let id = if raw.id.trim().is_empty() { format!("alias_{alias}") } else { raw.id };
         seen_aliases.push(alias.clone());
         report.imported.push(UserAlias {
             id,
@@ -375,11 +338,7 @@ pub fn import_go_workflows_json(json: &str) -> Result<ImportReport, serde_json::
 
 pub fn import_aliases_from_dir(old_data_dir: &Path) -> Result<ImportReport, AliasError> {
     let aliases_file = old_data_dir.join(ALIASES_FILE);
-    let path = if aliases_file.is_file() {
-        aliases_file
-    } else {
-        old_data_dir.join(GO_WORKFLOWS_FILE)
-    };
+    let path = if aliases_file.is_file() { aliases_file } else { old_data_dir.join(GO_WORKFLOWS_FILE) };
     let text = match fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(ImportReport::default()),
@@ -398,12 +357,7 @@ pub struct AliasStore {
 
 impl AliasStore {
     pub fn new(storage_file: Option<PathBuf>) -> Self {
-        let mut store = Self {
-            storage_file,
-            aliases: Vec::new(),
-            next_id: 1,
-            had_broken_file: false,
-        };
+        let mut store = Self { storage_file, aliases: Vec::new(), next_id: 1, had_broken_file: false };
         store.load();
         store
     }
@@ -451,12 +405,8 @@ impl AliasStore {
     }
 
     fn sync_next_id(&mut self) {
-        let max_num = self
-            .aliases
-            .iter()
-            .filter_map(|a| a.id.strip_prefix("alias_")?.parse::<u64>().ok())
-            .max()
-            .unwrap_or(0);
+        let max_num =
+            self.aliases.iter().filter_map(|a| a.id.strip_prefix("alias_")?.parse::<u64>().ok()).max().unwrap_or(0);
         self.next_id = self.next_id.max(max_num + 1);
     }
 
@@ -464,8 +414,7 @@ impl AliasStore {
         let Some(path) = &self.storage_file else {
             return Ok(());
         };
-        let json = serde_json::to_string_pretty(&self.aliases)
-            .map_err(|e| AliasError::Io(e.to_string()))?;
+        let json = serde_json::to_string_pretty(&self.aliases).map_err(|e| AliasError::Io(e.to_string()))?;
         write_atomic(path, json.as_bytes()).map_err(|e| AliasError::Io(e.to_string()))
     }
 
@@ -548,18 +497,11 @@ impl AliasStore {
     }
 
     pub fn to_workflow_items(&self) -> Vec<WorkflowItem> {
-        self.aliases
-            .iter()
-            .map(|a| WorkflowItem { alias: a.alias.clone(), name: a.name.clone() })
-            .collect()
+        self.aliases.iter().map(|a| WorkflowItem { alias: a.alias.clone(), name: a.name.clone() }).collect()
     }
 
     pub fn to_extra_app_aliases(&self) -> Vec<(String, String)> {
-        self.aliases
-            .iter()
-            .filter(|a| a.kind == AliasKind::App)
-            .map(|a| (a.alias.clone(), a.target.clone()))
-            .collect()
+        self.aliases.iter().filter(|a| a.kind == AliasKind::App).map(|a| (a.alias.clone(), a.target.clone())).collect()
     }
 
     pub fn aliases_by_slug(&self, apps: &[AppItem]) -> BTreeMap<String, Vec<String>> {
@@ -575,11 +517,7 @@ pub fn plan_alias_action(item: &UserAlias, apps: &[AppItem]) -> AliasActionPlan 
                 .map(|app| app.slug.clone())
                 .or_else(|| resolve_registry_app_alias(&item.target).map(str::to_string))
                 .unwrap_or_else(|| slugify(&item.target));
-            AliasActionPlan::LaunchApp {
-                target: item.target.clone(),
-                resolved_slug,
-                args: item.args.clone(),
-            }
+            AliasActionPlan::LaunchApp { target: item.target.clone(), resolved_slug, args: item.args.clone() }
         }
         AliasKind::Folder => AliasActionPlan::OpenFolder { path: item.target.clone() },
         AliasKind::Url => AliasActionPlan::OpenUrl { url: normalize_alias_url(&item.target) },

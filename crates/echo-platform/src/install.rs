@@ -82,9 +82,7 @@ impl From<WinError> for InstallError {
 
 /// `%LOCALAPPDATA%\Programs\EchoAide`.
 pub fn install_dir(local_app_data: Option<&OsStr>) -> Option<PathBuf> {
-    local_app_data
-        .filter(|s| !s.is_empty())
-        .map(|base| Path::new(base).join("Programs").join(APP_KEY))
+    local_app_data.filter(|s| !s.is_empty()).map(|base| Path::new(base).join("Programs").join(APP_KEY))
 }
 
 pub fn install_dir_from_env() -> Option<PathBuf> {
@@ -109,11 +107,8 @@ pub fn start_menu_programs_dir() -> Option<PathBuf> {
 }
 
 pub fn desktop_dir() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Desktop).or_else(|| {
-        std::env::var_os("USERPROFILE")
-            .filter(|s| !s.is_empty())
-            .map(|p| PathBuf::from(p).join("Desktop"))
-    })
+    known_folder(&FOLDERID_Desktop)
+        .or_else(|| std::env::var_os("USERPROFILE").filter(|s| !s.is_empty()).map(|p| PathBuf::from(p).join("Desktop")))
 }
 
 fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
@@ -405,9 +400,7 @@ pub struct UninstallEntry {
 
 impl UninstallEntry {
     pub fn for_exe(exe_path: PathBuf, install_location: PathBuf, version: impl Into<String>) -> Self {
-        let estimated_size_kb = fs::metadata(&exe_path)
-            .ok()
-            .and_then(|m| u32::try_from(m.len().div_ceil(1024)).ok());
+        let estimated_size_kb = fs::metadata(&exe_path).ok().and_then(|m| u32::try_from(m.len().div_ceil(1024)).ok());
         Self {
             display_name: APP_NAME.to_string(),
             display_version: version.into(),
@@ -591,12 +584,7 @@ pub fn install(opts: &InstallOptions) -> Result<InstallOutcome, InstallError> {
         refresh_shell_icons();
     }
 
-    Ok(InstallOutcome {
-        installed_exe: target_exe,
-        copied_binary,
-        start_menu_shortcut,
-        desktop_shortcut,
-    })
+    Ok(InstallOutcome { installed_exe: target_exe, copied_binary, start_menu_shortcut, desktop_shortcut })
 }
 
 /// [`install`], waiting up to 3 s for a file in use: the taskbar guard of a copy that has just quit may

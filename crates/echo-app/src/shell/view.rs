@@ -16,8 +16,8 @@ use echo_core::{
     textbox::TextBox,
 };
 use echo_platform::system_widgets::Snapshot;
-use echo_ui::{ImageId, Point, Rect, Role, SliderSpec, Spec, TextAlign, TextOpts, Ui};
 use echo_ui::TextStyle;
+use echo_ui::{ImageId, Point, Rect, Role, SliderSpec, Spec, TextAlign, TextOpts, Ui};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -76,7 +76,10 @@ pub enum Msg {
     BarMenu(echo_core::bar_menu::BarMenuAction),
     CloseWindow(u64),
     MiddleClick(usize),
-    Reorder { from: usize, to: usize },
+    Reorder {
+        from: usize,
+        to: usize,
+    },
     AppDrag(Option<usize>),
     Unpin(usize),
     SetVolume(u8),
@@ -105,12 +108,18 @@ pub enum Msg {
     /// A button of the tray popup.
     Tray(usize),
     /// The same with where the icon is, in screen pixels.
-    TrayClick { index: usize, at: echo_core::screen_side::Rect, right: bool },
+    TrayClick {
+        index: usize,
+        at: echo_core::screen_side::Rect,
+        right: bool,
+    },
     TrayMenu(super::bar_tray::MenuAction),
     /// The newest copy, shown on the pill.
     Card(super::clip::pill::CardMsg),
     /// The clipboard or the shelf button.
-    Clipboard { shelf: bool },
+    Clipboard {
+        shelf: bool,
+    },
     /// Opens the update card.
     OpenUpdate,
     Update(popups::update::UpdateMsg),
@@ -351,11 +360,8 @@ pub(super) fn draw_pill(ui: &mut Ui<Msg>, r: Rect, data: &BarData, compact: bool
     // How much of the volume display covers the ordinary pill.
     let shown = if draft { 0.0 } else { data.volume_motion.opacity(data.now) as f32 };
     if shown < 1.0 {
-        let under = if volume {
-            pill_state(&PillInputs { volume: None, ..data.pill.clone() }, data.now)
-        } else {
-            state
-        };
+        let under =
+            if volume { pill_state(&PillInputs { volume: None, ..data.pill.clone() }, data.now) } else { state };
         faded(ui, 1.0 - shown, |ui| {
             pill_content(ui, r, mic, on_mic, data, under, sign.is_some(), compact);
             if let Some(sign) = sign {
@@ -549,7 +555,9 @@ fn bar_menu(ui: &mut Ui<Msg>, data: &BarData, of: MenuOf, update: bool, r: Rect)
                 };
                 if prefix.is_some_and(|p| !marks::unseen(p).is_empty()) {
                     marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::New);
-                } else if update && matches!(item.action, bar_menu::BarMenuAction::Settings | bar_menu::BarMenuAction::Update) {
+                } else if update
+                    && matches!(item.action, bar_menu::BarMenuAction::Settings | bar_menu::BarMenuAction::Update)
+                {
                     marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::Updated);
                 }
             });
@@ -563,7 +571,13 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
     ui.block(r, tr(if matches!(kind, PanelKind::BarMenu { .. }) { "Bar menu" } else { "Panel" }));
     let styled_popup = matches!(kind, PanelKind::BarMenu { .. }) || popups::is_popup(kind);
     let quick = matches!(kind, PanelKind::Quick | PanelKind::Keyboard);
-    let radius = if styled_popup { popups::RADIUS } else if quick { 16.0 } else { t.radius_lg };
+    let radius = if styled_popup {
+        popups::RADIUS
+    } else if quick {
+        16.0
+    } else {
+        t.radius_lg
+    };
     ui.fill(r, radius, t.popup_bg);
     ui.stroke(r, radius, 1.0, t.line);
     let title = Rect::new(r.x + 16.0, r.y + 12.0, r.w - 32.0, 30.0);
@@ -573,14 +587,17 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
         PanelKind::Volume => {
             label(ui, tr("Volume"), title, true);
             let muted = data.system.muted;
-            let level = data.system.volume.map_or_else(|| tr("Unavailable").into(), |v| {
-                let level = format!("{:.0}%", v * 100.0);
-                if muted {
-                    format!("{level} · {}", tr("Muted"))
-                } else {
-                    level
-                }
-            });
+            let level = data.system.volume.map_or_else(
+                || tr("Unavailable").into(),
+                |v| {
+                    let level = format!("{:.0}%", v * 100.0);
+                    if muted {
+                        format!("{level} · {}", tr("Muted"))
+                    } else {
+                        level
+                    }
+                },
+            );
             label(ui, &level, Rect::new(r.x + 16.0, r.y + 56.0, r.w - 32.0, 30.0), true);
             ui.slider_at(
                 Rect::new(r.x + 24.0, r.y + 100.0, r.w - 48.0, 32.0),
@@ -598,12 +615,7 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
         PanelKind::Keyboard => quick_view::keyboard_panel(ui, data, r),
         PanelKind::Echo => {
             label(ui, tr("Echo"), title, true);
-            label(
-                ui,
-                &pill_status(data),
-                Rect::new(r.x + 16.0, r.y + 60.0, r.w - 32.0, 40.0),
-                true,
-            );
+            label(ui, &pill_status(data), Rect::new(r.x + 16.0, r.y + 60.0, r.w - 32.0, 40.0), true);
             let first = if data.pill.update_available { 142.0 } else { 110.0 };
             let at = |y: f32| Rect::new(r.x + 12.0, r.y + y, r.w - 24.0, 28.0);
             if data.pill.update_available {
@@ -687,7 +699,11 @@ mod tests {
         data.weather = None;
         data.layout.entries.retain(|e| e.id == "weather");
         if data.layout.entries.is_empty() {
-            data.layout.entries.push(echo_core::settings::BarEntry { id: "weather".into(), r#type: "widget".into(), ..Default::default() });
+            data.layout.entries.push(echo_core::settings::BarEntry {
+                id: "weather".into(),
+                r#type: "widget".into(),
+                ..Default::default()
+            });
         }
         let (f, _) = frame(&data, 650.0);
         assert!(f.hits.iter().any(|h| h.action == Some(Msg::Open(PanelKind::Weather))));
@@ -848,13 +864,8 @@ mod tests {
         session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
             panel(ui, &data, PanelKind::BarMenu(MenuOf::Bar, false));
         });
-        let hits: Vec<_> = session
-            .frame()
-            .hits
-            .iter()
-            .filter(|hit| matches!(hit.action, Some(Msg::BarMenu(_))))
-            .cloned()
-            .collect();
+        let hits: Vec<_> =
+            session.frame().hits.iter().filter(|hit| matches!(hit.action, Some(Msg::BarMenu(_)))).cloned().collect();
         assert_eq!(hits.len(), 4);
         let expected = [
             ("Widgets…", BarMenuAction::Widgets),

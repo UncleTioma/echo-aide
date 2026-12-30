@@ -1,8 +1,8 @@
 use echo_core::keys::{ParseError, MOD_ALT, MOD_CTRL};
 use echo_core::settings::Settings;
 use echo_core::settings_form::{
-    capture_hotkey, choices, format_bytes, hotkeys_conflict, rows, search, set_offline_mode,
-    set_value, toggle_field, value, Capture, Context, Id, Kind, Row, Section,
+    capture_hotkey, choices, format_bytes, hotkeys_conflict, rows, search, set_offline_mode, set_value, toggle_field,
+    value, Capture, Context, Id, Kind, Row, Section,
 };
 
 fn all() -> Vec<Row> {

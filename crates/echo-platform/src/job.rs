@@ -20,9 +20,9 @@ use windows::Win32::System::JobObjects::{
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Threading::{
-    GetExitCodeProcess, GetProcessTimes, OpenProcess, OpenThread, QueryFullProcessImageNameW, ResumeThread, TerminateProcess,
-    WaitForSingleObject, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SET_QUOTA, PROCESS_TERMINATE, THREAD_SUSPEND_RESUME,
+    GetExitCodeProcess, GetProcessTimes, OpenProcess, OpenThread, QueryFullProcessImageNameW, ResumeThread,
+    TerminateProcess, WaitForSingleObject, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_FORMAT,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_TERMINATE, THREAD_SUSPEND_RESUME,
 };
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -240,12 +240,7 @@ fn process_path(handle: HANDLE) -> io::Result<PathBuf> {
         let mut len = buf.len() as u32;
         // SAFETY: `buf` is writable up to `len` UTF-16 code units.
         let r = unsafe {
-            QueryFullProcessImageNameW(
-                handle,
-                PROCESS_NAME_FORMAT(0),
-                windows::core::PWSTR(buf.as_mut_ptr()),
-                &mut len,
-            )
+            QueryFullProcessImageNameW(handle, PROCESS_NAME_FORMAT(0), windows::core::PWSTR(buf.as_mut_ptr()), &mut len)
         };
         match r {
             Ok(()) => return Ok(PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]))),
@@ -312,9 +307,8 @@ pub fn tcp_listener_owner(port: u16) -> io::Result<Option<ProcessOwner>> {
         return Ok(None);
     };
     // SAFETY: opens listener process with query-only access; closed on drop.
-    let handle = OwnedHandle(
-        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.map_err(io::Error::other)?,
-    );
+    let handle =
+        OwnedHandle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.map_err(io::Error::other)?);
     let path = process_path(handle.0)?;
     let created = process_created(handle.0)?;
     let parent_alive = is_parent_alive(pid, created)?;

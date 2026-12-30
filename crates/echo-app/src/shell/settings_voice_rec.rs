@@ -4,7 +4,7 @@ use echo_core::{
     i18n::tr,
     settings_form::{self as form, format_bytes_auto, Context, Id, TTS_VOICES},
 };
-use echo_ui::{SliderSpec, Point, PopupRequest, Rect, TextAlign, Ui};
+use echo_ui::{Point, PopupRequest, Rect, SliderSpec, TextAlign, Ui};
 use echo_voice::recorder::RecordingActivity;
 use echo_voice::stt::choice::stt_models;
 use echo_voice::tts::{
@@ -18,8 +18,8 @@ use super::super::settings_look::{
 };
 use super::fetch::Status;
 use super::sections::{
-    download_action_label, download_extra_height, draw_download_footer, draw_group, draw_segmented,
-    segmented_width, select_width, Advanced, RowSpec, PAD_X,
+    download_action_label, download_extra_height, draw_download_footer, draw_group, draw_segmented, segmented_width,
+    select_width, Advanced, RowSpec, PAD_X,
 };
 use super::SettingsPage;
 
@@ -74,8 +74,7 @@ impl SettingsPage {
         let mic_w = select_width(ui, &mic_opts, w * 0.48);
         let mic_missing = !self.settings.input_device.is_empty()
             && !self.context.microphones.iter().any(|(id, _)| id == &self.settings.input_device);
-        let mic_desc =
-            if mic_missing { tr("Saved microphone is not connected — using Windows default") } else { "" };
+        let mic_desc = if mic_missing { tr("Saved microphone is not connected — using Windows default") } else { "" };
         let r_mic = RowSpec::measure(ui, w, tr("Microphone"), mic_desc, Point::new(mic_w, 32.0), false);
 
         let stt_opts = form::choices(Id::SttEngine, &self.settings, &self.context);
@@ -111,54 +110,60 @@ impl SettingsPage {
             tr("Parakeet supports automatic bilingual EN + UK detection."),
             Point::new(stt_lang_w, 32.0),
             false,
-        ).feature("settings:voice.stt_language");
+        )
+        .feature("settings:voice.stt_language");
 
-        draw_group(ui, k, band, y, Some(tr("Listening")), &[r_mic.height, stt_h, r_stt_lang.height], |ui, i, area| match i {
-            0 => {
-                let c = r_mic.draw_text(ui, k, area);
-                if let Some(p) = self.draw_select(ui, k, Id::Microphone, tr("Microphone"), c, &mic_opts) {
-                    popups.push(p);
-                }
-            }
-            1 => {
-                let mut text_area = area;
-                if needs_dl {
-                    text_area.h -= 36.0 + stt_extra;
-                }
-                let c = r_stt_base.draw_text(ui, k, text_area);
-                ui.push_id(&Id::SttEngine);
-                if let Some(val) = draw_segmented(ui, k, c.right(), c.center().y, &stt_opts, engine, noop) {
-                    self.change(|s| form::set_value(Id::SttEngine, s, &val));
-                }
-                ui.pop_id();
-                if needs_dl {
-                    let dl_txt = download_action_label(self.speech_state.as_ref());
-                    let dl_w = (ui.measure(dl_txt, &style(12.0, 500)).x.ceil() + 26.0).max(96.0);
-                    let dl_r = Rect::new(area.x + PAD_X, area.bottom() - stt_extra - 42.0, dl_w, 28.0);
-                    let pressed = if speech_active {
-                        button(ui, k, dl_r, dl_txt, noop)
-                    } else {
-                        primary_button(ui, k, dl_r, dl_txt, dl_txt, noop)
-                    };
-                    if pressed {
-                        self.press(Id::SttDownload);
-                    }
-                    if let Some(st) = &self.speech_state {
-                        draw_download_footer(ui, k, area, st);
+        draw_group(ui, k, band, y, Some(tr("Listening")), &[r_mic.height, stt_h, r_stt_lang.height], |ui, i, area| {
+            match i {
+                0 => {
+                    let c = r_mic.draw_text(ui, k, area);
+                    if let Some(p) = self.draw_select(ui, k, Id::Microphone, tr("Microphone"), c, &mic_opts) {
+                        popups.push(p);
                     }
                 }
-            }
-            _ => {
-                let c = r_stt_lang.draw_text(ui, k, area);
-                if let Some(p) = self.draw_select(ui, k, Id::SttLanguage, tr("Recognition language"), c, &stt_lang_opts) {
-                    popups.push(p);
+                1 => {
+                    let mut text_area = area;
+                    if needs_dl {
+                        text_area.h -= 36.0 + stt_extra;
+                    }
+                    let c = r_stt_base.draw_text(ui, k, text_area);
+                    ui.push_id(&Id::SttEngine);
+                    if let Some(val) = draw_segmented(ui, k, c.right(), c.center().y, &stt_opts, engine, noop) {
+                        self.change(|s| form::set_value(Id::SttEngine, s, &val));
+                    }
+                    ui.pop_id();
+                    if needs_dl {
+                        let dl_txt = download_action_label(self.speech_state.as_ref());
+                        let dl_w = (ui.measure(dl_txt, &style(12.0, 500)).x.ceil() + 26.0).max(96.0);
+                        let dl_r = Rect::new(area.x + PAD_X, area.bottom() - stt_extra - 42.0, dl_w, 28.0);
+                        let pressed = if speech_active {
+                            button(ui, k, dl_r, dl_txt, noop)
+                        } else {
+                            primary_button(ui, k, dl_r, dl_txt, dl_txt, noop)
+                        };
+                        if pressed {
+                            self.press(Id::SttDownload);
+                        }
+                        if let Some(st) = &self.speech_state {
+                            draw_download_footer(ui, k, area, st);
+                        }
+                    }
+                }
+                _ => {
+                    let c = r_stt_lang.draw_text(ui, k, area);
+                    if let Some(p) =
+                        self.draw_select(ui, k, Id::SttLanguage, tr("Recognition language"), c, &stt_lang_opts)
+                    {
+                        popups.push(p);
+                    }
                 }
             }
         });
 
         let voice_opts = form::choices(Id::TtsVoice, &self.settings, &self.context);
         let voice_id = normalize_voice_id(&self.settings.tts_voice);
-        let voice_downloaded = self.context.downloaded_voices.iter().any(|v| v == voice_id || v == &self.settings.tts_voice);
+        let voice_downloaded =
+            self.context.downloaded_voices.iter().any(|v| v == voice_id || v == &self.settings.tts_voice);
         let tts_needs_dl = !self.context.piper_ready || !voice_downloaded;
         let tts_active = self.tts_state.as_ref().is_some_and(|s| s.status.is_active());
         let show_dl = tts_needs_dl || tts_active;
@@ -208,64 +213,87 @@ impl SettingsPage {
             false,
         );
 
-        draw_group(ui, k, band, y, Some(tr("Echo Voice")), &[voice_h, r_speed.height, r_speak.height], |ui, i, area| match i {
-            0 => {
-                let mut text_area = area;
-                text_area.h -= voice_extra;
-                let c = r_voice_base.draw_text(ui, k, text_area);
-                let sel_r = Rect::new(c.x, c.y, sel_w, 32.0);
-                ui.disabled(tts_active, |ui| {
-                    if let Some(p) = self.draw_select(ui, k, Id::TtsVoice, tr("Voice"), sel_r, &voice_opts) {
-                        popups.push(p);
-                    }
-                });
-                let prev_r = Rect::new(sel_r.right() + 8.0, c.y, prev_w, 32.0);
-                ui.disabled(self.previewing_voice || tts_active, |ui| {
-                    if button(ui, k, prev_r, prev_txt, noop) {
-                        self.preview_voice();
-                    }
-                });
-                if show_dl {
-                    let dl_r = Rect::new(prev_r.right() + 8.0, c.y, dl_w - 8.0, 32.0);
-                    if tts_active {
-                        if button_a11y(ui, k, dl_r, dl_txt, dl_a11y, noop) {
-                            self.cancel_tts_download();
+        draw_group(
+            ui,
+            k,
+            band,
+            y,
+            Some(tr("Echo Voice")),
+            &[voice_h, r_speed.height, r_speak.height],
+            |ui, i, area| match i {
+                0 => {
+                    let mut text_area = area;
+                    text_area.h -= voice_extra;
+                    let c = r_voice_base.draw_text(ui, k, text_area);
+                    let sel_r = Rect::new(c.x, c.y, sel_w, 32.0);
+                    ui.disabled(tts_active, |ui| {
+                        if let Some(p) = self.draw_select(ui, k, Id::TtsVoice, tr("Voice"), sel_r, &voice_opts) {
+                            popups.push(p);
                         }
-                    } else if primary_button(ui, k, dl_r, dl_txt, dl_a11y, noop) {
-                        self.start_tts_download();
+                    });
+                    let prev_r = Rect::new(sel_r.right() + 8.0, c.y, prev_w, 32.0);
+                    ui.disabled(self.previewing_voice || tts_active, |ui| {
+                        if button(ui, k, prev_r, prev_txt, noop) {
+                            self.preview_voice();
+                        }
+                    });
+                    if show_dl {
+                        let dl_r = Rect::new(prev_r.right() + 8.0, c.y, dl_w - 8.0, 32.0);
+                        if tts_active {
+                            if button_a11y(ui, k, dl_r, dl_txt, dl_a11y, noop) {
+                                self.cancel_tts_download();
+                            }
+                        } else if primary_button(ui, k, dl_r, dl_txt, dl_a11y, noop) {
+                            self.start_tts_download();
+                        }
+                        if let Some(st) = self.tts_state.clone() {
+                            draw_download_footer(ui, k, area, &st);
+                        }
                     }
-                    if let Some(st) = self.tts_state.clone() {
-                        draw_download_footer(ui, k, area, &st);
+                }
+                1 => {
+                    let c = r_speed.draw_text(ui, k, area);
+                    let slider_r = Rect::new(c.x, c.y, c.w, 20.0);
+                    let spec = SliderSpec { min: 0.8, max: 1.5, step: 0.05 };
+                    let sr = ui.slider_at(slider_r, tr("Speech speed"), self.settings.tts_speed as f32, spec);
+                    if sr.changed {
+                        self.change(|s| form::set_value(Id::TtsSpeed, s, &format!("{:.2}", sr.value)));
                     }
+                    let lbl_y = slider_r.bottom() + 2.0;
+                    aligned(
+                        ui,
+                        tr("Slower"),
+                        Rect::new(c.x, lbl_y, c.w / 2.0, 16.0),
+                        style_of(12.0),
+                        k.ink4,
+                        TextAlign::Start,
+                    );
+                    aligned(
+                        ui,
+                        tr("Faster"),
+                        Rect::new(c.x + c.w / 2.0, lbl_y, c.w / 2.0, 16.0),
+                        style_of(12.0),
+                        k.ink4,
+                        TextAlign::End,
+                    );
                 }
-            }
-            1 => {
-                let c = r_speed.draw_text(ui, k, area);
-                let slider_r = Rect::new(c.x, c.y, c.w, 20.0);
-                let spec = SliderSpec { min: 0.8, max: 1.5, step: 0.05 };
-                let sr = ui.slider_at(slider_r, tr("Speech speed"), self.settings.tts_speed as f32, spec);
-                if sr.changed {
-                    self.change(|s| form::set_value(Id::TtsSpeed, s, &format!("{:.2}", sr.value)));
+                _ => {
+                    let c = r_speak.draw_text(ui, k, area);
+                    ui.push_id(&Id::SpeakReplies);
+                    let cur = form::value(Id::SpeakReplies, &self.settings);
+                    if let Some(val) = draw_segmented(ui, k, c.right(), c.center().y, &speak_opts, &cur, noop) {
+                        self.change(|s| form::set_value(Id::SpeakReplies, s, &val));
+                    }
+                    ui.pop_id();
                 }
-                let lbl_y = slider_r.bottom() + 2.0;
-                aligned(ui, tr("Slower"), Rect::new(c.x, lbl_y, c.w / 2.0, 16.0), style_of(12.0), k.ink4, TextAlign::Start);
-                aligned(ui, tr("Faster"), Rect::new(c.x + c.w / 2.0, lbl_y, c.w / 2.0, 16.0), style_of(12.0), k.ink4, TextAlign::End);
-            }
-            _ => {
-                let c = r_speak.draw_text(ui, k, area);
-                ui.push_id(&Id::SpeakReplies);
-                let cur = form::value(Id::SpeakReplies, &self.settings);
-                if let Some(val) = draw_segmented(ui, k, c.right(), c.center().y, &speak_opts, &cur, noop) {
-                    self.change(|s| form::set_value(Id::SpeakReplies, s, &val));
-                }
-                ui.pop_id();
-            }
-        });
+            },
+        );
 
         let model_opts = stt_model_choices(&self.context);
         let m_w = select_width(ui, &model_opts, w * 0.55);
         let r_model = RowSpec::measure(ui, w, tr("Recognition model"), "", Point::new(m_w, 32.0), false);
-        let short_title = tr("Short reply is up to {n} characters").replace("{n}", &self.settings.speak_short_max_chars.to_string());
+        let short_title =
+            tr("Short reply is up to {n} characters").replace("{n}", &self.settings.speak_short_max_chars.to_string());
         let r_short = RowSpec::measure(ui, w, short_title, "", Point::new(96.0, 32.0), false);
         let r_chat = RowSpec::measure(ui, w, tr("Open chat when Echo replies"), "", Point::new(34.0, 20.0), true);
         let dir_txt = if self.context.voice_dir_display.is_empty() {
@@ -323,7 +351,14 @@ impl SettingsPage {
             Point::new(34.0, 20.0),
             true,
         );
-        let r_live = RowSpec::measure(ui, w, tr("Live transcript"), tr("Transcript appears as you record"), Point::new(34.0, 20.0), true);
+        let r_live = RowSpec::measure(
+            ui,
+            w,
+            tr("Live transcript"),
+            tr("Transcript appears as you record"),
+            Point::new(34.0, 20.0),
+            true,
+        );
         draw_group(ui, k, band, y, Some(tr("Recording")), &[r_sys.height, r_live.height], |ui, i, area| {
             let (id, spec) = if i == 0 { (Id::SystemAudio, &r_sys) } else { (Id::LiveText, &r_live) };
             let c = spec.draw_text(ui, k, area);
@@ -368,7 +403,14 @@ impl SettingsPage {
 
         let keep_opts = form::choices(Id::KeepAudio, &self.settings, &self.context);
         let keep_w = select_width(ui, &keep_opts, w * 0.4);
-        let r_keep = RowSpec::measure(ui, w, tr("Delete old audio"), tr("Applies only to audio files"), Point::new(keep_w, 32.0), false);
+        let r_keep = RowSpec::measure(
+            ui,
+            w,
+            tr("Delete old audio"),
+            tr("Applies only to audio files"),
+            Point::new(keep_w, 32.0),
+            false,
+        );
         let rec_size = format_bytes_auto(self.context.storage.recordings_bytes);
         let rec_title = tr("Recordings use {size}").replace("{size}", &rec_size);
         let open_txt = tr("Open folder");
@@ -407,7 +449,9 @@ impl SettingsPage {
         self.draw_advanced(ui, k, y, adv, noop, |this, ui, i, area| {
             if i == 1 {
                 let c = r_engine.draw_text(ui, k, area);
-                if let Some(p) = this.draw_select(ui, k, Id::PrivacyProvider, tr("Anonymization engine"), c, &engine_opts) {
+                if let Some(p) =
+                    this.draw_select(ui, k, Id::PrivacyProvider, tr("Anonymization engine"), c, &engine_opts)
+                {
                     popups.push(p);
                 }
                 return;
@@ -415,7 +459,14 @@ impl SettingsPage {
             let c = r_max.draw_text(ui, k, area);
             let num_r = Rect::new(c.x, c.y, 96.0, 32.0);
             this.draw_text_input(ui, k, Id::MaxMinutes, tr("Max recording length"), num_r);
-            aligned(ui, min_txt, Rect::new(num_r.right() + 8.0, c.y, min_w, 32.0), style_of(12.0), k.ink4, TextAlign::Start);
+            aligned(
+                ui,
+                min_txt,
+                Rect::new(num_r.right() + 8.0, c.y, min_w, 32.0),
+                style_of(12.0),
+                k.ink4,
+                TextAlign::Start,
+            );
         });
     }
 

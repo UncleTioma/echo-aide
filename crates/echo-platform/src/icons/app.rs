@@ -71,13 +71,7 @@ struct Asked {
 
 impl AppIcons {
     pub fn new(service: IconService) -> AppIcons {
-        AppIcons {
-            service,
-            from_windows: HashMap::new(),
-            warned: HashSet::new(),
-            found: HashMap::new(),
-            fresh: FRESH,
-        }
+        AppIcons { service, from_windows: HashMap::new(), warned: HashSet::new(), found: HashMap::new(), fresh: FRESH }
     }
 
     /// Call from a worker thread.
@@ -178,7 +172,11 @@ mod tests {
         let groups: Vec<_> = links
             .filter(|p| p.extension().is_some_and(|x| x == "lnk"))
             .take(15)
-            .map(|p| AppGroup { key: p.to_string_lossy().into(), launch_target: p.to_string_lossy().into(), ..Default::default() })
+            .map(|p| AppGroup {
+                key: p.to_string_lossy().into(),
+                launch_target: p.to_string_lossy().into(),
+                ..Default::default()
+            })
             .collect();
         let mut icons = AppIcons::new(IconService::new(&dir, 2 * 1024 * 1024));
         for g in &groups {

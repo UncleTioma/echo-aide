@@ -153,12 +153,7 @@ fn recent_projects_order_dedupe_cap_and_reload() {
     // Re-opening proj_00 moves it to front and upgrades type from "Git" to "Rust".
     let p0_upper = root.join("proj_00").to_string_lossy().to_uppercase();
     pl.record_opened(
-        ProjectInfo {
-            name: "proj_00".into(),
-            path: p0_upper,
-            project_type: "Git".into(),
-            last_opened: None,
-        },
+        ProjectInfo { name: "proj_00".into(), path: p0_upper, project_type: "Git".into(), last_opened: None },
         "2026-12-26T12:00:00Z",
     );
     assert_eq!(pl.get_recent_projects().len(), MAX_RECENT_PROJECTS);
@@ -294,10 +289,7 @@ fn ide_recent_projects_workspaces_and_catalog() {
             id: "visual-studio-code".into(),
             name: "Visual Studio Code".into(),
             kind: CatalogKind::StartMenu,
-            launch: Launch::Shortcut {
-                path: r"C:\SM\VS Code.lnk".into(),
-                target: Some(r"C:\VSCode\Code.exe".into()),
-            },
+            launch: Launch::Shortcut { path: r"C:\SM\VS Code.lnk".into(), target: Some(r"C:\VSCode\Code.exe".into()) },
             icon_source: None,
             keywords: vec![],
             aliases: vec![],
@@ -327,11 +319,7 @@ fn plan_launch_ide_selection_and_recent_update() {
     };
 
     let ides = vec![
-        IdeFound {
-            slug: "code".into(),
-            name: "Visual Studio Code".into(),
-            path: r"C:\VSCode\Code.exe".into(),
-        },
+        IdeFound { slug: "code".into(), name: "Visual Studio Code".into(), path: r"C:\VSCode\Code.exe".into() },
         IdeFound {
             slug: "antigravity".into(),
             name: "Antigravity".into(),
@@ -513,16 +501,9 @@ fn user_aliases_crud_validation_and_persistence() {
     }];
     assert_eq!(
         reloaded.plan_action("my-word", &apps),
-        Some(AliasActionPlan::LaunchApp {
-            target: "word".into(),
-            resolved_slug: "word".into(),
-            args: "/q".into(),
-        })
+        Some(AliasActionPlan::LaunchApp { target: "word".into(), resolved_slug: "word".into(), args: "/q".into() })
     );
-    assert_eq!(
-        reloaded.plan_action(&a_dup.id, &apps),
-        Some(AliasActionPlan::OpenFolder { path: r"D:\dev".into() })
-    );
+    assert_eq!(reloaded.plan_action(&a_dup.id, &apps), Some(AliasActionPlan::OpenFolder { path: r"D:\dev".into() }));
     assert_eq!(
         reloaded.plan_action("docs", &apps),
         Some(AliasActionPlan::OpenUrl { url: "https://doc.rust-lang.org".into() })
@@ -599,7 +580,10 @@ fn import_go_workflows_and_corrupt_aliases_backup() {
     assert_eq!(report.imported[0].kind, AliasKind::Folder);
     assert_eq!(report.imported[0].target, r"D:\dev");
     assert_eq!(report.imported[1].kind, AliasKind::Url);
-    assert_eq!(plan_alias_action(&report.imported[1], &[]), AliasActionPlan::OpenUrl { url: "https://github.com".into() });
+    assert_eq!(
+        plan_alias_action(&report.imported[1], &[]),
+        AliasActionPlan::OpenUrl { url: "https://github.com".into() }
+    );
 
     // Corrupt aliases.json is preserved as aliases.broken.json without panicking.
     touch(&new_dir, ALIASES_FILE, b"{not valid json");

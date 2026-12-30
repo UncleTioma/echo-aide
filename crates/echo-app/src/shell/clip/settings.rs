@@ -11,14 +11,7 @@ use super::sections::{draw_group, draw_segmented, segmented_width, RowSpec};
 use super::{ConfirmKind, SettingsPage};
 
 impl SettingsPage {
-    pub(super) fn draw_clipboard<A: Clone>(
-        &mut self,
-        ui: &mut Ui<'_, A>,
-        k: &Look,
-        band: Rect,
-        y: &mut f32,
-        noop: &A,
-    ) {
+    pub(super) fn draw_clipboard<A: Clone>(&mut self, ui: &mut Ui<'_, A>, k: &Look, band: Rect, y: &mut f32, noop: &A) {
         let on = self.settings.clipboard_history_enabled;
         let delete = tr("Delete…");
         let delete_w = (ui.measure(delete, &style(12.0, 500)).x.ceil() + 28.0).max(90.0);

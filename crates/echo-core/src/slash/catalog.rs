@@ -210,8 +210,7 @@ pub fn canonicalize_command(cmd: &str) -> String {
     let Some(canonical) = canonical_builtin(&first) else {
         return cmd.to_string();
     };
-    if canonical == "crypto"
-        && matches!(first.as_str(), "btc" | "eth" | "bitcoin" | "біткоїн" | "біткоін" | "ethereum")
+    if canonical == "crypto" && matches!(first.as_str(), "btc" | "eth" | "bitcoin" | "біткоїн" | "біткоін" | "ethereum")
     {
         return format!("{canonical} {cmd}");
     }
@@ -552,9 +551,8 @@ fn find_app_for_alias<'a>(apps: &'a [AppItem], target: &str) -> Option<&'a AppIt
     if let Some(app) = apps.iter().find(|a| a.name.eq_ignore_ascii_case(target) || slugify(&a.name) == clean) {
         return Some(app);
     }
-    if let Some(app) = apps
-        .iter()
-        .find(|a| !clean.is_empty() && a.slug.split('-').any(|part| part.eq_ignore_ascii_case(&clean)))
+    if let Some(app) =
+        apps.iter().find(|a| !clean.is_empty() && a.slug.split('-').any(|part| part.eq_ignore_ascii_case(&clean)))
     {
         return Some(app);
     }
@@ -575,11 +573,8 @@ fn find_app_for_alias<'a>(apps: &'a [AppItem], target: &str) -> Option<&'a AppIt
 }
 
 pub fn aliases_by_slug(apps: &[AppItem], extra_aliases: &[(String, String)]) -> BTreeMap<String, Vec<String>> {
-    let mut combined: Vec<(String, String)> = registry()
-        .app_aliases
-        .iter()
-        .map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_string()))
-        .collect();
+    let mut combined: Vec<(String, String)> =
+        registry().app_aliases.iter().map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_string())).collect();
     for (k, v) in extra_aliases {
         combined.push((k.trim().to_lowercase(), v.trim().to_string()));
     }
@@ -627,9 +622,7 @@ pub fn resolve_app<'a>(apps: &'a [AppItem], query: &str) -> Option<&'a AppItem> 
             return Some(app);
         }
         let cand_lower = candidate.to_lowercase();
-        if let Some(app) = apps
-            .iter()
-            .find(|a| a.aliases.iter().any(|al| al.trim().eq_ignore_ascii_case(&cand_lower)))
+        if let Some(app) = apps.iter().find(|a| a.aliases.iter().any(|al| al.trim().eq_ignore_ascii_case(&cand_lower)))
         {
             return Some(app);
         }
@@ -810,10 +803,7 @@ pub fn full_catalog(cfg: Option<&CommandsConfig>, extras: CatalogExtras<'_>) -> 
 pub fn suggest<'a>(catalog: &'a [SlashCommand], prefix: &str) -> Vec<SlashSuggestion<'a>> {
     let q = prefix.trim().trim_start_matches('/').trim().to_lowercase();
     if q.is_empty() {
-        return catalog
-            .iter()
-            .map(|command| SlashSuggestion { command, match_score: command.score })
-            .collect();
+        return catalog.iter().map(|command| SlashSuggestion { command, match_score: command.score }).collect();
     }
 
     let mut out = Vec::new();
@@ -837,11 +827,7 @@ pub fn suggest<'a>(catalog: &'a [SlashCommand], prefix: &str) -> Vec<SlashSugges
         out.push(SlashSuggestion { command, match_score: rank + command.score });
     }
 
-    out.sort_by(|a, b| {
-        b.match_score
-            .cmp(&a.match_score)
-            .then_with(|| a.command.name.cmp(&b.command.name))
-    });
+    out.sort_by(|a, b| b.match_score.cmp(&a.match_score).then_with(|| a.command.name.cmp(&b.command.name)));
     out
 }
 

@@ -124,9 +124,12 @@ fn go_length_dock_and_bar_mode_tables() {
             assert!(!layout.extra.contains_key("keep_on_desktop"));
         }
     }
-    for (saved, mode) in [(json!({}), ""), (json!({"mode":"reserve","keep_on_desktop":true}), "reserve"),
-        (json!({"mode":"autohide"}), "autohide"), (json!({"mode":"future"}), "")]
-    {
+    for (saved, mode) in [
+        (json!({}), ""),
+        (json!({"mode":"reserve","keep_on_desktop":true}), "reserve"),
+        (json!({"mode":"autohide"}), "autohide"),
+        (json!({"mode":"future"}), ""),
+    ] {
         let layout = import::parse(&json!({"bar_layout":saved}).to_string()).settings.bar_layout;
         assert_eq!(layout.mode, mode);
     }

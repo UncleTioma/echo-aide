@@ -1,13 +1,13 @@
 use super::progress::{build_progress, format_final_message, WorkflowProgress};
 use super::result::workflow_action_result_for_lang;
 use super::steps::{
-    effective_delay, finish_step, pick, prepare_step, CommandRequest, PreparedStep, SpeakStatus,
-    StepAction, StepOutcome, StepPos, SysAction,
+    effective_delay, finish_step, pick, prepare_step, CommandRequest, PreparedStep, SpeakStatus, StepAction,
+    StepOutcome, StepPos, SysAction,
 };
 use super::store::{OnWorkflowsChange, ReservedProvider, WorkflowStore};
 use super::types::{
-    ActionResult, ExecStatus, StepType, TerminalExecResult, WorkflowAlias, WorkflowError,
-    WorkflowRunResult, WorkflowStep, WorkflowStepResult,
+    ActionResult, ExecStatus, StepType, TerminalExecResult, WorkflowAlias, WorkflowError, WorkflowRunResult,
+    WorkflowStep, WorkflowStepResult,
 };
 use crate::i18n::{language, Language};
 use crate::slash::{Action as SlashAction, RunContext};
@@ -15,30 +15,10 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum RunStep {
-    Execute {
-        step_idx: usize,
-        total: usize,
-        step: WorkflowStep,
-        action: StepAction,
-    },
-    Confirm {
-        step_idx: usize,
-        total: usize,
-        step: WorkflowStep,
-        prompt: String,
-        is_command: bool,
-    },
-    Immediate {
-        step_idx: usize,
-        total: usize,
-        step: WorkflowStep,
-        result: WorkflowStepResult,
-    },
-    Wait {
-        step_idx: usize,
-        total: usize,
-        duration_ms: u64,
-    },
+    Execute { step_idx: usize, total: usize, step: WorkflowStep, action: StepAction },
+    Confirm { step_idx: usize, total: usize, step: WorkflowStep, prompt: String, is_command: bool },
+    Immediate { step_idx: usize, total: usize, step: WorkflowStep, result: WorkflowStepResult },
+    Wait { step_idx: usize, total: usize, duration_ms: u64 },
     Finished(WorkflowRunResult),
     Cancelled,
 }
@@ -80,22 +60,9 @@ pub trait WorkflowBackend {
 
 enum RunPhase {
     Ready,
-    AwaitingConfirm {
-        step_idx: usize,
-        step: WorkflowStep,
-        prompt: String,
-        is_command: bool,
-    },
-    AwaitingStep {
-        step_idx: usize,
-        step: WorkflowStep,
-        raw_cmd: String,
-        default_ok_msg: String,
-    },
-    AwaitingDelay {
-        step_idx: usize,
-        duration_ms: u64,
-    },
+    AwaitingConfirm { step_idx: usize, step: WorkflowStep, prompt: String, is_command: bool },
+    AwaitingStep { step_idx: usize, step: WorkflowStep, raw_cmd: String, default_ok_msg: String },
+    AwaitingDelay { step_idx: usize, duration_ms: u64 },
     Done,
 }
 
@@ -194,11 +161,7 @@ impl WorkflowRun {
         let total = self.wf.steps.len();
         match &self.phase {
             RunPhase::AwaitingDelay { step_idx, duration_ms } => {
-                return RunStep::Wait {
-                    step_idx: *step_idx,
-                    total,
-                    duration_ms: *duration_ms,
-                };
+                return RunStep::Wait { step_idx: *step_idx, total, duration_ms: *duration_ms };
             }
             RunPhase::Done => return RunStep::Finished(self.build_result(now_ms)),
             RunPhase::AwaitingConfirm { step_idx, step, prompt, is_command } => {
@@ -239,21 +202,12 @@ impl WorkflowRun {
         let pos = StepPos { wf_id: &self.wf.id, step_idx, now_ms, confirmed: already_confirmed };
         match prepare_step(self.lang, pos, &step, &mut self.exec_seq, ctx) {
             PreparedStep::Action { action, raw_cmd, default_ok_msg } => {
-                self.phase = RunPhase::AwaitingStep {
-                    step_idx,
-                    step: step.clone(),
-                    raw_cmd,
-                    default_ok_msg,
-                };
+                self.phase = RunPhase::AwaitingStep { step_idx, step: step.clone(), raw_cmd, default_ok_msg };
                 RunStep::Execute { step_idx, total, step, action }
             }
             PreparedStep::Confirm { prompt, is_command } => {
-                self.phase = RunPhase::AwaitingConfirm {
-                    step_idx,
-                    step: step.clone(),
-                    prompt: prompt.clone(),
-                    is_command,
-                };
+                self.phase =
+                    RunPhase::AwaitingConfirm { step_idx, step: step.clone(), prompt: prompt.clone(), is_command };
                 RunStep::Confirm { step_idx, total, step, prompt, is_command }
             }
             PreparedStep::Immediate { result, final_update } => {
@@ -293,8 +247,7 @@ impl WorkflowRun {
             return None;
         };
 
-        let (res, final_update) =
-            finish_step(self.lang, step_idx, &step, &raw_cmd, &default_ok_msg, outcome);
+        let (res, final_update) = finish_step(self.lang, step_idx, &step, &raw_cmd, &default_ok_msg, outcome);
         if let Some(f) = final_update {
             self.final_result = Some(f);
         }
@@ -327,13 +280,7 @@ impl WorkflowRun {
     fn build_result(&self, now_ms: i64) -> WorkflowRunResult {
         let total = self.wf.steps.len();
         let duration_ms = (now_ms - self.start_ms).max(0);
-        let message = format_final_message(
-            &self.wf.name,
-            total,
-            self.overall_success,
-            &self.interrupt_msg,
-            self.lang,
-        );
+        let message = format_final_message(&self.wf.name, total, self.overall_success, &self.interrupt_msg, self.lang);
 
         WorkflowRunResult {
             workflow_id: self.wf.id.clone(),
@@ -511,12 +458,10 @@ fn dispatch_action<B: WorkflowBackend>(
                 Err(e) => StepOutcome::Err(e),
             }
         }
-        StepAction::OpenProjectPath { path, ide_or_args } => {
-            match backend.open_project_path(&path, &ide_or_args) {
-                Ok(()) => StepOutcome::Ok(None),
-                Err(e) => StepOutcome::Err(e),
-            }
-        }
+        StepAction::OpenProjectPath { path, ide_or_args } => match backend.open_project_path(&path, &ide_or_args) {
+            Ok(()) => StepOutcome::Ok(None),
+            Err(e) => StepOutcome::Err(e),
+        },
         StepAction::OpenFolder { path } => match backend.open_folder(&path) {
             Ok(()) => StepOutcome::Ok(None),
             Err(e) => StepOutcome::Err(e),
@@ -573,17 +518,11 @@ impl WorkflowService {
     }
 
     pub fn open(storage_file: PathBuf) -> Self {
-        Self {
-            store: WorkflowStore::open(storage_file),
-            runner: WorkflowRunner::new(),
-        }
+        Self { store: WorkflowStore::open(storage_file), runner: WorkflowRunner::new() }
     }
 
     pub fn in_memory() -> Self {
-        Self {
-            store: WorkflowStore::in_memory(),
-            runner: WorkflowRunner::new(),
-        }
+        Self { store: WorkflowStore::in_memory(), runner: WorkflowRunner::new() }
     }
 
     pub fn with_lang(mut self, lang: Language) -> Self {
@@ -631,10 +570,8 @@ impl WorkflowService {
         hooks: WorkflowHooks<'_>,
         progress: Option<ProgressCallback<'_>>,
     ) -> Result<WorkflowRunResult, WorkflowError> {
-        let wf = self
-            .store
-            .get_workflow(id_or_alias)
-            .ok_or_else(|| WorkflowError::NotFound(id_or_alias.to_string()))?;
+        let wf =
+            self.store.get_workflow(id_or_alias).ok_or_else(|| WorkflowError::NotFound(id_or_alias.to_string()))?;
         self.runner.execute(&wf, ctx, backend, hooks, progress)
     }
 
@@ -647,16 +584,9 @@ impl WorkflowService {
         hooks: WorkflowHooks<'_>,
         progress: Option<ProgressCallback<'_>>,
     ) -> Result<ActionResult, WorkflowError> {
-        let wf = self
-            .store
-            .get_workflow(id_or_alias)
-            .ok_or_else(|| WorkflowError::NotFound(id_or_alias.to_string()))?;
+        let wf =
+            self.store.get_workflow(id_or_alias).ok_or_else(|| WorkflowError::NotFound(id_or_alias.to_string()))?;
         let res = self.runner.execute(&wf, ctx, backend, hooks, progress)?;
-        Ok(workflow_action_result_for_lang(
-            action_id,
-            &wf,
-            &res,
-            self.runner.lang,
-        ))
+        Ok(workflow_action_result_for_lang(action_id, &wf, &res, self.runner.lang))
     }
 }

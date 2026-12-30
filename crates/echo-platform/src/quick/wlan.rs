@@ -1,7 +1,5 @@
 //! Native Wi-Fi: the network list, connecting, new personal networks and forgetting.
-use echo_core::quick::{
-    apply_connected_signal, connects_directly, merge_networks, signal_from_bars, Network, Wifi,
-};
+use echo_core::quick::{apply_connected_signal, connects_directly, merge_networks, signal_from_bars, Network, Wifi};
 use echo_core::quick_net::{join, profile_xml, Auth, WlanOps};
 use windows::core::{GUID, PCWSTR};
 use windows::Networking::Connectivity::NetworkInformation;

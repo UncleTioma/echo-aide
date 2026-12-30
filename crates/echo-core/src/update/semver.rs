@@ -65,9 +65,7 @@ impl SemVer {
 
         let (before_build, build) = match without_v.split_once('+') {
             Some((left, right)) => {
-                if right.is_empty()
-                    || !right.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-                {
+                if right.is_empty() || !right.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-') {
                     return Err(ParseVersionError::InvalidBuild(right.to_string()));
                 }
                 (left, Some(right.to_string()))
@@ -82,15 +80,12 @@ impl SemVer {
                 }
                 let mut ids = Vec::new();
                 for part in right.split('.') {
-                    if part.is_empty()
-                        || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-                    {
+                    if part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
                         return Err(ParseVersionError::InvalidPrerelease(part.to_string()));
                     }
                     if part.bytes().all(|b| b.is_ascii_digit()) {
-                        let num = part
-                            .parse::<u64>()
-                            .map_err(|_| ParseVersionError::InvalidPrerelease(part.to_string()))?;
+                        let num =
+                            part.parse::<u64>().map_err(|_| ParseVersionError::InvalidPrerelease(part.to_string()))?;
                         ids.push(PreId::Numeric(num));
                     } else {
                         ids.push(PreId::Alpha(part.to_string()));
@@ -110,9 +105,7 @@ impl SemVer {
             if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
                 return Err(ParseVersionError::InvalidSegment(part.to_string()));
             }
-            let num = part
-                .parse::<u64>()
-                .map_err(|_| ParseVersionError::InvalidSegment(part.to_string()))?;
+            let num = part.parse::<u64>().map_err(|_| ParseVersionError::InvalidSegment(part.to_string()))?;
             nums.push(num);
         }
 
@@ -158,13 +151,11 @@ impl Eq for SemVer {}
 
 impl Ord for SemVer {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.cmp_core(other).then_with(|| {
-            match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
-                (true, true) => Ordering::Equal,
-                (true, false) => Ordering::Greater,
-                (false, true) => Ordering::Less,
-                (false, false) => self.prerelease.cmp(&other.prerelease),
-            }
+        self.cmp_core(other).then_with(|| match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
+            (true, true) => Ordering::Equal,
+            (true, false) => Ordering::Greater,
+            (false, true) => Ordering::Less,
+            (false, false) => self.prerelease.cmp(&other.prerelease),
         })
     }
 }

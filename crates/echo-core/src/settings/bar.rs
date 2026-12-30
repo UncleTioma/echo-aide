@@ -201,7 +201,10 @@ pub fn groupable(entry: &BarEntry) -> bool {
     }
     !matches!(
         (entry.id.as_str(), entry.variant.as_str()),
-        ("volume", "slider") | ("battery" | "weather" | "speedtest", "details") | ("clock", "analog") | ("aliases", "row")
+        ("volume", "slider")
+            | ("battery" | "weather" | "speedtest", "details")
+            | ("clock", "analog")
+            | ("aliases", "row")
     )
 }
 
@@ -314,7 +317,9 @@ fn migrate_zones(zones: Option<BarZones>) -> Vec<BarEntry> {
 
 fn normalize_entry(mut e: BarEntry) -> BarEntry {
     match e.r#type.as_str() {
-        "app" => BarEntry { id: e.id, r#type: e.r#type, at: e.at, offset: e.offset, extra: e.extra, ..BarEntry::default() },
+        "app" => {
+            BarEntry { id: e.id, r#type: e.r#type, at: e.at, offset: e.offset, extra: e.extra, ..BarEntry::default() }
+        }
         "widget" => {
             if !e.id.starts_with("quota_") {
                 e.window.clear();

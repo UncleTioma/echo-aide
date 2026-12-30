@@ -11,8 +11,8 @@ use echo_core::i18n::{tr, tr_args};
 
 use crate::capture::level::Level;
 use crate::recorder::{
-    CaptureSource, EmitFn, LiveItem, LiveState, Meta, NotifyFn, NowFn, RecorderConfig, RecorderError,
-    RecorderEvent, RecorderService, RecordingActivity, Segment, Segmenter, SourceFactory, StartOptions, Status, Timestamp, Track,
+    CaptureSource, EmitFn, LiveItem, LiveState, Meta, NotifyFn, NowFn, RecorderConfig, RecorderError, RecorderEvent,
+    RecorderService, RecordingActivity, Segment, Segmenter, SourceFactory, StartOptions, Status, Timestamp, Track,
 };
 use crate::stt::{BatchTranscriber, CancelToken};
 

@@ -27,7 +27,7 @@ cargo test -p <crate>
 cargo clippy -p <crate> --all-targets -- -D warnings
 ```
 - Set `ECHO_TEST=1` when you run the tests or the program: no focus, no clipboard, no stored keys. Some tests still open windows.
-- Format only what you changed: `cargo fmt -p <crate>`.
+- Format before you commit: `cargo fmt --all`. CI checks it.
 - Look at a changed view without opening it: `echo-aide --render <view> out.png [light] [uk] [scale=1.5]`.
 
 ## Rules

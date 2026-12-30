@@ -16,13 +16,16 @@ use echo_gfx::{
             Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
             Graphics::{
                 Dwm::{
-                    DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
-                    DWMWCP_ROUND,
+                    DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
                 },
                 Gdi::{MonitorFromWindow, ScreenToClient, MONITOR_DEFAULTTONEAREST},
             },
             System::LibraryLoader::GetModuleHandleW,
-            UI::{HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow}, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+            UI::{
+                HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
+                Input::KeyboardAndMouse::*,
+                WindowsAndMessaging::*,
+            },
         },
     },
     Gfx, Surface, WindowTarget,

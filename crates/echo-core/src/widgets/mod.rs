@@ -238,10 +238,18 @@ pub enum Effect {
     Open(String),
     Reveal(String),
     OpenProject(String),
-    Rates { crypto: bool, amount: f64, from: String, to: String },
+    Rates {
+        crypto: bool,
+        amount: f64,
+        from: String,
+        to: String,
+    },
     Weather(Option<String>),
     Geocode(String),
-    News { topic: String, force: bool },
+    News {
+        topic: String,
+        force: bool,
+    },
     GeneratePassword {
         mode: password::PassMode,
         pass_opts: password::PasswordOptions,
@@ -255,10 +263,19 @@ pub enum Effect {
     ConfirmWorkflow(bool),
     Run(ExecPlan),
     /// Internet speed test; `confirmed`: also on a metered connection.
-    SpeedTest { confirmed: bool },
+    SpeedTest {
+        confirmed: bool,
+    },
     Abort,
-    StartTimer { total_sec: u64, title: String, is_remind: bool, created_ms: i64 },
-    CancelTimer { ends_ms: i64 },
+    StartTimer {
+        total_sec: u64,
+        title: String,
+        is_remind: bool,
+        created_ms: i64,
+    },
+    CancelTimer {
+        ends_ms: i64,
+    },
 }
 
 /// A button press inside a widget.
@@ -402,7 +419,10 @@ impl Widget {
             }
             Action::ShowNews { topic } => {
                 let topic = normalize_news_topic(topic);
-                (Widget::News { topic: topic.clone(), state: Load::Loading }, Some(Effect::News { topic, force: false }))
+                (
+                    Widget::News { topic: topic.clone(), state: Load::Loading },
+                    Some(Effect::News { topic, force: false }),
+                )
             }
             Action::GeneratePassword { length } => {
                 let pass_opts = password::PasswordOptions {
@@ -455,17 +475,11 @@ impl Widget {
                         None,
                     )
                 } else {
-                    (
-                        Widget::Map { query: q.to_string(), state: Load::Loading },
-                        Some(Effect::Geocode(q.to_string())),
-                    )
+                    (Widget::Map { query: q.to_string(), state: Load::Loading }, Some(Effect::Geocode(q.to_string())))
                 }
             }
             Action::Sudoku => (
-                Widget::Sudoku {
-                    difficulty: sudoku::Difficulty::Medium,
-                    clues: sudoku::Difficulty::Medium.clues(),
-                },
+                Widget::Sudoku { difficulty: sudoku::Difficulty::Medium, clues: sudoku::Difficulty::Medium.clues() },
                 None,
             ),
             Action::ListWorkflows => (
@@ -636,7 +650,8 @@ impl Widget {
                     }
                     rates.from = item.code.clone();
                     rates.to = quote.clone();
-                    rates.headline = format!("{} {} = {} {}", format_money(amount), item.code, format_money(result), quote);
+                    rates.headline =
+                        format!("{} {} = {} {}", format_money(amount), item.code, format_money(result), quote);
                     if let (true, Some(ch)) = (*crypto, item.change_24h) {
                         rates.date = format!("{ch:+.2}% / 24h");
                     }
@@ -888,7 +903,11 @@ impl Widget {
                         row(tr("Wildcard"), info.wildcard_mask.clone(), true),
                         row(
                             tr("Usable hosts"),
-                            format!("{} / {}", ipcalc::format_count(info.usable_hosts), ipcalc::format_count(info.total_hosts)),
+                            format!(
+                                "{} / {}",
+                                ipcalc::format_count(info.usable_hosts),
+                                ipcalc::format_count(info.total_hosts)
+                            ),
                             false,
                         ),
                         row(tr("Class / Type"), format!("{} · {}", tr(&info.ip_class), tr(&info.ip_type)), false),
@@ -929,19 +948,15 @@ impl Widget {
                                 ..Row::default()
                             });
                             card.buttons.push(button(tr("Open Map"), Cmd::OpenTab("map".into())));
-                            card.buttons.push(button(
-                                tr("Google Maps"),
-                                Cmd::Open(map::google_maps_url(loc.lat, loc.lon)),
-                            ));
+                            card.buttons
+                                .push(button(tr("Google Maps"), Cmd::Open(map::google_maps_url(loc.lat, loc.lon))));
                         }
                         None => {
                             card.note = format!("{}: {query}", tr("Location not found"));
                             card.buttons.push(button(tr("Open Map"), Cmd::OpenTab("map".into())));
                             if !query.trim().is_empty() {
-                                card.buttons.push(button(
-                                    tr("Google Maps"),
-                                    Cmd::Open(map::google_maps_search_url(query)),
-                                ));
+                                card.buttons
+                                    .push(button(tr("Google Maps"), Cmd::Open(map::google_maps_search_url(query))));
                             }
                         }
                     }
@@ -1017,8 +1032,10 @@ impl Widget {
                     };
                     card.buttons.push(button(mode_label, Cmd::PasswordMode(next_mode)));
                     card.buttons.push(button(tr("PIN (6)"), Cmd::PasswordPreset(password::PassPreset::Pin)));
-                    card.buttons.push(button(tr("No similar (16)"), Cmd::PasswordPreset(password::PassPreset::Readable)));
-                    card.buttons.push(button(tr("Letters + digits"), Cmd::PasswordPreset(password::PassPreset::Balanced)));
+                    card.buttons
+                        .push(button(tr("No similar (16)"), Cmd::PasswordPreset(password::PassPreset::Readable)));
+                    card.buttons
+                        .push(button(tr("Letters + digits"), Cmd::PasswordPreset(password::PassPreset::Balanced)));
                     card.buttons.push(button(tr("Max (24)"), Cmd::PasswordPreset(password::PassPreset::Secure)));
                 }
             }

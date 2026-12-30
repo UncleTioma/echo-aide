@@ -69,7 +69,12 @@ const LINES: [(&str, i64, &str, &str); 6] = [
         "Good. Show me the panel inside the chat on Wednesday.",
         "Добре. Покажи мені панель усередині чату в середу.",
     ),
-    ("mic", 52_000, "Wednesday works. I will send the pictures before that.", "Середа підходить. Картинки надішлю раніше."),
+    (
+        "mic",
+        52_000,
+        "Wednesday works. I will send the pictures before that.",
+        "Середа підходить. Картинки надішлю раніше.",
+    ),
     ("system", 63_000, "Then we are done.", "Тоді на цьому все."),
 ];
 
@@ -228,7 +233,12 @@ fn page(state: &str, mut settings: Settings, uk: bool) -> Result<RecordingsPage,
         }
         "failed" => {
             first.status = RecStatus::Failed;
-            first.error = if uk { "Модель розпізнавання не запустилася" } else { "The speech model did not start" }.into();
+            first.error = if uk {
+                "Модель розпізнавання не запустилася"
+            } else {
+                "The speech model did not start"
+            }
+            .into();
             sample.silent = true;
         }
         "nospeech" => {

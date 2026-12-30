@@ -34,7 +34,13 @@ pub const TTS_VOICES: [VoiceMeta; 6] = [
     VoiceMeta { id: "uk_UA-tetiana-high", lang: "UK", name: "Тетяна", quality: "High (22kHz)", size: "114 MB" },
     VoiceMeta { id: "uk_UA-mykyta-high", lang: "UK", name: "Микита", quality: "High (22kHz)", size: "114 MB" },
     VoiceMeta { id: "uk_UA-oleksa-high", lang: "UK", name: "Олекса", quality: "High (22kHz)", size: "114 MB" },
-    VoiceMeta { id: "uk_UA-ukrainian_tts-medium", lang: "UK", name: "Ukrainian TTS", quality: "Medium (22kHz)", size: "76 MB" },
+    VoiceMeta {
+        id: "uk_UA-ukrainian_tts-medium",
+        lang: "UK",
+        name: "Ukrainian TTS",
+        quality: "Medium (22kHz)",
+        size: "76 MB",
+    },
     VoiceMeta { id: "uk_UA-lada-x_low", lang: "UK", name: "Лада", quality: "Low (16kHz)", size: "28 MB" },
 ];
 
@@ -174,7 +180,9 @@ pub fn choices(id: Id, s: &Settings, cx: &Context) -> Vec<(String, String)> {
         Id::ClipboardKeep => pairs(&[("8h", "8 hours"), ("1d", "1 day"), ("7d", "7 days")]),
         Id::ShellMode => SHELL_MODES.iter().map(|(id, label, _)| ((*id).into(), tr(label).into())).collect(),
         Id::Provider => pairs(&PROVIDERS),
-        Id::FallbackProvider => pairs(&[("local", "Built-in (Qwen 1.5B)"), ("ollama", "Ollama"), ("lmstudio", "LM Studio")]),
+        Id::FallbackProvider => {
+            pairs(&[("local", "Built-in (Qwen 1.5B)"), ("ollama", "Ollama"), ("lmstudio", "LM Studio")])
+        }
         Id::HistoryLimit => numbers(&[10, 20, 50, 100, 200], s.chat_history_limit, |n| {
             if n == 50 {
                 tr("50 (default)").to_string()

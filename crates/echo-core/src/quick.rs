@@ -241,8 +241,7 @@ pub fn merge_networks(
     location_denied: bool,
 ) -> Vec<Network> {
     use std::collections::HashSet;
-    let saved_set: HashSet<&str> =
-        saved_profiles.iter().map(String::as_str).filter(|p| !p.is_empty()).collect();
+    let saved_set: HashSet<&str> = saved_profiles.iter().map(String::as_str).filter(|p| !p.is_empty()).collect();
     let mut list: Vec<Network> = Vec::new();
     if location_denied {
         for p in saved_profiles.iter().filter(|p| !p.is_empty()) {
@@ -257,8 +256,8 @@ pub fn merge_networks(
                 Some(m) => {
                     let saved = m.saved || n.saved;
                     let connected = m.connected || n.connected;
-                    let prefer_new = n.signal > m.signal
-                        || (n.signal == m.signal && !connects_directly(m) && connects_directly(&n));
+                    let prefer_new =
+                        n.signal > m.signal || (n.signal == m.signal && !connects_directly(m) && connects_directly(&n));
                     if prefer_new {
                         *m = n;
                     }
@@ -526,13 +525,7 @@ mod tests {
 
     #[test]
     fn apply_connected_signal_fills_missing_signal_only() {
-        let base = || {
-            vec![
-                net("home", 0, true, true),
-                net("other", 0, false, false),
-                net("scanned", 80, false, false),
-            ]
-        };
+        let base = || vec![net("home", 0, true, true), net("other", 0, false, false), net("scanned", 80, false, false)];
         let mut got = base();
         apply_connected_signal(&mut got, "home", 60);
         assert_eq!((got[0].signal, got[1].signal, got[2].signal), (60, 0, 80));

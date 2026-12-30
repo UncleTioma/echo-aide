@@ -32,7 +32,11 @@ const APPS: [(&str, Glyph); 6] = [
 
 /// The city of every weather sample.
 fn city() -> &'static str {
-    if echo_core::i18n::language() == Language::Uk { "Київ" } else { "Kyiv" }
+    if echo_core::i18n::language() == Language::Uk {
+        "Київ"
+    } else {
+        "Kyiv"
+    }
 }
 
 pub fn sample_data() -> BarData {
@@ -99,7 +103,7 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 size = Some((side(w).ok_or("invalid render size")?, side(h).ok_or("invalid render size")?));
             }
             value if value.starts_with("model=") && view.starts_with("chat") => model = Some(&value[6..]),
-            "stubs" if view == "bar" => {},
+            "stubs" if view == "bar" => {}
             "marks" if matches!(view, "gallery" | "bar-menu") => super::feature_marks::preview("1.0.0"),
             "light" => light = true,
             "midnight" => midnight = true,
@@ -210,20 +214,16 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             let sample = super::widgets::sample::all()
                 .into_iter()
                 .find(|w| matches!(w, echo_core::widgets::Widget::Weather { .. }))
-                .unwrap_or(echo_core::widgets::Widget::Calculator { expression: "2+2".into(), result: Some("4".into()) });
-            Some(super::spotlight::LiveWidget {
-                prompt: "/weather".into(),
-                widget: sample,
-                scroll: 0.0,
-            })
+                .unwrap_or(echo_core::widgets::Widget::Calculator {
+                    expression: "2+2".into(),
+                    result: Some("4".into()),
+                });
+            Some(super::spotlight::LiveWidget { prompt: "/weather".into(), widget: sample, scroll: 0.0 })
         } else {
             None
         };
-        let mut state = super::spotlight::State {
-            rows: super::spotlight_worker::sample(query),
-            widget,
-            ..Default::default()
-        };
+        let mut state =
+            super::spotlight::State { rows: super::spotlight_worker::sample(query), widget, ..Default::default() };
         state.text.insert(query);
         // The pictures come the way the worker sends them: after the rows, by what each row asks for.
         let icons = super::row_icons::wanted(&state.rows)
@@ -398,7 +398,16 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     if matches!(view, "bar-edit" | "bar-edit-menu") {
         return render_edit(path, &theme, scale, data, view == "bar-edit-menu");
     }
-    if matches!(view, "bar-actions" | "bar-timer" | "bar-aliases" | "bar-recorder" | "bar-recorder-live" | "bar-recorder-live-note" | "bar-recorder-busy") {
+    if matches!(
+        view,
+        "bar-actions"
+            | "bar-timer"
+            | "bar-aliases"
+            | "bar-recorder"
+            | "bar-recorder-live"
+            | "bar-recorder-live-note"
+            | "bar-recorder-busy"
+    ) {
         super::actions_view::sample(&mut data);
     }
     if view == "bar-aliases-menu" {
@@ -419,8 +428,10 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             fake_readings(&mut data);
             data.readings.cores = Some(16);
             data.readings.ram_bytes = Some((21_800_000_000, 34_000_000_000));
-            data.readings.disks =
-                vec![("C:".into(), 640_000_000_000, 1_000_000_000_000), ("D:".into(), 1_900_000_000_000, 2_000_000_000_000)];
+            data.readings.disks = vec![
+                ("C:".into(), 640_000_000_000, 1_000_000_000_000),
+                ("D:".into(), 1_900_000_000_000, 2_000_000_000_000),
+            ];
             Some(PanelKind::SystemLoad)
         }
         "app-preview" => {
@@ -452,7 +463,10 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             }
             Some(PanelKind::Password)
         }
-        "popup-calculator" => { super::bar_tools::sample(&mut data); Some(PanelKind::Calculator) },
+        "popup-calculator" => {
+            super::bar_tools::sample(&mut data);
+            Some(PanelKind::Calculator)
+        }
         "popup-ipcalc" => Some(PanelKind::IpCalc),
         "popup-ipcalc-invalid" => {
             data.tools.ip.set_input("not-an-ip");
@@ -480,7 +494,10 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         "popup-search-results" => {
             data.file_search.query.insert("report");
             data.file_search.results = ["report.pdf", "report-2026.xlsx"]
-                .map(|name| super::popups::FileHitRow { name: name.into(), path: format!(r"C:\Users\you\Documents\{name}") })
+                .map(|name| super::popups::FileHitRow {
+                    name: name.into(),
+                    path: format!(r"C:\Users\you\Documents\{name}"),
+                })
                 .into();
             Some(PanelKind::FileSearch)
         }
@@ -591,11 +608,16 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 data.readings.quota[0] = Default::default();
             }
             if view.ends_with("waiting") {
-                data.readings.quota[0].error = echo_core::i18n::tr("The numbers come after the first answer of Claude Code in a terminal").into();
+                data.readings.quota[0].error =
+                    echo_core::i18n::tr("The numbers come after the first answer of Claude Code in a terminal").into();
             }
             Some(PanelKind::Quota(0))
         }
-        "weather" | "popup-weather" | "popup-weather-edit" | "popup-weather-error" | "popup-weather-stale"
+        "weather"
+        | "popup-weather"
+        | "popup-weather-edit"
+        | "popup-weather-error"
+        | "popup-weather-stale"
         | "popup-weather-empty" => {
             let has = |o: &str| view.ends_with(o);
             let card = &mut data.weather_card;
@@ -616,7 +638,19 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             }
             Some(PanelKind::Weather)
         }
-        "popup-wifi" | "popup-bluetooth" | "popup-quick_toggles" | "quick" | "quick-displays" | "quick-displays-many" | "quick-slide" | "quick-page2" | "quick-wifi" | "quick-wifi-denied" | "quick-password" | "quick-bluetooth" | "quick-bluetooth-back" => {
+        "popup-wifi"
+        | "popup-bluetooth"
+        | "popup-quick_toggles"
+        | "quick"
+        | "quick-displays"
+        | "quick-displays-many"
+        | "quick-slide"
+        | "quick-page2"
+        | "quick-wifi"
+        | "quick-wifi-denied"
+        | "quick-password"
+        | "quick-bluetooth"
+        | "quick-bluetooth-back" => {
             use super::quick_view::View;
             data.quick = super::quick_view::sample();
             let displays = &mut data.quick.state.displays;
@@ -625,7 +659,11 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                     let long = "Ultra wide curved monitor with a very long name 34 inch";
                     displays[1].name = long.into();
                     for id in 2..5 {
-                        displays.push(echo_core::quick::Display { id: format!("ddc:{id}"), name: long.into(), level: 100 });
+                        displays.push(echo_core::quick::Display {
+                            id: format!("ddc:{id}"),
+                            name: long.into(),
+                            level: 100,
+                        });
                     }
                 }
                 "quick-displays" => {}
@@ -810,7 +848,8 @@ fn render_bar(
     super::actions_view::sample(&mut data);
     data.layout = reference_layout();
     if data.clip.shelf > 0 {
-        let entry = |id: &str| echo_core::settings::BarEntry { id: id.into(), r#type: "widget".into(), ..Default::default() };
+        let entry =
+            |id: &str| echo_core::settings::BarEntry { id: id.into(), r#type: "widget".into(), ..Default::default() };
         data.layout.entries.extend(["clipboard", "shelf"].map(entry));
     }
     data.clock = "21:14".into();
@@ -881,8 +920,21 @@ fn render_bar(
 fn render_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Result<(), String> {
     use echo_core::settings::{variants, BarEntry, BarLayout};
     const IDS: [&str; 15] = [
-        "clock", "weather", "battery", "volume", "cpu", "ram", "gpu", "network", "ping", "hardware",
-        "quota_claude", "quota_chatgpt", "currency", "password", "tray",
+        "clock",
+        "weather",
+        "battery",
+        "volume",
+        "cpu",
+        "ram",
+        "gpu",
+        "network",
+        "ping",
+        "hardware",
+        "quota_claude",
+        "quota_chatgpt",
+        "currency",
+        "password",
+        "tray",
     ];
     fake_readings(&mut data);
     let layout = |row: usize| BarLayout {
@@ -965,7 +1017,12 @@ fn fake_readings(data: &mut BarData) {
     data.tray = data
         .apps
         .iter()
-        .map(|a| super::bar_tray::TrayButton { id: a.name.clone(), name: a.name.clone(), exe: String::new(), icon: a.icon })
+        .map(|a| super::bar_tray::TrayButton {
+            id: a.name.clone(),
+            name: a.name.clone(),
+            exe: String::new(),
+            icon: a.icon,
+        })
         .collect();
 }
 
@@ -1075,11 +1132,9 @@ fn render_quota(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Re
         for (row, ids) in [["quota_claude", "quota_chatgpt"], ["quota_chatgpt", "quota_claude"]].iter().enumerate() {
             data.layout.entries = ids.iter().map(|id| entry(id)).collect();
             data.layout.entries[0].at = Some(0.0);
-            data.layout.entries.insert(0, echo_core::settings::BarEntry {
-                at: Some(0.5),
-                variant: String::new(),
-                ..entry("start")
-            });
+            data.layout
+                .entries
+                .insert(0, echo_core::settings::BarEntry { at: Some(0.5), variant: String::new(), ..entry("start") });
             data.layout.entries.push(echo_core::settings::BarEntry {
                 at: Some(1.0),
                 variant: "digital".into(),
@@ -1186,10 +1241,9 @@ fn render_gallery(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> 
         r#type: "widget".into(),
         ..Default::default()
     });
-    data.layout.entries.insert(
-        8,
-        echo_core::settings::BarEntry { r#type: "spacer".into(), page: true, ..Default::default() },
-    );
+    data.layout
+        .entries
+        .insert(8, echo_core::settings::BarEntry { r#type: "spacer".into(), page: true, ..Default::default() });
     data.layout.main_screen = 1;
     let scroll: f32 = std::env::var("ECHO_GALLERY_SCROLL").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let state = echo_core::bar_edit::edit::EditState { bar_length: 1100.0, ..Default::default() };
@@ -1203,9 +1257,17 @@ fn render_gallery(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> 
     let (w, h) = (1120.0f32, 694.67);
     let bytes = echo_gfx::render_png(w, h, scale, None, |p| {
         let mut canvas = PainterCanvas::new(p).with_images(&data.images);
-        Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], Rect::new(0.0, 0.0, w, h), |ui| {
-            view::panel(ui, &data, PanelKind::Gallery);
-        });
+        Session::<Msg>::new().paint(
+            &mut canvas,
+            theme,
+            scale,
+            &Input::default(),
+            &[],
+            Rect::new(0.0, 0.0, w, h),
+            |ui| {
+                view::panel(ui, &data, PanelKind::Gallery);
+            },
+        );
         canvas.error.map_or(Ok(()), Err)
     })
     .map_err(|e| e.to_string())?;
@@ -1253,7 +1315,13 @@ fn bench_gallery(theme: &Theme, scale: f32, data: &BarData) -> Result<(), String
 
 /// A wheel step with the list in its own layer: record, split, compare; the list itself is
 /// painted once and repainted only where hover changed it.
-fn bench_scroll_layer(gfx: &echo_gfx::Gfx, theme: &Theme, scale: f32, data: &BarData, size: (f32, f32)) -> Result<(), String> {
+fn bench_scroll_layer(
+    gfx: &echo_gfx::Gfx,
+    theme: &Theme,
+    scale: f32,
+    data: &BarData,
+    size: (f32, f32),
+) -> Result<(), String> {
     use super::damage::{damage, Damage};
     use super::scroll_layer::split;
     const STEPS: u32 = 20;
@@ -1284,7 +1352,10 @@ fn bench_scroll_layer(gfx: &echo_gfx::Gfx, theme: &Theme, scale: f32, data: &Bar
                 canvas.error.map_or(Ok(()), Err)
             })
             .map_err(|e| e.to_string())?;
-            println!("list layer {cw:.0}x{ch:.0} DIP painted once: {:.2} ms", painting.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "list layer {cw:.0}x{ch:.0} DIP painted once: {:.2} ms",
+                painting.elapsed().as_secs_f64() * 1000.0
+            );
         }
         last = Some(parts.content);
     }
@@ -1419,9 +1490,9 @@ fn render_chat_window(
     size: Option<(f32, f32)>,
     model: Option<&str>,
 ) -> Result<(), String> {
-    use super::chat::view::{sample, ChatData, ChatView, Msg as ChatMsg, HEIGHT, WIDTH};
     use super::alias_form_view::AliasesPanel;
     use super::chat::drawer::PanelTab;
+    use super::chat::view::{sample, ChatData, ChatView, Msg as ChatMsg, HEIGHT, WIDTH};
     use echo_core::alias_form::FormMode;
     let theme = &super::chat::chat_theme(theme);
     let mut messages = sample::messages();
@@ -1460,7 +1531,12 @@ fn render_chat_window(
                 m.extra.insert(super::chat::conversation::PLAN_LIMIT_KEY.into(), true.into());
             }
         }
-        ChatShot::Empty | ChatShot::NoAi | ChatShot::Attach | ChatShot::ModelMenu | ChatShot::ModelMenuPartial | ChatShot::Aliases(_) => messages.clear(),
+        ChatShot::Empty
+        | ChatShot::NoAi
+        | ChatShot::Attach
+        | ChatShot::ModelMenu
+        | ChatShot::ModelMenuPartial
+        | ChatShot::Aliases(_) => messages.clear(),
     }
     let headers = sample::headers();
     let mut attachments = Vec::new();
@@ -1577,7 +1653,12 @@ fn render_chat_window(
             };
             quick.set_workflows(vec![
                 alias("a", if uk { "Робочий режим" } else { "Work mode" }, "work", ""),
-                alias("b", if uk { "Перерва" } else { "Break time" }, "break", if uk { "Пауза й нагадування" } else { "Pause and a reminder" }),
+                alias(
+                    "b",
+                    if uk { "Перерва" } else { "Break time" },
+                    "break",
+                    if uk { "Пауза й нагадування" } else { "Pause and a reminder" },
+                ),
             ]);
             if state == "confirm" {
                 quick.view = super::alias_form_view::PanelView::ConfirmDelete(1);

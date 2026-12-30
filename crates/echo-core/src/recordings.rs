@@ -389,13 +389,7 @@ pub fn recent_draft_lines(segments: &[DraftSegment], speakers: &[Speaker], limit
                 .iter()
                 .find(|sp| sp.id == s.track && !sp.label.is_empty())
                 .map(|sp| sp.label.as_str())
-                .unwrap_or_else(|| {
-                    if s.track == "mic" {
-                        crate::i18n::tr("Me")
-                    } else {
-                        crate::i18n::tr("Speaker")
-                    }
-                });
+                .unwrap_or_else(|| if s.track == "mic" { crate::i18n::tr("Me") } else { crate::i18n::tr("Speaker") });
             format!("{label}: {}", s.text)
         })
         .collect()
@@ -587,7 +581,8 @@ mod tests {
 
     #[test]
     fn draft_lines_show_the_last_two_with_speakers() {
-        let seg = |track: &str, text: &str| DraftSegment { track: track.into(), text: text.into(), ..Default::default() };
+        let seg =
+            |track: &str, text: &str| DraftSegment { track: track.into(), text: text.into(), ..Default::default() };
         let segs = [seg("mic", "old"), seg("mic", "First"), seg("system", "Later")];
         assert_eq!(recent_draft_lines(&segs, &[], 2), ["Me: First", "Speaker: Later"]);
         assert!(recent_draft_lines(&segs, &[], 0).is_empty());
@@ -629,7 +624,10 @@ pub fn qa_history(history: &[crate::chat::ChatMessage]) -> Vec<crate::chat::Chat
             if out.last().is_some_and(|last| last.role == "user") {
                 out.pop();
             }
-        } else if m.kind != "recording" && m.widget_type != "recording" && matches!(m.role.as_str(), "user" | "assistant") {
+        } else if m.kind != "recording"
+            && m.widget_type != "recording"
+            && matches!(m.role.as_str(), "user" | "assistant")
+        {
             out.push(m.clone());
         }
     }
@@ -650,7 +648,13 @@ mod qa_tests {
     #[test]
     fn failed_exchanges_and_the_card_are_not_history() {
         let m = |role: &str, kind: &str| ChatMessage { role: role.into(), kind: kind.into(), ..Default::default() };
-        let history = [m("assistant", "recording"), m("user", "text"), m("assistant", "text"), m("user", "text"), m("assistant", "error")];
+        let history = [
+            m("assistant", "recording"),
+            m("user", "text"),
+            m("assistant", "text"),
+            m("user", "text"),
+            m("assistant", "error"),
+        ];
         assert_eq!(qa_history(&history).len(), 2);
     }
 }

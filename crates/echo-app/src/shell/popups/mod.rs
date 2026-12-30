@@ -12,8 +12,8 @@ mod recorder;
 mod search;
 mod sysload;
 mod timer;
-pub mod tooltip;
 mod tools;
+pub mod tooltip;
 pub mod update;
 pub mod weather;
 pub use tools::panel as tools_panel;
@@ -22,21 +22,21 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub use battery::battery_panel;
-pub use music::music_panel;
-pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
-pub use sysload::system_load_panel;
 pub use calendar::{calendar_panel, CalendarState};
-pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
 use echo_core::{
     bar_actions::{seek_step, MediaCommand},
     i18n::tr,
     textbox::{char_to_byte, Changed, TextBox},
 };
 use echo_ui::{Color, Cursor, Key, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, ThemeKind, Ui};
-pub use player::{player_panel, PlayerCard, PlayerMsg};
+pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
+pub use music::music_panel;
+pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
 pub use password::{password_panel, slider_msg, PasswordMsg};
+pub use player::{player_panel, PlayerCard, PlayerMsg};
 pub use recorder::{recorder_panel, recorder_panel_size};
 pub use search::{search_panel, FileHitRow, FileSearchMsg, FileSearchState};
+pub use sysload::system_load_panel;
 pub use timer::timer_panel;
 pub use weather::{weather_panel, WeatherMsg};
 
@@ -241,11 +241,10 @@ impl Popups {
             PanelKind::IpCalc => KeyOutcome::Panel,
             PanelKind::Update => data.update.key(key),
             PanelKind::Player => data.actions.player.key((key, shift, ctrl), paste),
-            PanelKind::Music if matches!(key, Key::Left | Key::Right | Key::Home | Key::End) => {
-                seek_key(key, data).map_or(KeyOutcome::Handled, |at| {
+            PanelKind::Music if matches!(key, Key::Left | Key::Right | Key::Home | Key::End) => seek_key(key, data)
+                .map_or(KeyOutcome::Handled, |at| {
                     KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))))
-                })
-            }
+                }),
             _ if matches!(key, Key::Tab | Key::Enter) => KeyOutcome::Panel,
             PanelKind::Weather if data.weather_card.edit.is_some() => {
                 if let Some(city) = &mut data.weather_card.edit {

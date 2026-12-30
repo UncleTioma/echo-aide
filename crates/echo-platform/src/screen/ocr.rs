@@ -16,7 +16,10 @@ pub fn available_languages() -> Result<Vec<OcrLanguageInfo>, ScreenError> {
     let mut out = Vec::with_capacity(count as usize);
     for i in 0..count {
         let lang = langs.GetAt(i)?;
-        out.push(OcrLanguageInfo { tag: lang.LanguageTag()?.to_string(), display_name: lang.DisplayName()?.to_string() });
+        out.push(OcrLanguageInfo {
+            tag: lang.LanguageTag()?.to_string(),
+            display_name: lang.DisplayName()?.to_string(),
+        });
     }
     Ok(out)
 }
@@ -86,12 +89,7 @@ pub fn recognize_image(image: &CapturedImage, language: Option<&str>) -> Result<
 }
 
 /// Runs `Windows.Media.Ocr` on premultiplied BGRA pixels. Blocking: call off the UI message pump.
-pub fn recognize_bgra(
-    width: u32,
-    height: u32,
-    bgra: &[u8],
-    language: Option<&str>,
-) -> Result<OcrResult, ScreenError> {
+pub fn recognize_bgra(width: u32, height: u32, bgra: &[u8], language: Option<&str>) -> Result<OcrResult, ScreenError> {
     let byte_len = pixel_byte_len(width, height)?;
     if bgra.len() != byte_len {
         return Err(ScreenError::InvalidData(format!(
@@ -110,8 +108,8 @@ pub fn recognize_bgra(
 
     let (engine, resolved_language) = create_engine(language)?;
 
-    let buf_len =
-        u32::try_from(byte_len).map_err(|_| ScreenError::InvalidDimensions("image exceeds WinRT buffer limit".into()))?;
+    let buf_len = u32::try_from(byte_len)
+        .map_err(|_| ScreenError::InvalidDimensions("image exceeds WinRT buffer limit".into()))?;
     let buffer = Buffer::Create(buf_len)?;
     buffer.SetLength(buf_len)?;
     let interop: IBufferByteAccess = buffer.cast()?;

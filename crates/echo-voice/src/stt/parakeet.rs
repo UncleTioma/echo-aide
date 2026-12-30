@@ -6,7 +6,9 @@ use crate::wav::encode_wav_f32_mono;
 
 use super::batch::batch_files;
 use super::primer::{build_primed_pcm, parse_parakeet_tokens, strip_primer_echo, text_after_cutoff};
-use super::process::{CancelToken, ProcessOutput, ProcessRunner, ProcessSpec, SystemProcessRunner, DEFAULT_STT_TIMEOUT};
+use super::process::{
+    CancelToken, ProcessOutput, ProcessRunner, ProcessSpec, SystemProcessRunner, DEFAULT_STT_TIMEOUT,
+};
 use super::{BatchTranscriber, SttEngine, SttError, TempWavFile};
 
 #[derive(Clone)]
@@ -78,12 +80,7 @@ impl ParakeetCliStt {
     }
 
     pub fn batch_args(&self, wavs: &[PathBuf]) -> Vec<String> {
-        let mut args = vec![
-            "-m".into(),
-            self.model_path.to_string_lossy().into_owned(),
-            "-np".into(),
-            "-otxt".into(),
-        ];
+        let mut args = vec!["-m".into(), self.model_path.to_string_lossy().into_owned(), "-np".into(), "-otxt".into()];
         if !self.use_gpu {
             args.push("-ng".into());
         }
@@ -237,9 +234,17 @@ mod tests {
                 return Err(SttError::ProcessFailed { message: "CLI failed".into(), stderr: "failed".into() });
             }
             if is_primed {
-                Ok(ProcessOutput { stdout: PRIMER_TEXT.as_bytes().to_vec(), stderr: self.stderr.as_bytes().to_vec(), exit_code: 0 })
+                Ok(ProcessOutput {
+                    stdout: PRIMER_TEXT.as_bytes().to_vec(),
+                    stderr: self.stderr.as_bytes().to_vec(),
+                    exit_code: 0,
+                })
             } else {
-                Ok(ProcessOutput { stdout: "ggml_log\nЗвичайний текст\n".as_bytes().to_vec(), stderr: Vec::new(), exit_code: 0 })
+                Ok(ProcessOutput {
+                    stdout: "ggml_log\nЗвичайний текст\n".as_bytes().to_vec(),
+                    stderr: Vec::new(),
+                    exit_code: 0,
+                })
             }
         }
     }
@@ -250,7 +255,8 @@ mod tests {
         let short = primer_test_signal(1.0, 1.0, 1.0);
         let good_tokens = "[0] t0=0 t1=10 word_start=true \"▁Привіт\"\n[1] t0=160 t1=180 word_start=true \"▁тихіше\"";
         let decreasing_tokens = "[0] t0=0 t1=10 word_start=true \"▁Привіт\"\n[1] t0=160 t1=180 word_start=true \"▁тихіше\"\n[2] t0=10 t1=20 word_start=true \"▁ехо\"";
-        let echo_only = "[0] t0=160 t1=170 word_start=true \"▁команда\"\n[1] t0=180 t1=190 word_start=true \"▁українською\"";
+        let echo_only =
+            "[0] t0=160 t1=170 word_start=true \"▁команда\"\n[1] t0=180 t1=190 word_start=true \"▁українською\"";
         let echo_stripped = "[0] t0=160 t1=170 word_start=true \"▁команда\"\n[1] t0=180 t1=190 word_start=true \"▁українською\"\n[2] t0=200 t1=210 word_start=true \"▁тихіше\"";
 
         struct Case<'a> {
@@ -265,18 +271,126 @@ mod tests {
         }
 
         let cases = [
-            Case { name: "primed", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: good_tokens, want_calls: 1, want: "Тихіше" },
-            Case { name: "no tokens", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: "logs", want_calls: 2, want: "Звичайний текст" },
-            Case { name: "all before cutoff", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: "[0] t0=0 t1=10 word_start=true \"▁Привіт\"", want_calls: 2, want: "Звичайний текст" },
-            Case { name: "decreasing timestamps", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: decreasing_tokens, want_calls: 2, want: "Звичайний текст" },
-            Case { name: "echo only after cutoff", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: echo_only, want_calls: 2, want: "Звичайний текст" },
-            Case { name: "echo stripped after cutoff", pcm: short.clone(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: echo_stripped, want_calls: 1, want: "Тихіше" },
-            Case { name: "long", pcm: primer_test_signal(1.0, 5.0, 1.0), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: "", want_calls: 1, want: "Звичайний текст" },
-            Case { name: "disabled", pcm: short.clone(), nil_primer: true, cancel_on_call: false, fail_first: false, stderr: "", want_calls: 1, want: "Звичайний текст" },
-            Case { name: "cancelled", pcm: short.clone(), nil_primer: false, cancel_on_call: true, fail_first: false, stderr: "", want_calls: 1, want: "" },
-            Case { name: "failed run", pcm: short, nil_primer: false, cancel_on_call: false, fail_first: true, stderr: "", want_calls: 2, want: "Звичайний текст" },
-            Case { name: "silence", pcm: vec![0.0_f32; 16_000], nil_primer: false, cancel_on_call: false, fail_first: false, stderr: "", want_calls: 1, want: "Звичайний текст" },
-            Case { name: "empty", pcm: Vec::new(), nil_primer: false, cancel_on_call: false, fail_first: false, stderr: "", want_calls: 0, want: "" },
+            Case {
+                name: "primed",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: good_tokens,
+                want_calls: 1,
+                want: "Тихіше",
+            },
+            Case {
+                name: "no tokens",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "logs",
+                want_calls: 2,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "all before cutoff",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "[0] t0=0 t1=10 word_start=true \"▁Привіт\"",
+                want_calls: 2,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "decreasing timestamps",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: decreasing_tokens,
+                want_calls: 2,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "echo only after cutoff",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: echo_only,
+                want_calls: 2,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "echo stripped after cutoff",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: echo_stripped,
+                want_calls: 1,
+                want: "Тихіше",
+            },
+            Case {
+                name: "long",
+                pcm: primer_test_signal(1.0, 5.0, 1.0),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "",
+                want_calls: 1,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "disabled",
+                pcm: short.clone(),
+                nil_primer: true,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "",
+                want_calls: 1,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "cancelled",
+                pcm: short.clone(),
+                nil_primer: false,
+                cancel_on_call: true,
+                fail_first: false,
+                stderr: "",
+                want_calls: 1,
+                want: "",
+            },
+            Case {
+                name: "failed run",
+                pcm: short,
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: true,
+                stderr: "",
+                want_calls: 2,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "silence",
+                pcm: vec![0.0_f32; 16_000],
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "",
+                want_calls: 1,
+                want: "Звичайний текст",
+            },
+            Case {
+                name: "empty",
+                pcm: Vec::new(),
+                nil_primer: false,
+                cancel_on_call: false,
+                fail_first: false,
+                stderr: "",
+                want_calls: 0,
+                want: "",
+            },
         ];
 
         for c in cases {

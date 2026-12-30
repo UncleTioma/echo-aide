@@ -26,7 +26,8 @@ pub fn about(s: &Settings) -> String {
     );
     if matches!(Trigger::parse(&s.clipboard_hotkey), Ok(Trigger::Chord(_))) {
         text += " ";
-        text += &tr_args("{key} opens it instead of the clipboard history of Windows.", &[("key", &s.clipboard_hotkey)]);
+        text +=
+            &tr_args("{key} opens it instead of the clipboard history of Windows.", &[("key", &s.clipboard_hotkey)]);
     }
     text
 }

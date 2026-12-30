@@ -50,7 +50,8 @@ fn model(content: &str) -> (String, Arc<Mutex<usize>>) {
             }
             let _ = reader.read_exact(&mut vec![0; length]);
             *count.lock().unwrap() += 1;
-            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let _ =
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
     });
     (url, calls)
@@ -167,7 +168,8 @@ fn a_summary_shows_the_masked_transcript_once_and_restores_the_answer() {
     let (url, _) = model(FOUND);
     let settings = anonymizing(&url);
     let meta = Meta { status: Status::Done, ..Meta::default() };
-    let segments = [Segment { track: "mic".into(), start_ms: 0, end_ms: 900, text: "Зоряна, z@example.com".into() }];
+    let segments =
+        [Segment { track: "mic".into(), start_ms: 0, end_ms: 900, text: "Зоряна, z@example.com".into() }];
     let desk = Arc::new(Desk::default());
     let asked = Arc::new(Mutex::new(0));
     let count = asked.clone();
@@ -314,7 +316,11 @@ fn the_preview_window_adds_a_word_sends_or_cancels() {
             asking.review(text, text.into(), "", &CancelToken::new(), &mut add)
         });
         let view = waiting(&desk, text);
-        let mut d = Driver { page: PreviewPage::new(desk.clone(), view, Settings::default()), session: Session::new(), time: 0 };
+        let mut d = Driver {
+            page: PreviewPage::new(desk.clone(), view, Settings::default()),
+            session: Session::new(),
+            time: 0,
+        };
         d.frame(Input::default());
         (d, job)
     };

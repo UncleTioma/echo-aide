@@ -114,26 +114,15 @@ fn synonyms_and_legacy_go_parity() {
     let ctx = RunContext { apps: &apps, ..Default::default() };
 
     for input in ["/стім", "/стим", "/steam"] {
-        assert_eq!(
-            run(input, &ctx),
-            Ok(Action::LaunchApp { slug: "steam".into(), args: String::new() }),
-            "{input}"
-        );
+        assert_eq!(run(input, &ctx), Ok(Action::LaunchApp { slug: "steam".into(), args: String::new() }), "{input}");
     }
 
     for input in ["/погода", "/weather", "/echo weather"] {
-        assert_eq!(
-            run(input, &ctx),
-            Ok(Action::Weather { query: WeatherQuery::Forecast { city: None } }),
-            "{input}"
-        );
+        assert_eq!(run(input, &ctx), Ok(Action::Weather { query: WeatherQuery::Forecast { city: None } }), "{input}");
     }
 
-    for (a, b) in [
-        ("/weather", "/echo weather"),
-        ("/calc 2+2", "/echo calc 2+2"),
-        ("/погода Львів", "/weather Львів"),
-    ] {
+    for (a, b) in [("/weather", "/echo weather"), ("/calc 2+2", "/echo calc 2+2"), ("/погода Львів", "/weather Львів")]
+    {
         assert_eq!(run(a, &ctx), run(b, &ctx), "{a} vs {b}");
     }
 }
@@ -147,15 +136,11 @@ fn execute_wt_and_app_and_ping() {
 
     let apps = [AppItem { slug: "code".into(), name: "Visual Studio Code".into(), ..Default::default() }];
     let app_ctx = RunContext { apps: &apps, ..Default::default() };
-    assert_eq!(
-        run("/echo code", &app_ctx),
-        Ok(Action::LaunchApp { slug: "code".into(), args: String::new() })
-    );
+    assert_eq!(run("/echo code", &app_ctx), Ok(Action::LaunchApp { slug: "code".into(), args: String::new() }));
 
-    let cfg = CommandsConfig::parse(
-        r#"{"commands":{"ping":{"cmd":"echo ping {target}","params":{"target":"string"}}}}"#,
-    )
-    .unwrap();
+    let cfg =
+        CommandsConfig::parse(r#"{"commands":{"ping":{"cmd":"echo ping {target}","params":{"target":"string"}}}}"#)
+            .unwrap();
     let ping_ctx = RunContext { config: Some(&cfg), ..Default::default() };
     let res = run("/echo ping 127.0.0.1", &ping_ctx).unwrap();
     match res {
@@ -214,15 +199,11 @@ fn currency_and_crypto_slash_go_parity() {
     );
     assert_eq!(
         run("/crypto 0.5 eth uah", &ctx),
-        Ok(Action::Crypto {
-            query: CryptoQuery::Convert { amount: 0.5, from: "ETH".into(), to: Some("UAH".into()) },
-        })
+        Ok(Action::Crypto { query: CryptoQuery::Convert { amount: 0.5, from: "ETH".into(), to: Some("UAH".into()) } })
     );
     assert_eq!(
         run("/btc 0.5 usd", &ctx),
-        Ok(Action::Crypto {
-            query: CryptoQuery::Convert { amount: 0.5, from: "BTC".into(), to: Some("USD".into()) },
-        })
+        Ok(Action::Crypto { query: CryptoQuery::Convert { amount: 0.5, from: "BTC".into(), to: Some("USD".into()) } })
     );
 }
 
@@ -276,8 +257,7 @@ fn windows_theme_slash_go_parity() {
     for word in ["theme", "тема", "тему"] {
         assert_ne!(canonical_builtin(word), Some("wintheme"), "{word}");
     }
-    let wintheme_entries: Vec<_> =
-        default_catalog().into_iter().filter(|c| c.name.starts_with("/wintheme")).collect();
+    let wintheme_entries: Vec<_> = default_catalog().into_iter().filter(|c| c.name.starts_with("/wintheme")).collect();
     assert_eq!(wintheme_entries.len(), 3);
     for item in wintheme_entries {
         assert_eq!(item.category, Category::System);
@@ -307,28 +287,25 @@ fn recorder_slash_go_parity() {
 
 #[test]
 fn s11_2_all_remaining_commands_covered() {
-    let projects = [ProjectItem {
-        name: "echo_site".into(),
-        path: r"D:\Projects\echo_site".into(),
-        kind: "Rust".into(),
-    }];
+    let projects =
+        [ProjectItem { name: "echo_site".into(), path: r"D:\Projects\echo_site".into(), kind: "Rust".into() }];
     let workflows = [WorkflowItem { alias: "deploy".into(), name: "Deploy all".into() }];
     let apps = [AppItem { slug: "steam".into(), name: "Steam".into(), ..Default::default() }];
     let cfg = CommandsConfig::builtin();
-    let ctx = RunContext {
-        config: Some(&cfg),
-        apps: &apps,
-        projects: &projects,
-        workflows: &workflows,
-        clock: NOON,
-    };
+    let ctx = RunContext { config: Some(&cfg), apps: &apps, projects: &projects, workflows: &workflows, clock: NOON };
 
     assert_eq!(run("", &ctx), Ok(Action::Empty));
     assert_eq!(run("/settings", &ctx), Ok(Action::OpenSettings));
     assert_eq!(run("/налаштування", &ctx), Ok(Action::OpenSettings));
-    assert_eq!(run("/browser https://example.com", &ctx), Ok(Action::OpenBrowser { url: Some("https://example.com".into()) }));
+    assert_eq!(
+        run("/browser https://example.com", &ctx),
+        Ok(Action::OpenBrowser { url: Some("https://example.com".into()) })
+    );
     assert_eq!(run("/браузер", &ctx), Ok(Action::OpenBrowser { url: None }));
-    assert_eq!(run("/weather set London", &ctx), Ok(Action::Weather { query: WeatherQuery::SetDefault { city: "London".into() } }));
+    assert_eq!(
+        run("/weather set London", &ctx),
+        Ok(Action::Weather { query: WeatherQuery::SetDefault { city: "London".into() } })
+    );
 
     match run("/timer 15m Tea", &ctx).unwrap() {
         Action::StartTimer(t) => {
@@ -410,10 +387,7 @@ fn s11_2_all_remaining_commands_covered() {
         run("/start notepad foo.txt", &ctx),
         Ok(Action::LaunchTarget { target: "notepad".into(), args: "foo.txt".into() })
     );
-    assert_eq!(
-        run("/format c:", &ctx),
-        Ok(Action::Unknown { input: "format c:".into() })
-    );
+    assert_eq!(run("/format c:", &ctx), Ok(Action::Unknown { input: "format c:".into() }));
     assert!(run("/ping 127.0.0.1; whoami", &ctx).is_err());
 }
 

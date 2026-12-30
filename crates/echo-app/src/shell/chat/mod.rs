@@ -1,27 +1,27 @@
 //! The native chat window and its streaming answers.
 
 pub(crate) mod brain;
-mod capture;
-mod documents;
-pub mod drawer;
-mod history;
-mod icons;
-pub(in crate::shell) mod models;
-mod news;
-pub(crate) mod screen_tab;
-mod tabs;
 #[cfg(test)]
 mod brain_tests;
-pub(crate) mod conversation;
-pub(crate) mod measure;
-pub(crate) mod provider;
-pub(crate) mod storage;
-pub mod view;
+mod capture;
 mod card;
+pub(crate) mod conversation;
+mod documents;
+pub mod drawer;
 mod feed;
 mod feeds;
+mod history;
+mod icons;
+pub(crate) mod measure;
+pub(in crate::shell) mod models;
+mod news;
+pub(crate) mod provider;
+pub(crate) mod screen_tab;
+pub(crate) mod storage;
 pub(crate) mod style;
+mod tabs;
 mod top;
+pub mod view;
 mod window;
 
 pub use brain::one_shot_client;

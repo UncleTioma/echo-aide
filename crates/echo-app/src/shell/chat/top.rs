@@ -4,8 +4,8 @@ use super::icons;
 use super::provider;
 use super::style::{self, hex, mono, text, Palette};
 use super::view::{Areas, ChatData, ChatView, Msg};
-use crate::shell::feature_marks as marks;
 use crate::shell::alias_form_view::{popover, AliasesPanel};
+use crate::shell::feature_marks as marks;
 use echo_core::{
     chat::{
         attach::{attachment_kind, format_size, is_image_attachment, AttachmentKind, QUICK_ACTIONS},
@@ -127,7 +127,8 @@ impl ChatView {
             ui.stroke(bar, 16.0, 1.0, hex(0x3b82f6).with_alpha(0.8));
         }
 
-        let header = attachment_bar_layout(bar.x, bar.y, bar.w, data.attachments, &mut |s, st| style::width_of(ui, s, st));
+        let header =
+            attachment_bar_layout(bar.x, bar.y, bar.w, data.attachments, &mut |s, st| style::width_of(ui, s, st));
         if !data.attachments.is_empty() {
             let dark = ui.theme().kind == ThemeKind::Dark;
             let chips_strip = Rect::new(bar.x, bar.y, bar.w, header.chips_h);
@@ -232,13 +233,12 @@ impl ChatView {
             EditorOpts { placeholder, submit_on_enter: true },
         );
         // The settings, drawers, history and quick aliases keep the keyboard for themselves.
-        let owns_keys =
-            self.settings.is_some()
-                || self.side.is_some()
-                || self.history_open
-                || self.rename.is_some()
-                || self.quick.is_some()
-                || self.recordings_page.as_ref().is_some_and(|p| p.owns_keys());
+        let owns_keys = self.settings.is_some()
+            || self.side.is_some()
+            || self.history_open
+            || self.rename.is_some()
+            || self.quick.is_some()
+            || self.recordings_page.as_ref().is_some_and(|p| p.owns_keys());
         if let Some(id) = response.response.id.filter(|_| !owns_keys) {
             ui.request_focus(id);
         }
@@ -436,11 +436,9 @@ fn paint_suggestion(
         _ if calc => (Some('\u{E8EF}'), 0x34d399, tr("calculator")),
         ("Apps", _) => (Some('\u{E71D}'), 0x38bdf8, tr("app")),
         ("Files", _) => (Some('\u{E8A5}'), 0xa3a3a3, tr("file")),
-        (_, Intent::Tool(id)) => (
-            Some(echo_core::system_tools::by_id(id).map_or('\u{E713}', |t| t.glyph)),
-            0x38bdf8,
-            tr("Windows tool"),
-        ),
+        (_, Intent::Tool(id)) => {
+            (Some(echo_core::system_tools::by_id(id).map_or('\u{E713}', |t| t.glyph)), 0x38bdf8, tr("Windows tool"))
+        }
         ("Aliases and projects", _) => (Some('\u{E945}'), 0xfbbf24, tr("alias")),
         _ => (Some('\u{E756}'), 0xc084fc, tr("command")),
     };

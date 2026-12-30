@@ -456,9 +456,8 @@ fn stereo_player_left_mic_right_other_seek_pause_and_mute() {
 fn default_title_uses_local_time_offset() {
     let tmp = TempDirGuard::new("local_title");
     let mut rec = RecorderConfig::new(tmp.path());
-    rec.mic_factory = Some(Arc::new(|| -> Arc<dyn CaptureSource> {
-        Arc::new(FakeSource::new(signal(200)).with_hold_open(true))
-    }));
+    rec.mic_factory =
+        Some(Arc::new(|| -> Arc<dyn CaptureSource> { Arc::new(FakeSource::new(signal(200)).with_hold_open(true)) }));
     rec.free_bytes = Some(Arc::new(|_| Ok(2_u64 << 30)));
     rec.now = Some(Arc::new(|| SystemTime::from(Timestamp::parse_rfc3339("2026-12-26T22:45:00Z").unwrap())));
     rec.local_offset_secs = Some(7200);
@@ -469,9 +468,8 @@ fn default_title_uses_local_time_offset() {
     let _ = svc.stop();
 
     let mut rec2 = RecorderConfig::new(tmp.path());
-    rec2.mic_factory = Some(Arc::new(|| -> Arc<dyn CaptureSource> {
-        Arc::new(FakeSource::new(signal(200)).with_hold_open(true))
-    }));
+    rec2.mic_factory =
+        Some(Arc::new(|| -> Arc<dyn CaptureSource> { Arc::new(FakeSource::new(signal(200)).with_hold_open(true)) }));
     rec2.free_bytes = Some(Arc::new(|_| Ok(2_u64 << 30)));
     rec2.now = Some(Arc::new(|| SystemTime::from(Timestamp::parse_rfc3339("2026-12-26T02:15:00Z").unwrap())));
     rec2.local_offset_secs = Some(-18_000);
@@ -495,7 +493,13 @@ fn rename_persists_across_reopen_and_import_preserves_old_files() {
         title: "Original".into(),
         status: Status::Done,
         tracks: vec![
-            Track { id: "mic".into(), label: "Me".into(), file: "mic.wav".into(), available: true, ..Default::default() },
+            Track {
+                id: "mic".into(),
+                label: "Me".into(),
+                file: "mic.wav".into(),
+                available: true,
+                ..Default::default()
+            },
             Track {
                 id: "system".into(),
                 label: "Other side".into(),
@@ -538,7 +542,12 @@ fn live_draft_updates_and_is_replaced_by_final_transcript() {
             if cancel.is_cancelled() {
                 return Err(SttError::Cancelled);
             }
-            let reply = if wavs.first().and_then(|p| p.file_name()).and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("live-")) {
+            let reply = if wavs
+                .first()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("live-"))
+            {
                 "Чернетка"
             } else {
                 "Фінальний чистий текст"
@@ -555,7 +564,9 @@ fn live_draft_updates_and_is_replaced_by_final_transcript() {
         let mut pcm = vec![0_i16; 16_000];
         pcm.extend(signal(1200));
         pcm.extend(vec![0_i16; 16_000]);
-        Arc::new(FakeSource::new(pcm).with_block_size(1600).with_interval(Duration::from_millis(2)).with_hold_open(true))
+        Arc::new(
+            FakeSource::new(pcm).with_block_size(1600).with_interval(Duration::from_millis(2)).with_hold_open(true),
+        )
     }));
 
     let svc = DictaphoneService::new(DictaphoneConfig { recorder: rec, transcriber: Some(Arc::new(SplitBatch)) });

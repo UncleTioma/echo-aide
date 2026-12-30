@@ -192,9 +192,8 @@ struct CurrencyTable {
     crypto_codes: HashSet<String>,
 }
 
-static CURRENCY_DATA: LazyLock<CurrencyTable> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../data/currency.json")).unwrap_or_default()
-});
+static CURRENCY_DATA: LazyLock<CurrencyTable> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../data/currency.json")).unwrap_or_default());
 
 fn normalize_fiat(raw: &str) -> String {
     let upper = raw.trim().to_uppercase();
@@ -245,9 +244,9 @@ pub fn parse_currency_slash(input: &str) -> CurrencyQuery {
     static RE_AMT_SINGLE: OnceLock<Option<regex::Regex>> = OnceLock::new();
 
     let mut t = trim_currency_punct(input).to_string();
-    if let Some(re) = RE_SLASH
-        .get_or_init(|| compile_re(r"(?i)^(?:/echo\s+(?:currency|valuta)|/currency|/valuta|currency|valuta|валюта|курс)(?:\s+|$)"))
-    {
+    if let Some(re) = RE_SLASH.get_or_init(|| {
+        compile_re(r"(?i)^(?:/echo\s+(?:currency|valuta)|/currency|/valuta|currency|valuta|валюта|курс)(?:\s+|$)")
+    }) {
         t = re.replace(&t, "").trim().to_string();
     }
 
@@ -256,7 +255,9 @@ pub fn parse_currency_slash(input: &str) -> CurrencyQuery {
             return true;
         }
         RE_EMPTY
-            .get_or_init(|| compile_re(r"(?i)^(?:курс|курс\s+валют|курси\s+валют|валюта|валюти|exchange|currency|valuta|rates)$"))
+            .get_or_init(|| {
+                compile_re(r"(?i)^(?:курс|курс\s+валют|курси\s+валют|валюта|валюти|exchange|currency|valuta|rates)$")
+            })
             .as_ref()
             .is_some_and(|re| re.is_match(s))
     };
@@ -293,7 +294,9 @@ pub fn parse_currency_slash(input: &str) -> CurrencyQuery {
     }
 
     if let Some(caps) = RE_PAIR_ONLY
-        .get_or_init(|| compile_re(r"(?i)^([a-zа-яєії$€₴£¥]{1,10})(?:\s*(?:/|->|to|in|в|у|до|на)\s*|\s+)([a-zа-яєії$€₴£¥]{1,10})$"))
+        .get_or_init(|| {
+            compile_re(r"(?i)^([a-zа-яєії$€₴£¥]{1,10})(?:\s*(?:/|->|to|in|в|у|до|на)\s*|\s+)([a-zа-яєії$€₴£¥]{1,10})$")
+        })
         .as_ref()
         .and_then(|re| re.captures(&t))
     {
@@ -305,7 +308,11 @@ pub fn parse_currency_slash(input: &str) -> CurrencyQuery {
     }
 
     if let Some(caps) = RE_AMT_CONN
-        .get_or_init(|| compile_re(r"(?i)^(\d+(?:[.,]\d+)?)\s*([a-zа-яєії$€₴£¥]{1,10})\s+(?:in|to|в|у|до|на)\s+([a-zа-яєії$€₴£¥]{1,10})$"))
+        .get_or_init(|| {
+            compile_re(
+                r"(?i)^(\d+(?:[.,]\d+)?)\s*([a-zа-яєії$€₴£¥]{1,10})\s+(?:in|to|в|у|до|на)\s+([a-zа-яєії$€₴£¥]{1,10})$",
+            )
+        })
         .as_ref()
         .and_then(|re| re.captures(&t))
     {
@@ -319,7 +326,9 @@ pub fn parse_currency_slash(input: &str) -> CurrencyQuery {
     }
 
     if let Some(caps) = RE_PFX_CONN
-        .get_or_init(|| compile_re(r"(?i)^([$€₴£¥])\s*(\d+(?:[.,]\d+)?)\s+(?:in|to|в|у|до|на)\s+([a-zа-яєії$€₴£¥]{1,10})$"))
+        .get_or_init(|| {
+            compile_re(r"(?i)^([$€₴£¥])\s*(\d+(?:[.,]\d+)?)\s+(?:in|to|в|у|до|на)\s+([a-zа-яєії$€₴£¥]{1,10})$")
+        })
         .as_ref()
         .and_then(|re| re.captures(&t))
     {
@@ -379,8 +388,8 @@ pub fn parse_crypto_slash(input: &str) -> CryptoQuery {
     static RE_SINGLE: OnceLock<Option<regex::Regex>> = OnceLock::new();
 
     let mut t = trim_currency_punct(input).to_string();
-    if let Some(re) = RE_SLASH
-        .get_or_init(|| compile_re(r"(?i)^(?:/echo\s+crypto|/crypto|crypto|криптовалюта|крипта)(?:\s+|$)"))
+    if let Some(re) =
+        RE_SLASH.get_or_init(|| compile_re(r"(?i)^(?:/echo\s+crypto|/crypto|crypto|криптовалюта|крипта)(?:\s+|$)"))
     {
         t = re.replace(&t, "").trim().to_string();
     }
@@ -442,7 +451,11 @@ pub fn parse_crypto_slash(input: &str) -> CryptoQuery {
     }
 
     if let Some(caps) = RE_PAIR_ONLY
-        .get_or_init(|| compile_re(r"(?i)^([a-zA-Zа-яА-ЯєіїґЄІЇҐ$₴€£¥]+)(?:\s*(?:/|->|to|in|в|до)\s*|\s+)([a-zA-Zа-яА-ЯєіїґЄІЇҐ$₴€£¥]+)$"))
+        .get_or_init(|| {
+            compile_re(
+                r"(?i)^([a-zA-Zа-яА-ЯєіїґЄІЇҐ$₴€£¥]+)(?:\s*(?:/|->|to|in|в|до)\s*|\s+)([a-zA-Zа-яА-ЯєіїґЄІЇҐ$₴€£¥]+)$",
+            )
+        })
         .as_ref()
         .and_then(|re| re.captures(&t))
     {

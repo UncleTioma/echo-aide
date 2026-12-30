@@ -578,7 +578,11 @@ impl<'a> LayoutCtx<'a> {
         let total_h = CODE_HEADER_H + body_h;
         let card = Rect::new(x, y, width, total_h);
 
-        self.cmds.push(DrawCmd::FillRRect { rect: card, radius: self.palette.radius_lg, color: self.palette.code_block_bg });
+        self.cmds.push(DrawCmd::FillRRect {
+            rect: card,
+            radius: self.palette.radius_lg,
+            color: self.palette.code_block_bg,
+        });
         self.cmds.push(DrawCmd::PushClip { rect: card, radius: self.palette.radius_lg });
         self.cmds.push(DrawCmd::FillRRect {
             rect: Rect::new(x, y, width, CODE_HEADER_H),
@@ -666,10 +670,7 @@ impl<'a> LayoutCtx<'a> {
         rows: &[Vec<Vec<Inline>>],
     ) -> f32 {
         let LayoutBox { x, y, width, color, .. } = area;
-        let cols = alignments
-            .len()
-            .max(header.len())
-            .max(rows.iter().map(Vec::len).max().unwrap_or(0));
+        let cols = alignments.len().max(header.len()).max(rows.iter().map(Vec::len).max().unwrap_or(0));
         if cols == 0 {
             return 0.0;
         }
@@ -716,10 +717,7 @@ impl<'a> LayoutCtx<'a> {
         let head_h = if head_wrapped.is_empty() {
             0.0
         } else {
-            head_wrapped
-                .iter()
-                .map(|ls| ls.iter().map(|l| l.height).sum::<f32>().max(head_lh))
-                .fold(0.0f32, f32::max)
+            head_wrapped.iter().map(|ls| ls.iter().map(|l| l.height).sum::<f32>().max(head_lh)).fold(0.0f32, f32::max)
                 + CELL_PAD_Y * 2.0
         };
 
@@ -820,11 +818,7 @@ fn distribute_table_columns(nat_w: &[f32], min_w: &[f32], width: f32) -> Vec<f32
     if total_excess <= 0.0 {
         return floor;
     }
-    nat_w
-        .iter()
-        .zip(floor.iter())
-        .map(|(n, f)| f + extra * (n - f).max(0.0) / total_excess)
-        .collect()
+    nat_w.iter().zip(floor.iter()).map(|(n, f)| f + extra * (n - f).max(0.0) / total_excess).collect()
 }
 
 pub(crate) fn compute_layout(blocks: &[TopBlock], width: f32, theme: &Theme, canvas: &mut dyn Canvas) -> LaidOut {

@@ -24,12 +24,9 @@ pub fn virtual_bounds(rects: &[Rect]) -> Option<Rect> {
         }
         acc = Some(match acc {
             None => r,
-            Some(cur) => Rect::new(
-                cur.left.min(r.left),
-                cur.top.min(r.top),
-                cur.right.max(r.right),
-                cur.bottom.max(r.bottom),
-            ),
+            Some(cur) => {
+                Rect::new(cur.left.min(r.left), cur.top.min(r.top), cur.right.max(r.right), cur.bottom.max(r.bottom))
+            }
         });
     }
     acc

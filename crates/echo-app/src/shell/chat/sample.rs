@@ -184,10 +184,7 @@ pub fn news() -> Widget {
             ),
         ]
     };
-    Widget::News {
-        topic: "it".into(),
-        state: Load::Ready(NewsData { topic: "it".into(), stale: false, articles }),
-    }
+    Widget::News { topic: "it".into(), state: Load::Ready(NewsData { topic: "it".into(), stale: false, articles }) }
 }
 
 /// The widget behind a drawer tab of the render.

@@ -14,13 +14,13 @@ use crate::shell::{
 use echo_brain::feeds::shared::{self, SharedFeeds};
 use echo_core::{
     app_menu::{AppMenuAction, AppMenuItem},
+    appearance::{theme_choice, SystemLook},
+    apps::{self, AppGroup, ClickAction},
     bar_faces::{Due, Needs, WEATHER_EVERY},
     clip::intro::{self, Notice},
     i18n::{tr, tr_args},
-    shell_mode::{switch_steps, text_hotkey, HotkeyStep, ShellMode, Step},
-    appearance::{theme_choice, SystemLook},
-    apps::{self, AppGroup, ClickAction},
     music_player, settings, settings_store,
+    shell_mode::{switch_steps, text_hotkey, HotkeyStep, ShellMode, Step},
     update::desk::{Moment, News, Status, Work},
 };
 use echo_gfx::windows::core::Result;
@@ -31,16 +31,19 @@ use echo_platform::uiloop::{self, Dialog, Event, Handler, MouseKind};
 use echo_platform::{error, info, monitors, warn};
 use echo_ui::{Scheduler, Theme, Topics};
 
-use crate::shell::config::BarConfig;
-use echo_platform::tray_icon::TrayIcon;
 use crate::shell::bar_layout_view;
-use crate::shell::{bar_sources::Sources, bar_tray::BarTray};
-use echo_core::bar_edit::edit::{self, EditMsg, Slot};
-use echo_core::smooth_scroll;
-use echo_core::pill_input::inline::FocusEvent;
-use crate::shell::{quick_view::{QuickMsg, View}, quick_worker::QuickWorker};
+use crate::shell::config::BarConfig;
 use crate::shell::screen::{Context, IslandKind, Screen, BAR_INPUT, CLOCK, DATA, LAYOUT, PANEL, PANEL_INPUT};
+use crate::shell::{bar_sources::Sources, bar_tray::BarTray};
 use crate::shell::{dialogs::Dialogs, services, updater};
+use crate::shell::{
+    quick_view::{QuickMsg, View},
+    quick_worker::QuickWorker,
+};
+use echo_core::bar_edit::edit::{self, EditMsg, Slot};
+use echo_core::pill_input::inline::FocusEvent;
+use echo_core::smooth_scroll;
+use echo_platform::tray_icon::TrayIcon;
 
 /// Told the "Mode" setting at start and after every settings change (the taskbar follows it).
 pub type ShellModeSink = Box<dyn FnMut(&str)>;
@@ -188,7 +191,13 @@ const OFFER_AFTER: Duration = Duration::from_secs(120);
 
 /// When the notice about the clipboard history may be tried, if there is one. News about Echo itself
 /// go first; `next` is the pause between tries.
-fn clip_news_at(s: &settings::Settings, copied: bool, try_mode: bool, update: bool, next: Duration) -> Option<(Notice, Duration)> {
+fn clip_news_at(
+    s: &settings::Settings,
+    copied: bool,
+    try_mode: bool,
+    update: bool,
+    next: Duration,
+) -> Option<(Notice, Duration)> {
     match intro::due(s, copied).filter(|_| !update)? {
         // A trial runs beside the Echo that has this to say.
         Notice::Offer => (!try_mode).then_some((Notice::Offer, next.max(OFFER_AFTER))),
@@ -219,7 +228,10 @@ fn primary_monitor() -> Option<monitors::Monitor> {
 }
 
 /// The hook for the configured hotkeys, and what to tell the user about those it cannot take.
-fn start_keys((text, voice, start, clipboard): &Hotkeys, trial: bool) -> (Option<echo_platform::keys::Keys>, Vec<String>) {
+fn start_keys(
+    (text, voice, start, clipboard): &Hotkeys,
+    trial: bool,
+) -> (Option<echo_platform::keys::Keys>, Vec<String>) {
     use echo_core::hotkeys::{plan, Problem};
     let mut plan = plan(text, voice.as_deref(), trial, echo_platform::focus::chord_free);
     if let Some(keys) = clipboard {
@@ -255,7 +267,13 @@ fn floating_anchor(m: &monitors::Monitor) -> crate::shell::pill_window::Anchor {
     let px = |v: f32| (v * scale).round() as i32;
     let (middle, bottom) = ((m.work.left + m.work.right) / 2, m.work.bottom - px(12.0));
     let pill = echo_core::screen_side::Rect::new(middle - px(130.0), bottom - px(36.0), middle + px(130.0), bottom);
-    crate::shell::pill_window::Anchor { pill, card: pill, area: m.work, dock: echo_core::screen_side::Dock::Bottom, scale }
+    crate::shell::pill_window::Anchor {
+        pill,
+        card: pill,
+        area: m.work,
+        dock: echo_core::screen_side::Dock::Bottom,
+        scale,
+    }
 }
 
 fn clock_text() -> String {
@@ -284,9 +302,9 @@ impl App {
             .map(|m| (24.0 * echo_gfx::metrics::dpi_scale(m.dpi)).ceil() as u32)
             .next()
             .unwrap_or(24);
-        let worker =
-            AppWorker::start(dir, settings.theme != "light", icon_px, settings.bar_layout.clone())
-                .map_err(|e| warn!("app worker: {e}")).ok();
+        let worker = AppWorker::start(dir, settings.theme != "light", icon_px, settings.bar_layout.clone())
+            .map_err(|e| warn!("app worker: {e}"))
+            .ok();
         let (actions, notices) = Actions::new(dir, &settings, &mut data.actions, &mut data.images, icon_px);
         for notice in notices {
             data.pill.notifications.push(notify(notice, Duration::ZERO));
@@ -376,9 +394,7 @@ impl App {
                 app.report_rollback();
             }
         }
-        app.pill = crate::shell::pill_window::PillWindow::new(dir)
-            .map_err(|e| warn!("pill input: {e}"))
-            .ok();
+        app.pill = crate::shell::pill_window::PillWindow::new(dir).map_err(|e| warn!("pill input: {e}")).ok();
         app.spotlight = Some(crate::shell::spotlight::Spotlight::new(
             &app.gfx,
             &app.theme,
@@ -512,10 +528,12 @@ impl App {
         }
         for effect in self.clip.update(&self.gfx, &self.theme, &mut self.data) {
             match effect {
-                Effect::Hinted => match settings_store::update(&self.dir, |s| s.clipboard_history_intro = intro::DONE.into()) {
-                    Ok(settings) => self.settings.clipboard_history_intro = settings.clipboard_history_intro,
-                    Err(e) => warn!("clipboard history: {e}"),
-                },
+                Effect::Hinted => {
+                    match settings_store::update(&self.dir, |s| s.clipboard_history_intro = intro::DONE.into()) {
+                        Ok(settings) => self.settings.clipboard_history_intro = settings.clipboard_history_intro,
+                        Err(e) => warn!("clipboard history: {e}"),
+                    }
+                }
                 Effect::Settings => self.open_dialog(Dialog::Settings),
                 Effect::TurnOn => {
                     if let Err(e) = settings_store::update(&self.dir, |s| s.clipboard_history_enabled = true) {
@@ -628,7 +646,11 @@ impl App {
         let ours = self.screens.iter().find_map(|s| s.front(id as isize));
         // Win+Space shows the language picker for a moment.
         let picker = || echo_platform::windows::info::is_language_picker(id);
-        let front = if id == 0 { Front::Ours } else { ours.unwrap_or_else(|| if picker() { Front::Ours } else { Front::Other }) };
+        let front = if id == 0 {
+            Front::Ours
+        } else {
+            ours.unwrap_or_else(|| if picker() { Front::Ours } else { Front::Other })
+        };
         if !self.tray.as_ref().is_some_and(BarTray::menu_open) {
             self.screens.iter_mut().for_each(Screen::tray_menu_closed);
         }
@@ -846,8 +868,7 @@ impl App {
             user_state: echo_platform::notify::user_state(),
             recording: updater::recording(),
             in_call: crate::shell::recordings::calls::in_call(),
-            busy: self.data.edit.is_some()
-                || self.pill.as_ref().is_some_and(|p| p.input_open() || p.covers_pill()),
+            busy: self.data.edit.is_some() || self.pill.as_ref().is_some_and(|p| p.input_open() || p.covers_pill()),
             pill: echo_core::pill::pill_state(&self.data.pill, self.data.now).kind(),
         }
     }
@@ -884,12 +905,17 @@ impl App {
     }
 
     fn clip_news(&self, update: bool) -> Option<(Notice, Duration)> {
-        clip_news_at(&self.settings, self.clip.copied(), self.try_mode, update, self.news_at).filter(|_| !self.clip_told)
+        clip_news_at(&self.settings, self.clip.copied(), self.try_mode, update, self.news_at)
+            .filter(|_| !self.clip_told)
     }
 
     /// When there is something to tell, if anything; `update`: about Echo itself.
     fn news_due(&self, update: bool) -> Option<Duration> {
-        if update { Some(self.news_at) } else { self.clip_news(false).map(|(_, at)| at) }
+        if update {
+            Some(self.news_at)
+        } else {
+            self.clip_news(false).map(|(_, at)| at)
+        }
     }
 
     /// The history is there, or can be: told once, unless something of ours is being looked at.
@@ -990,8 +1016,14 @@ impl App {
             self.data.weather_card.now = None;
             self.weather_due = Due::default();
         }
-        let rate_changed = (&settings.currency_provider, &settings.currency_base, &settings.currency_quote, &settings.currency_pairs)
-            != (&self.settings.currency_provider, &self.settings.currency_base, &self.settings.currency_quote, &self.settings.currency_pairs);
+        let rate_changed =
+            (&settings.currency_provider, &settings.currency_base, &settings.currency_quote, &settings.currency_pairs)
+                != (
+                    &self.settings.currency_provider,
+                    &self.settings.currency_base,
+                    &self.settings.currency_quote,
+                    &self.settings.currency_pairs,
+                );
         let crypto_changed = (&settings.crypto_coin, &settings.crypto_quote, &settings.crypto_coins)
             != (&self.settings.crypto_coin, &self.settings.crypto_quote, &self.settings.crypto_coins);
         if rate_changed {
@@ -1055,7 +1087,8 @@ impl App {
                         error!("cannot open the bar: {e}");
                         self.screens.clear();
                         self.mode = ShellMode::Assistant;
-                        match settings_store::update(&self.dir, |s| s.shell_mode = ShellMode::Assistant.as_str().into()) {
+                        match settings_store::update(&self.dir, |s| s.shell_mode = ShellMode::Assistant.as_str().into())
+                        {
                             Ok(settings) => self.settings = settings,
                             Err(e) => warn!("cannot save the mode: {e}"),
                         }
@@ -1089,17 +1122,15 @@ impl App {
             .groups
             .iter()
             .zip(ids)
-            .map(|(g, image)| {
-                AppButton {
-                    key: g.key.clone(),
-                    name: g.name.clone(),
-                    icon: image,
-                    pinned: g.pinned,
-                    active: g.active,
-                    running: g.running,
-                    attention: g.attention,
-                    windows: g.windows.iter().map(|w| (w.id, w.title.clone())).collect(),
-                }
+            .map(|(g, image)| AppButton {
+                key: g.key.clone(),
+                name: g.name.clone(),
+                icon: image,
+                pinned: g.pinned,
+                active: g.active,
+                running: g.running,
+                attention: g.attention,
+                windows: g.windows.iter().map(|w| (w.id, w.title.clone())).collect(),
             })
             .collect();
         self.groups = snapshot.groups;
@@ -1192,8 +1223,7 @@ impl App {
     /// What the player's threads found; a player that did not start brings the chooser up.
     fn receive_player(&mut self) {
         let open = self.player_open();
-        let (changed, failed) =
-            self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
+        let (changed, failed) = self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
         if changed {
             self.scheduler.mark(DATA | PANEL);
         }
@@ -1513,21 +1543,36 @@ impl App {
                     self.scheduler.mark(PANEL);
                 }
             }
-            Msg::RadioPage(view) => { self.open_quick(); self.data.quick.open(view); self.scheduler.mark(PANEL); }
-            Msg::Tool(crate::shell::bar_tools::ToolMsg::Close) => {
-                if let Some(s) = self.screens.get_mut(index) { s.close_panel(); }
+            Msg::RadioPage(view) => {
+                self.open_quick();
+                self.data.quick.open(view);
                 self.scheduler.mark(PANEL);
             }
-            Msg::Tool(msg) => { self.tools.apply(msg, &self.dir, &mut self.data); self.scheduler.mark(DATA | PANEL); }
+            Msg::Tool(crate::shell::bar_tools::ToolMsg::Close) => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
+                self.scheduler.mark(PANEL);
+            }
+            Msg::Tool(msg) => {
+                self.tools.apply(msg, &self.dir, &mut self.data);
+                self.scheduler.mark(DATA | PANEL);
+            }
             Msg::Open(PanelKind::Quick) => self.open_quick(),
             Msg::Open(kind) if popups::is_popup(kind) => {
                 self.popups.opened(kind, &mut self.data);
-                if kind == PanelKind::Recorder { self.actions.recorder_opened(&mut self.data.actions); }
-                if kind == PanelKind::Network { self.data.speed.open(&self.dir); }
+                if kind == PanelKind::Recorder {
+                    self.actions.recorder_opened(&mut self.data.actions);
+                }
+                if kind == PanelKind::Network {
+                    self.data.speed.open(&self.dir);
+                }
                 if kind == PanelKind::Player {
                     self.players.opened(String::new(), &mut self.data.actions.player, &mut self.data.images);
                 }
-                if kind == PanelKind::Projects { self.tools.projects(&self.dir, &mut self.data); }
+                if kind == PanelKind::Projects {
+                    self.tools.projects(&self.dir, &mut self.data);
+                }
                 // The bar may have been left with a stale timer text.
                 self.scheduler.mark(PANEL);
             }
@@ -1541,7 +1586,9 @@ impl App {
             }
             Msg::Quota(msg) => self.quota_message(index, msg),
             Msg::Speed(popups::SpeedMsg::Close) => {
-                if let Some(s) = self.screens.get_mut(index) { s.close_panel(); }
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
                 self.scheduler.mark(PANEL);
             }
             Msg::Speed(msg) => {
@@ -1665,9 +1712,8 @@ impl App {
     }
     /// Echo takes over the notification area only while the bar has a tray widget.
     fn sync_tray(&mut self) {
-        let wanted = !self.try_mode
-            && self.mode.surfaces().bar
-            && self.data.layout.entries.iter().any(|e| e.id == "tray");
+        let wanted =
+            !self.try_mode && self.mode.surfaces().bar && self.data.layout.entries.iter().any(|e| e.id == "tray");
         if wanted && self.tray.is_none() {
             self.tray = BarTray::start();
             if let Some(tray) = &mut self.tray {
@@ -1968,7 +2014,8 @@ impl App {
         let q = &self.data.quick;
         let watch = open.is_some() && q.view == View::Wifi;
         let aliases_open = self.screens.iter().position(Screen::aliases_open);
-        let keyboard = open.filter(|_| q.view == View::Password || q.focus.is_some())
+        let keyboard = open
+            .filter(|_| q.view == View::Password || q.focus.is_some())
             .or(aliases_open.filter(|_| !self.data.actions.aliases_panel.browsing))
             // The open widget gallery types into its search field.
             .or(self.data.edit.is_some().then_some(0))
@@ -2419,11 +2466,15 @@ impl Handler for App {
                         if let Some(wait) = news.retry_in {
                             self.weather_due.failed(self.started.elapsed(), wait);
                         }
-                        (self.data.weather, self.data.weather_detail, self.data.weather_tooltip, self.data.weather_card.now) =
-                            match news.reading {
-                                Some(r) => (Some(r.chip), Some(r.detail), Some(r.tooltip), Some(r.now)),
-                                None => (None, None, None, None),
-                            };
+                        (
+                            self.data.weather,
+                            self.data.weather_detail,
+                            self.data.weather_tooltip,
+                            self.data.weather_card.now,
+                        ) = match news.reading {
+                            Some(r) => (Some(r.chip), Some(r.detail), Some(r.tooltip), Some(r.now)),
+                            None => (None, None, None, None),
+                        };
                         self.scheduler.mark(DATA | PANEL);
                     }
                 }
@@ -2433,7 +2484,12 @@ impl Handler for App {
                         // on screen until the new one arrives, as in the old bar.
                         Ok(_) => {
                             let d = &mut self.data;
-                            let old = (d.weather.take(), d.weather_detail.take(), d.weather_tooltip.take(), d.weather_card.now.take());
+                            let old = (
+                                d.weather.take(),
+                                d.weather_detail.take(),
+                                d.weather_tooltip.take(),
+                                d.weather_card.now.take(),
+                            );
                             self.apply_settings();
                             let d = &mut self.data;
                             (d.weather, d.weather_detail, d.weather_tooltip, d.weather_card.now) = old;
@@ -2635,7 +2691,9 @@ impl Handler for App {
             self.scheduler.mark(DATA);
         }
         self.tools.refresh(&self.dir, &self.data, self.screens.iter().any(Screen::shows_clock));
-        if self.tools.receive(&self.dir, &mut self.data) | self.tools.expire(&mut self.data) { self.scheduler.mark(DATA | PANEL); }
+        if self.tools.receive(&self.dir, &mut self.data) | self.tools.expire(&mut self.data) {
+            self.scheduler.mark(DATA | PANEL);
+        }
         self.sync_workflow_notices();
         self.data.now = self.started.elapsed();
         let clock = clock_text();
@@ -2678,7 +2736,8 @@ impl Handler for App {
         let popup_scrolls = self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::IpCalc))
             && self.data.tools.ip_ui.is_scrolling();
         let popup_scrolls = popup_scrolls
-            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update)) && self.data.update.is_scrolling();
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update))
+                && self.data.update.is_scrolling();
         if (self.screens.iter().any(Screen::aliases_open) && self.data.actions.aliases_panel.is_scrolling())
             || popup_scrolls
         {
@@ -2775,7 +2834,9 @@ impl Handler for App {
         if let Some(d) = self.players.next_wake() {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
-        if let Some(d) = self.tools.next_wake() { wait = Some(wait.map_or(d, |w| w.min(d))); }
+        if let Some(d) = self.tools.next_wake() {
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
         if self.screens.iter().any(Screen::shows_clock) {
             let (_, _, s, ms) = uiloop::local_time();
             let left = 60_000u64.saturating_sub(u64::from(s) * 1000 + u64::from(ms));
@@ -2836,7 +2897,11 @@ impl Handler for App {
         let needs = if self.screens.iter().any(Screen::shows_clock) {
             let widgets = self.data.layout.entries.iter().filter(|e| e.r#type == "widget");
             let needs = Needs::from_widgets(widgets.map(|e| e.id.as_str()));
-            if self.system_load_open() { needs.with_system_load() } else { needs }
+            if self.system_load_open() {
+                needs.with_system_load()
+            } else {
+                needs
+            }
         } else {
             Needs::default()
         };
@@ -2911,7 +2976,15 @@ mod tests {
         assert_eq!(clip_news_at(&on, true, false, false, soon), Some((Notice::Kept, soon)));
         // While somebody plays, records, talks or types, and beside another notice: the next try.
         use echo_core::pill::PillKind;
-        let calm = Moment { bar: true, fullscreen: false, user_state: 5, recording: false, in_call: false, busy: false, pill: PillKind::Idle };
+        let calm = Moment {
+            bar: true,
+            fullscreen: false,
+            user_state: 5,
+            recording: false,
+            in_call: false,
+            busy: false,
+            pill: PillKind::Idle,
+        };
         assert!(calm.suits());
         for bad in [
             Moment { fullscreen: true, ..calm },

@@ -71,16 +71,9 @@ fn router_phonetic_launch_and_conversation_fallback() {
         vec![],
     );
 
-    let apps: Vec<AppItem> = cat
-        .apps
-        .iter()
-        .map(|a| AppItem { slug: a.slug.clone(), name: a.name.clone(), ..Default::default() })
-        .collect();
-    let slash = Arc::new(CoreSlashExecutor {
-        config: Some(CommandsConfig::builtin()),
-        apps,
-        ..Default::default()
-    });
+    let apps: Vec<AppItem> =
+        cat.apps.iter().map(|a| AppItem { slug: a.slug.clone(), name: a.name.clone(), ..Default::default() }).collect();
+    let slash = Arc::new(CoreSlashExecutor { config: Some(CommandsConfig::builtin()), apps, ..Default::default() });
     let llm = Arc::new(ChatMockLlm { text: "chat".into() });
     let router = BrainRouter::new(Some(llm), None, None);
     router.set_catalog(Arc::new(move || Some(cat.clone())));
@@ -147,10 +140,7 @@ fn voice_app_command_spelling_qa_table() {
         ("Що означає відкрій Word?", true, ""),
         ("Відкрій невідому програму.", true, ""),
     ] {
-        let slash = Arc::new(RecordingSlash {
-            inputs: Mutex::new(Vec::new()),
-            inner: CoreSlashExecutor::default(),
-        });
+        let slash = Arc::new(RecordingSlash { inputs: Mutex::new(Vec::new()), inner: CoreSlashExecutor::default() });
         let llm = Arc::new(ChatMockLlm { text: "chat".into() });
         let c = cat.clone();
         let router = BrainRouter::new(Some(llm), None, None);
@@ -166,16 +156,9 @@ fn voice_app_command_spelling_qa_table() {
 #[test]
 fn alias_launch_from_spotlight_and_router_produce_identical_result() {
     let workflows = vec![WorkflowItem { alias: "city-map".into(), name: "City Map Alias".into() }];
-    let slash = Arc::new(CoreSlashExecutor {
-        config: Some(CommandsConfig::builtin()),
-        workflows,
-        ..Default::default()
-    });
-    let cat = Catalog::new(
-        1,
-        vec![],
-        vec![CatalogFlow { alias: "city-map".into(), name: "City Map Alias".into() }],
-    );
+    let slash =
+        Arc::new(CoreSlashExecutor { config: Some(CommandsConfig::builtin()), workflows, ..Default::default() });
+    let cat = Catalog::new(1, vec![], vec![CatalogFlow { alias: "city-map".into(), name: "City Map Alias".into() }]);
 
     let router = BrainRouter::new(None, None, None);
     router.set_catalog(Arc::new(move || Some(cat.clone())));
@@ -194,16 +177,10 @@ fn alias_launch_from_spotlight_and_router_produce_identical_result() {
 #[test]
 fn command_alias_from_spotlight_slash_and_router_match() {
     let workflows = vec![WorkflowItem { alias: "command-parity".into(), name: "Command parity".into() }];
-    let slash = Arc::new(CoreSlashExecutor {
-        config: Some(CommandsConfig::builtin()),
-        workflows,
-        ..Default::default()
-    });
-    let cat = Catalog::new(
-        1,
-        vec![],
-        vec![CatalogFlow { alias: "command-parity".into(), name: "Command parity".into() }],
-    );
+    let slash =
+        Arc::new(CoreSlashExecutor { config: Some(CommandsConfig::builtin()), workflows, ..Default::default() });
+    let cat =
+        Catalog::new(1, vec![], vec![CatalogFlow { alias: "command-parity".into(), name: "Command parity".into() }]);
 
     let router = BrainRouter::new(None, None, None);
     router.set_catalog(Arc::new(move || Some(cat.clone())));
@@ -229,21 +206,14 @@ fn router_url_and_command_auto_hide_semantics() {
     )
     .unwrap();
     let dispatcher = Arc::new(CoreCommandDispatcher::new(cfg.clone(), None));
-    let slash = Arc::new(CoreSlashExecutor {
-        config: Some(cfg),
-        ..Default::default()
-    });
+    let slash = Arc::new(CoreSlashExecutor { config: Some(cfg), ..Default::default() });
 
     let router = BrainRouter::new(None, Some(dispatcher), None);
     router.set_slash_runner(slash);
 
-    let url_res = router
-        .process_input("/browser https://example.com", false, &CancelToken::new())
-        .unwrap();
+    let url_res = router.process_input("/browser https://example.com", false, &CancelToken::new()).unwrap();
     assert!(url_res.action.as_ref().unwrap().is_app_launch);
 
-    let cmd_res = router
-        .process_input("/console_ping 127.0.0.1", false, &CancelToken::new())
-        .unwrap();
+    let cmd_res = router.process_input("/console_ping 127.0.0.1", false, &CancelToken::new()).unwrap();
     assert!(!cmd_res.action.as_ref().unwrap().is_app_launch);
 }

@@ -208,9 +208,7 @@ fn widget_settings_normalize_and_recover() {
     assert_eq!(settings.currency_pairs, ["EUR/UAH", "USD/UAH"]);
     assert_eq!(settings.crypto_coins, ["ETH", "BTC"]);
 
-    let (fallback, warnings) = parse(
-        r#"{"weather_units":"kelvin","currency_pairs":["bad"],"crypto_coins":[]}"#,
-    );
+    let (fallback, warnings) = parse(r#"{"weather_units":"kelvin","currency_pairs":["bad"],"crypto_coins":[]}"#);
     assert_eq!(fallback.weather_units, "celsius");
     assert_eq!(fallback.currency_pairs, ["USD/UAH"]);
     assert_eq!(fallback.crypto_coins, ["BTC", "ETH", "SOL"]);

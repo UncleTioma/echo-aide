@@ -98,11 +98,8 @@ mod tests {
             while !head.ends_with(b"\r\n\r\n") && conn.read(&mut byte).unwrap_or(0) == 1 {
                 head.push(byte[0]);
             }
-            let _ = write!(
-                conn,
-                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
+            let _ =
+                write!(conn, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             let _ = tx.send(String::from_utf8_lossy(&head).to_lowercase());
         });
         (base, rx)
@@ -115,9 +112,11 @@ mod tests {
 
     #[test]
     fn each_provider_sends_its_key_header_to_the_model_list() {
-        for (provider, header) in
-            [("gemini", "x-goog-api-key: sk-1"), ("openai", "authorization: bearer sk-1"), ("claude", "x-api-key: sk-1")]
-        {
+        for (provider, header) in [
+            ("gemini", "x-goog-api-key: sk-1"),
+            ("openai", "authorization: bearer sk-1"),
+            ("claude", "x-api-key: sk-1"),
+        ] {
             let (base, rx) = serve("200 OK", "{}");
             let target = Target { provider: provider.into(), key: " sk-1 ".into(), base: format!("{base}/v1/") };
             assert_eq!(check(&target, CancelToken::new()), Ok(()));

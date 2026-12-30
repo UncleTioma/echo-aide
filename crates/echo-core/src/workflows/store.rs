@@ -67,27 +67,13 @@ impl WorkflowStore {
     }
 
     pub fn open(storage_file: PathBuf) -> Self {
-        let workflows = fs::read(&storage_file)
-            .ok()
-            .and_then(|data| parse_workflows_json(&data).ok())
-            .unwrap_or_default();
-        Self {
-            storage_file: Some(storage_file),
-            workflows,
-            reserved_fn: None,
-            on_change: None,
-            last_id_ns: 0,
-        }
+        let workflows =
+            fs::read(&storage_file).ok().and_then(|data| parse_workflows_json(&data).ok()).unwrap_or_default();
+        Self { storage_file: Some(storage_file), workflows, reserved_fn: None, on_change: None, last_id_ns: 0 }
     }
 
     pub fn in_memory() -> Self {
-        Self {
-            storage_file: None,
-            workflows: Vec::new(),
-            reserved_fn: None,
-            on_change: None,
-            last_id_ns: 0,
-        }
+        Self { storage_file: None, workflows: Vec::new(), reserved_fn: None, on_change: None, last_id_ns: 0 }
     }
 
     pub fn storage_path(&self) -> Option<&Path> {
@@ -139,11 +125,7 @@ impl WorkflowStore {
         self.save_workflow_for_lang(wf, language())
     }
 
-    pub fn save_workflow_for_lang(
-        &mut self,
-        mut wf: WorkflowAlias,
-        lang: Language,
-    ) -> Result<(), WorkflowError> {
+    pub fn save_workflow_for_lang(&mut self, mut wf: WorkflowAlias, lang: Language) -> Result<(), WorkflowError> {
         let reserved = self.reserved_fn.as_ref().map(|f| f()).unwrap_or_default();
         wf.name = wf.name.trim().to_string();
         let now_ns = self.next_unix_nanos();
@@ -161,19 +143,15 @@ impl WorkflowStore {
             let existing = &self.workflows;
             let wf_id = wf.id.clone();
             wf.alias = derive_workflow_alias(&base, |alias| {
-                let candidate = WorkflowAlias {
-                    id: wf_id.clone(),
-                    alias: alias.to_string(),
-                    ..WorkflowAlias::default()
-                };
+                let candidate =
+                    WorkflowAlias { id: wf_id.clone(), alias: alias.to_string(), ..WorkflowAlias::default() };
                 workflow_alias_taken(&candidate, existing, &reserved)
             });
         } else {
             wf.alias = slugify(&wf.alias);
         }
 
-        validate_workflow_alias_for_lang(&wf, &self.workflows, &reserved, lang)
-            .map_err(WorkflowError::Validation)?;
+        validate_workflow_alias_for_lang(&wf, &self.workflows, &reserved, lang).map_err(WorkflowError::Validation)?;
 
         if let Some(existing) = self.workflows.iter_mut().find(|item| item.id == wf.id) {
             if is_zero_timestamp(&wf.created_at) {

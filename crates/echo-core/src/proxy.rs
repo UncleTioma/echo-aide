@@ -54,7 +54,11 @@ impl WinProxy {
             }
             socks |= of.eq_ignore_ascii_case("socks");
         }
-        if socks { Route::Socks } else { Route::Direct }
+        if socks {
+            Route::Socks
+        } else {
+            Route::Direct
+        }
     }
 
     fn is_bypassed(&self, scheme: &str, host: &str, port: u16) -> bool {
@@ -147,8 +151,21 @@ mod tests {
     fn programs_nearby_are_never_reached_through_a_proxy() {
         let p = proxy("proxy.corp:8080", "<-loopback>");
         for host in [
-            "localhost", "LOCALHOST", "x.localhost", "127.0.0.1", "127.8.9.1", "[::1]", "0.0.0.0", "192.168.1.20",
-            "10.0.0.4", "172.16.3.3", "nas", "nas.local", "[fe80::1]", "[fd00::5]", "[::ffff:127.0.0.1]",
+            "localhost",
+            "LOCALHOST",
+            "x.localhost",
+            "127.0.0.1",
+            "127.8.9.1",
+            "[::1]",
+            "0.0.0.0",
+            "192.168.1.20",
+            "10.0.0.4",
+            "172.16.3.3",
+            "nas",
+            "nas.local",
+            "[fe80::1]",
+            "[fd00::5]",
+            "[::ffff:127.0.0.1]",
         ] {
             assert_eq!(p.route("http", host, 11434), Route::Direct, "{host}");
         }
@@ -159,7 +176,8 @@ mod tests {
 
     #[test]
     fn the_bypass_list_is_read_as_windows_does() {
-        let p = proxy("p:1", "*.corp.example;8.8.*; exact.net,x\thttps://only.tls;ported.net:8443;<local>;[2001:db8::1]");
+        let p =
+            proxy("p:1", "*.corp.example;8.8.*; exact.net,x\thttps://only.tls;ported.net:8443;<local>;[2001:db8::1]");
         let direct = |scheme: &str, host: &str, port| p.route(scheme, host, port) == Route::Direct;
         assert!(direct("https", "a.Corp.example", 443) && !direct("https", "corp.example", 443));
         assert!(direct("https", "8.8.4.4", 443) && !direct("https", "8.9.4.4", 443));

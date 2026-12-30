@@ -5,21 +5,19 @@ mod provider;
 
 use std::sync::Arc;
 
-use echo_ui::{
-    A11yDiff, A11yItem, A11yTree, Point, PropertyChangeKind, Rect, StructureChangeKind, WidgetId, ROOT_ID,
-};
+use echo_ui::{A11yDiff, A11yItem, A11yTree, Point, PropertyChangeKind, Rect, StructureChangeKind, WidgetId, ROOT_ID};
 use windows::core::{Result, BSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{ClientToScreen, ScreenToClient};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     IRawElementProviderSimple, StructureChangeType_ChildAdded, StructureChangeType_ChildRemoved,
-    StructureChangeType_ChildrenInvalidated, StructureChangeType_ChildrenReordered, UiaClientsAreListening,
-    UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent, UiaRaiseStructureChangedEvent,
-    UiaReturnRawElementProvider, UiaRootObjectId, UIA_AutomationFocusChangedEventId, UIA_IsEnabledPropertyId,
-    UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_RangeValueValuePropertyId,
-    UIA_SelectionItemIsSelectedPropertyId, UIA_SelectionItem_ElementSelectedEventId,
-    UIA_ToggleToggleStatePropertyId, UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_ValueValuePropertyId,
+    StructureChangeType_ChildrenInvalidated, StructureChangeType_ChildrenReordered, UIA_AutomationFocusChangedEventId,
+    UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId,
+    UIA_NamePropertyId, UIA_RangeValueValuePropertyId, UIA_SelectionItemIsSelectedPropertyId,
+    UIA_SelectionItem_ElementSelectedEventId, UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId,
+    UiaClientsAreListening, UiaRaiseAutomationEvent, UiaRaiseAutomationPropertyChangedEvent,
+    UiaRaiseStructureChangedEvent, UiaReturnRawElementProvider, UiaRootObjectId,
 };
 
 use patterns::{to_expand_state, to_toggle_state};
@@ -115,9 +113,7 @@ impl UiaWindow {
             return None;
         }
         // SAFETY: `self.hwnd` is the window receiving `WM_GETOBJECT` and `self.root` is a valid COM provider.
-        let res = unsafe {
-            UiaReturnRawElementProvider(HWND(self.hwnd as *mut _), wparam, lparam, Some(&self.root))
-        };
+        let res = unsafe { UiaReturnRawElementProvider(HWND(self.hwnd as *mut _), wparam, lparam, Some(&self.root)) };
         Some(res)
     }
 
@@ -317,12 +313,7 @@ fn raise_property_change(
             let new_v = new.map_or(VARIANT::default(), |(_, _, v)| VARIANT::from(f64::from(v)));
             // SAFETY: `provider` and both `VARIANT` values live for the duration of the call.
             unsafe {
-                UiaRaiseAutomationPropertyChangedEvent(
-                    Some(provider),
-                    UIA_RangeValueValuePropertyId,
-                    &old_v,
-                    &new_v,
-                )?;
+                UiaRaiseAutomationPropertyChangedEvent(Some(provider), UIA_RangeValueValuePropertyId, &old_v, &new_v)?;
             }
         }
         PropertyChangeKind::Offscreen { old, new } => {
@@ -346,9 +337,7 @@ mod tests {
     use super::provider::NodeProvider;
     use super::*;
     use echo_core::textbox::TextBox;
-    use echo_ui::{
-        Input, ListState, RecordingCanvas, SelectState, Session, Size, SliderSpec, Theme, Ui,
-    };
+    use echo_ui::{Input, ListState, RecordingCanvas, SelectState, Session, Size, SliderSpec, Theme, Ui};
     use std::sync::Mutex;
     use windows::core::{w, Interface};
     use windows::Win32::System::Ole::{SafeArrayDestroy, SafeArrayGetElement};
@@ -356,11 +345,11 @@ mod tests {
         ExpandCollapseState_Collapsed, IExpandCollapseProvider, IInvokeProvider, IRangeValueProvider,
         IRawElementProviderFragment, IRawElementProviderFragmentRoot, IScrollProvider, ISelectionItemProvider,
         IToggleProvider, IValueProvider, NavigateDirection_FirstChild, NavigateDirection_LastChild,
-        NavigateDirection_NextSibling, NavigateDirection_Parent, ScrollAmount_LargeIncrement,
-        ScrollAmount_NoAmount, ToggleState_On, UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId,
-        UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_NamePropertyId,
-        UIA_RangeValuePatternId, UIA_ScrollPatternId, UIA_SelectionItemPatternId, UIA_SliderControlTypeId,
-        UIA_TogglePatternId, UIA_ValuePatternId,
+        NavigateDirection_NextSibling, NavigateDirection_Parent, ScrollAmount_LargeIncrement, ScrollAmount_NoAmount,
+        ToggleState_On, UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ControlTypePropertyId,
+        UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_NamePropertyId, UIA_RangeValuePatternId,
+        UIA_ScrollPatternId, UIA_SelectionItemPatternId, UIA_SliderControlTypeId, UIA_TogglePatternId,
+        UIA_ValuePatternId,
     };
 
     struct MockSource {
@@ -560,7 +549,8 @@ mod tests {
                 i32::try_from(&vol_p.GetPropertyValue(UIA_ControlTypePropertyId).unwrap()).unwrap(),
                 UIA_SliderControlTypeId.0
             );
-            let range_p: IRangeValueProvider = vol_p.GetPatternProvider(UIA_RangeValuePatternId).unwrap().cast().unwrap();
+            let range_p: IRangeValueProvider =
+                vol_p.GetPatternProvider(UIA_RangeValuePatternId).unwrap().cast().unwrap();
             assert_eq!(range_p.Minimum().unwrap(), 0.0);
             assert_eq!(range_p.Maximum().unwrap(), 100.0);
             assert_eq!(range_p.Value().unwrap(), 40.0);

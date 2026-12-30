@@ -58,10 +58,7 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self {
-            core: MapState::default_kyiv(),
-            search: TextBox::from_text("Kyiv"),
-        }
+        Self { core: MapState::default_kyiv(), search: TextBox::from_text("Kyiv") }
     }
 }
 
@@ -92,16 +89,9 @@ pub fn enforce_cache_cap(dir: &Path, cap_bytes: u64) {
         let Some(name) = item.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        let mtime_secs = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_secs());
-        entries.push(CachedFileMeta {
-            name,
-            size: meta.len(),
-            mtime_secs,
-        });
+        let mtime_secs =
+            meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        entries.push(CachedFileMeta { name, size: meta.len(), mtime_secs });
     }
     for victim in plan_cache_eviction(entries, cap_bytes) {
         let _ = std::fs::remove_file(dir.join(victim));
@@ -352,13 +342,7 @@ pub fn view<M: Clone>(
     let field_resp = ui.text_field_at(field_rect, tr("Search city or place..."), &mut state.search, "");
     if state.search.text().is_empty() {
         let ph = Rect::new(field_rect.x + 12.0, field_rect.y, field_rect.w - 24.0, field_rect.h);
-        ui.draw_text(
-            tr("Search city or place..."),
-            ph,
-            &text_style(12.5, 400, false),
-            c.ink5,
-            TextOpts::default(),
-        );
+        ui.draw_text(tr("Search city or place..."), ph, &text_style(12.5, 400, false), c.ink5, TextOpts::default());
     }
     if let Some(id) = field_resp.response.id.filter(|_| take_focus) {
         ui.request_focus(id);
@@ -372,10 +356,7 @@ pub fn view<M: Clone>(
         btn_rect,
         &text_style(12.5, 600, false),
         c.white,
-        TextOpts {
-            align: TextAlign::Center,
-            ellipsis: true,
-        },
+        TextOpts { align: TextAlign::Center, ellipsis: true },
     );
 
     if field_resp.submitted || search_r.clicked {
@@ -393,11 +374,7 @@ pub fn view<M: Clone>(
 
     if state.core.loading || state.core.error.is_some() {
         let status_r = Rect::new(x0, y, inner_w, 20.0);
-        let msg = state
-            .core
-            .error
-            .as_deref()
-            .unwrap_or_else(|| tr("Searching..."));
+        let msg = state.core.error.as_deref().unwrap_or_else(|| tr("Searching..."));
         let col = if state.core.error.is_some() { c.red } else { c.ink4 };
         ui.draw_text(msg, status_r, &text_style(11.5, 500, false), col, TextOpts::default());
         y += 24.0;
@@ -416,20 +393,10 @@ pub fn view<M: Clone>(
 
     ui.fill(viewport, 12.0, c.map_bg);
     ui.clip(viewport, 12.0, |ui| {
-        let placements = visible_tiles(
-            state.core.center_lat,
-            state.core.center_lon,
-            state.core.zoom,
-            viewport.w,
-            viewport.h,
-        );
+        let placements =
+            visible_tiles(state.core.center_lat, state.core.center_lon, state.core.zoom, viewport.w, viewport.h);
         for t in &placements {
-            let rect = Rect::new(
-                viewport.x + t.screen_x,
-                viewport.y + t.screen_y,
-                t.size,
-                t.size,
-            );
+            let rect = Rect::new(viewport.x + t.screen_x, viewport.y + t.screen_y, t.size, t.size);
             if let Some(&id) = tile_ids.get(&t.key) {
                 ui.image(id, rect);
             } else {
@@ -477,10 +444,7 @@ pub fn view<M: Clone>(
             attr_r,
             &text_style(9.5, 400, false),
             c.ink4,
-            TextOpts {
-                align: TextAlign::Center,
-                ellipsis: false,
-            },
+            TextOpts { align: TextAlign::Center, ellipsis: false },
         );
     });
     ui.stroke(viewport, 12.0, 1.0, c.border);
@@ -499,10 +463,7 @@ pub fn view<M: Clone>(
             r,
             &text_style(16.0, 700, false),
             c.ink1,
-            TextOpts {
-                align: TextAlign::Center,
-                ellipsis: false,
-            },
+            TextOpts { align: TextAlign::Center, ellipsis: false },
         );
     }
 
@@ -515,13 +476,7 @@ pub fn view<M: Clone>(
             }
             Event::DragMove { id, delta, .. } if *id == vp_id => {
                 if let Some((slat, slon)) = state.core.drag_start_center {
-                    let (lat, lon) = pan_center(
-                        slat,
-                        slon,
-                        state.core.zoom,
-                        f64::from(delta.x),
-                        f64::from(delta.y),
-                    );
+                    let (lat, lon) = pan_center(slat, slon, state.core.zoom, f64::from(delta.x), f64::from(delta.y));
                     state.core.center_lat = lat;
                     state.core.center_lon = lon;
                     out.changed = true;
@@ -563,13 +518,7 @@ pub fn view<M: Clone>(
     let coords_r = Rect::new(gmaps_r.x - coords_w - 8.0, bar_rect.y + 8.0, coords_w, 24.0);
     let place_r = Rect::new(bar_rect.x + 12.0, bar_rect.y, (coords_r.x - bar_rect.x - 18.0).max(40.0), 40.0);
 
-    ui.draw_text(
-        &state.core.location_name,
-        place_r,
-        &text_style(12.5, 600, false),
-        c.ink1,
-        TextOpts::default(),
-    );
+    ui.draw_text(&state.core.location_name, place_r, &text_style(12.5, 600, false), c.ink1, TextOpts::default());
     ui.fill(coords_r, 6.0, c.surface0);
     ui.stroke(coords_r, 6.0, 1.0, c.border);
     ui.draw_text(
@@ -577,10 +526,7 @@ pub fn view<M: Clone>(
         coords_r,
         &text_style(11.0, 500, true),
         c.ink4,
-        TextOpts {
-            align: TextAlign::Center,
-            ellipsis: false,
-        },
+        TextOpts { align: TextAlign::Center, ellipsis: false },
     );
 
     let gmaps_id = ui.make_id("map-google-maps");
@@ -592,10 +538,7 @@ pub fn view<M: Clone>(
         gmaps_r,
         &text_style(11.5, 600, false),
         c.ink1,
-        TextOpts {
-            align: TextAlign::Center,
-            ellipsis: true,
-        },
+        TextOpts { align: TextAlign::Center, ellipsis: true },
     );
     if gmaps_resp.clicked {
         out.open_url = Some(google_maps_url(coords.0, coords.1));
@@ -678,10 +621,7 @@ mod tests {
 
     impl FakeBackend {
         fn new() -> Self {
-            Self {
-                tile_calls: AtomicUsize::new(0),
-                geo_calls: Mutex::new(Vec::new()),
-            }
+            Self { tile_calls: AtomicUsize::new(0), geo_calls: Mutex::new(Vec::new()) }
         }
     }
 
@@ -695,11 +635,7 @@ mod tests {
             if let Ok(mut g) = self.geo_calls.lock() {
                 g.push(query.to_string());
             }
-            Ok(Some(MapLocation {
-                lat: 49.8397,
-                lon: 24.0297,
-                display_name: "Lviv, Ukraine".into(),
-            }))
+            Ok(Some(MapLocation { lat: 49.8397, lon: 24.0297, display_name: "Lviv, Ukraine".into() }))
         }
     }
 
@@ -772,12 +708,8 @@ mod tests {
 
         let _ = load_or_fetch_tile(&dir, 8, k2, &backend, &cancel).expect("t2");
         let _ = load_or_fetch_tile(&dir, 8, k3, &backend, &cancel).expect("t3");
-        let total: u64 = std::fs::read_dir(&dir)
-            .expect("rd")
-            .flatten()
-            .filter_map(|e| e.metadata().ok())
-            .map(|m| m.len())
-            .sum();
+        let total: u64 =
+            std::fs::read_dir(&dir).expect("rd").flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum();
         assert!(total <= 8, "cache total {total} exceeded cap 8");
         let loc = backend.geocode("Lviv", &cancel).expect("geo").expect("loc");
         assert_eq!(loc.display_name, "Lviv, Ukraine");

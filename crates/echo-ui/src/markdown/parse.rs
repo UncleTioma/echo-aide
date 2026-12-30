@@ -25,11 +25,20 @@ pub struct InlineStyle {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Inline {
-    Text { text: String, style: InlineStyle },
+    Text {
+        text: String,
+        style: InlineStyle,
+    },
     HardBreak,
-    Image { alt: String, url: String },
+    Image {
+        alt: String,
+        url: String,
+    },
     /// A formula; `tex` has no delimiters.
-    Math { tex: String, display: bool },
+    Math {
+        tex: String,
+        display: bool,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -62,11 +71,7 @@ enum Frame {
     CodeBlock { lang: Option<String>, code: String },
     List { start: Option<u64>, items: Vec<ListItem> },
     Item { checked: Option<bool>, blocks: Vec<Block>, pending: Vec<Inline> },
-    Table {
-        alignments: Vec<TableAlign>,
-        header: Vec<Vec<Inline>>,
-        rows: Vec<Vec<Vec<Inline>>>,
-    },
+    Table { alignments: Vec<TableAlign>, header: Vec<Vec<Inline>>, rows: Vec<Vec<Vec<Inline>>> },
     TableHead { cells: Vec<Vec<Inline>> },
     TableRow { cells: Vec<Vec<Inline>> },
     TableCell { inlines: Vec<Inline> },
@@ -143,10 +148,7 @@ impl BuildState {
             | Some(Frame::TableCell { inlines })
             | Some(Frame::Item { pending: inlines, .. }) => inlines,
             None => {
-                self.top_blocks.push(TopBlock {
-                    byte_start: fallback_start,
-                    block: Block::Paragraph(vec![inline]),
-                });
+                self.top_blocks.push(TopBlock { byte_start: fallback_start, block: Block::Paragraph(vec![inline]) });
                 return;
             }
             _ => return,
@@ -197,10 +199,7 @@ impl BuildState {
                 self.push_frame(Frame::List { start, items: Vec::new() }, byte_start);
             }
             Tag::Item => {
-                self.push_frame(
-                    Frame::Item { checked: None, blocks: Vec::new(), pending: Vec::new() },
-                    byte_start,
-                );
+                self.push_frame(Frame::Item { checked: None, blocks: Vec::new(), pending: Vec::new() }, byte_start);
             }
             Tag::Table(aligns) => {
                 self.flush_item_pending();
@@ -212,10 +211,7 @@ impl BuildState {
                         Alignment::Left | Alignment::None => TableAlign::Left,
                     })
                     .collect();
-                self.push_frame(
-                    Frame::Table { alignments, header: Vec::new(), rows: Vec::new() },
-                    byte_start,
-                );
+                self.push_frame(Frame::Table { alignments, header: Vec::new(), rows: Vec::new() }, byte_start);
             }
             Tag::TableHead => {
                 self.frames.push(Frame::TableHead { cells: Vec::new() });
@@ -549,7 +545,9 @@ mod tests {
         let blocks = parse_from(md, 0);
         assert_eq!(blocks.len(), 6);
         assert!(matches!(&blocks[0].block, Block::BlockQuote(_)));
-        assert!(matches!(&blocks[1].block, Block::CodeBlock { lang: Some(l), code } if l == "rust" && code == "fn main() {}"));
+        assert!(
+            matches!(&blocks[1].block, Block::CodeBlock { lang: Some(l), code } if l == "rust" && code == "fn main() {}")
+        );
         assert!(matches!(&blocks[2].block, Block::CodeBlock { lang: None, code } if code == "indented"));
         let Block::Table { alignments, header, rows } = &blocks[3].block else { panic!("expected table") };
         assert_eq!(alignments, &[TableAlign::Left, TableAlign::Right]);

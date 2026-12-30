@@ -129,7 +129,13 @@ pub fn widget_width(entry: &BarEntry, c: Content) -> f32 {
         "recycle_bin" => size(if entry.variant == "icon" { ICON } else { 272.0 }),
         "windows_theme" => size(if entry.variant == "icon" { ICON } else { 66.0 }),
         "quick_toggles" if c.compact => 4.0 * ICON,
-        "quick_toggles" => if entry.variant == "compact" { 148.0 } else { 196.0 },
+        "quick_toggles" => {
+            if entry.variant == "compact" {
+                148.0
+            } else {
+                196.0
+            }
+        }
         "wifi" | "bluetooth" => size(if entry.variant == "compact" { 36.0 } else { 58.0 }),
         "quick_panel" | "quick_settings" => size(80.0),
         "layout" => 48.0,
@@ -155,10 +161,9 @@ fn units(layout: &BarLayout, range: std::ops::Range<usize>, c: Content) -> Vec<U
             out.extend((0..shortcuts(layout).len()).map(|s| unit(Part::Shortcut(s), ICON)));
             // Only between two non-empty groups; custom shortcuts count as pinned.
             let pinned = out.len() - before + c.pinned_apps.min(c.apps);
-            out.extend((0..c.apps).map(|a| Unit {
-                divided: a == c.pinned_apps && pinned > 0,
-                ..unit(Part::App(a), ICON)
-            }));
+            out.extend(
+                (0..c.apps).map(|a| Unit { divided: a == c.pinned_apps && pinned > 0, ..unit(Part::App(a), ICON) }),
+            );
             if out.len() == before && c.editing {
                 out.push(unit(Part::Whole, ICON));
             }

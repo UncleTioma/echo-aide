@@ -28,9 +28,7 @@ enum Action {
 
 pub fn random_seed() -> u64 {
     let seed = random_bytes::<8>().map(u64::from_le_bytes).unwrap_or_else(|| {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(1, |d| d.as_nanos() as u64)
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64)
     });
     seed.max(1)
 }
@@ -78,11 +76,7 @@ struct Colors {
 impl Colors {
     fn of(t: &Theme) -> Self {
         let dark = t.kind != ThemeKind::Light;
-        let tint = if dark {
-            Color::hex(0xffffff, 1.0)
-        } else {
-            Color::hex(0x18181b, 1.0)
-        };
+        let tint = if dark { Color::hex(0xffffff, 1.0) } else { Color::hex(0x18181b, 1.0) };
         Self {
             surface0: if dark { Color::hex(0x121214, 1.0) } else { t.bar_bg },
             surface1: if dark { Color::hex(0x19191b, 1.0) } else { t.card },
@@ -106,16 +100,7 @@ fn text_style(size: f32, weight: u16, mono: bool) -> TextStyle {
 }
 
 fn draw_centered<M: Clone>(ui: &mut Ui<'_, M>, s: &str, rect: Rect, style: TextStyle, color: Color) {
-    ui.draw_text(
-        s,
-        rect,
-        &style,
-        color,
-        TextOpts {
-            align: TextAlign::Center,
-            ellipsis: true,
-        },
-    );
+    ui.draw_text(s, rect, &style, color, TextOpts { align: TextAlign::Center, ellipsis: true });
 }
 
 fn apply_keyboard<M: Clone>(ui: &Ui<'_, M>, board_id: WidgetId, state: &mut SudokuState) -> bool {
@@ -148,14 +133,7 @@ fn apply_keyboard<M: Clone>(ui: &Ui<'_, M>, board_id: WidgetId, state: &mut Sudo
     changed
 }
 
-fn hit_btn<M: Clone>(
-    ui: &mut Ui<'_, M>,
-    key: &str,
-    rect: Rect,
-    name: &str,
-    board_id: WidgetId,
-    noop: M,
-) -> Response {
+fn hit_btn<M: Clone>(ui: &mut Ui<'_, M>, key: &str, rect: Rect, name: &str, board_id: WidgetId, noop: M) -> Response {
     let id = ui.make_id(key);
     let mut spec = Spec::clickable(Role::Button, name, noop);
     spec.focus_as = Some(board_id);
@@ -207,13 +185,7 @@ pub fn view<M: Clone>(
         if !active {
             ui.stroke(rect, 10.0, 1.0, c.border);
         }
-        draw_centered(
-            ui,
-            label,
-            rect,
-            text_style(12.0, 600, false),
-            if active { c.white } else { c.ink2 },
-        );
+        draw_centered(ui, label, rect, text_style(12.0, 600, false), if active { c.white } else { c.ink2 });
         if r.clicked {
             actions.push(Action::Difficulty(diff));
         }
@@ -254,10 +226,7 @@ pub fn view<M: Clone>(
     let grid_rect = Rect::new(grid_x, y, grid_side, grid_side);
     let cell_side = grid_side / 9.0;
 
-    let board_spec = Spec {
-        focus_as: Some(board_id),
-        ..Spec::focusable(Role::Group, tr("Sudoku"))
-    };
+    let board_spec = Spec { focus_as: Some(board_id), ..Spec::focusable(Role::Group, tr("Sudoku")) };
     ui.widget(board_id, grid_rect, board_spec);
 
     ui.fill(grid_rect, 10.0, c.surface1);
@@ -276,7 +245,8 @@ pub fn view<M: Clone>(
                 cell_side,
                 cell_side,
             );
-            let resp = hit_btn(ui, &format!("c-{idx}"), cell_rect, &format!("{} {idx}", tr("Cell")), board_id, noop.clone());
+            let resp =
+                hit_btn(ui, &format!("c-{idx}"), cell_rect, &format!("{} {idx}", tr("Cell")), board_id, noop.clone());
             if resp.clicked {
                 actions.push(Action::SelectCell(idx));
             }
@@ -396,13 +366,7 @@ pub fn view<M: Clone>(
         if !active {
             ui.stroke(rect, 10.0, 1.0, c.border);
         }
-        draw_centered(
-            ui,
-            &label,
-            rect,
-            text_style(11.5, 600, false),
-            if active { c.white } else { c.ink2 },
-        );
+        draw_centered(ui, &label, rect, text_style(11.5, 600, false), if active { c.white } else { c.ink2 });
         if r.clicked {
             actions.push(act);
         }
@@ -491,7 +455,12 @@ mod tests {
     use super::*;
     use echo_ui::{Input, Key, KeyPress, RecordingCanvas, Session};
 
-    fn paint_step(session: &mut Session<()>, state: &mut SudokuState, input: &Input, take_focus: bool) -> SudokuOutcome {
+    fn paint_step(
+        session: &mut Session<()>,
+        state: &mut SudokuState,
+        input: &Input,
+        take_focus: bool,
+    ) -> SudokuOutcome {
         let bounds = Rect::new(0.0, 0.0, 460.0, 560.0);
         let theme = Theme::dark();
         let events = session.step(input);
@@ -515,32 +484,18 @@ mod tests {
         assert!(out.changed);
         assert_eq!(state.grid[empty].value, 5);
 
-        let out = paint_step(
-            &mut session,
-            &mut state,
-            &Input::default().with_key(KeyPress::plain(Key::Backspace)),
-            false,
-        );
+        let out =
+            paint_step(&mut session, &mut state, &Input::default().with_key(KeyPress::plain(Key::Backspace)), false);
         assert!(out.changed);
         assert_eq!(state.grid[empty].value, 0);
 
-        paint_step(
-            &mut session,
-            &mut state,
-            &Input::default().with_key(KeyPress::plain(Key::Char('p'))),
-            false,
-        );
+        paint_step(&mut session, &mut state, &Input::default().with_key(KeyPress::plain(Key::Char('p'))), false);
         assert!(state.notes_mode);
         paint_step(&mut session, &mut state, &Input::default().with_text("3"), false);
         assert!(state.grid[empty].has_note(3));
 
         state.select(0);
-        paint_step(
-            &mut session,
-            &mut state,
-            &Input::default().with_key(KeyPress::plain(Key::Right)),
-            false,
-        );
+        paint_step(&mut session, &mut state, &Input::default().with_key(KeyPress::plain(Key::Right)), false);
         assert_eq!(state.selected, Some(1));
     }
 }

@@ -106,10 +106,8 @@ pub fn build_icon_refresh_restart_script(parent_pid: u32, target_exe: &str, refr
         script.push_str(&icon_refresh_script(target, false, false));
         script.push_str("\n} } catch { Write-Warning $_ }\n");
     }
-    let work_dir = std::path::Path::new(target_exe)
-        .parent()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let work_dir =
+        std::path::Path::new(target_exe).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     script.push_str(&build_restart_script(parent_pid, target_exe, &work_dir, &[]));
     script
 }

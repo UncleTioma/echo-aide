@@ -203,18 +203,15 @@ fn send(ask: &Ask<'_>, settings: &Settings, primary: &str, mask: bool) -> Result
         Step::Attempt(_) if shown_map.is_some() => out(Step::Attempt(shown_map.clone())),
         step => out(step),
     });
-    let client =
-        brain::chain(ask.factory, &chain_settings, primary, &steps, ask.trail, false, false, &masker)?;
-    let response = client
-        .generate_with_attachments(&history, &prompt, &[], &[], lang, ask.cancel)
-        .map_err(|e| {
-            let failure = ask.trail.lock().map(|t| t.failure.clone()).unwrap_or_default();
-            if failure.is_empty() {
-                e.to_string()
-            } else {
-                failure
-            }
-        })?;
+    let client = brain::chain(ask.factory, &chain_settings, primary, &steps, ask.trail, false, false, &masker)?;
+    let response = client.generate_with_attachments(&history, &prompt, &[], &[], lang, ask.cancel).map_err(|e| {
+        let failure = ask.trail.lock().map(|t| t.failure.clone()).unwrap_or_default();
+        if failure.is_empty() {
+            e.to_string()
+        } else {
+            failure
+        }
+    })?;
     let mut text = response.text_response;
     if let Some(map) = &restore {
         text = map.restore(&text);

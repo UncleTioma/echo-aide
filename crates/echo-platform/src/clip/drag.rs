@@ -184,7 +184,18 @@ mod tests {
             unsafe {
                 let parent = Some(HWND_MESSAGE);
                 let window = CreateWindowExW(
-                    Default::default(), w!("STATIC"), None, Default::default(), 0, 0, 0, 0, parent, None, None, None,
+                    Default::default(),
+                    w!("STATIC"),
+                    None,
+                    Default::default(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    parent,
+                    None,
+                    None,
+                    None,
                 );
                 println!("window {}", window.unwrap().0 as isize);
                 let start = Instant::now();

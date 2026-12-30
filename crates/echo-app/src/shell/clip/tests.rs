@@ -2,7 +2,10 @@ use super::*;
 use echo_core::clip::FileRef;
 use echo_gfx::windows::Win32::{
     Foundation::{LPARAM, WPARAM},
-    UI::WindowsAndMessaging::{SendMessageW, WM_CHAR, WM_CONTEXTMENU, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP},
+    UI::WindowsAndMessaging::{
+        SendMessageW, WM_CHAR, WM_CONTEXTMENU, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+        WM_RBUTTONUP,
+    },
 };
 use echo_platform::clip::{
     formats::{Format, Source},
@@ -40,7 +43,11 @@ fn an_entry_offers_what_makes_sense_for_it() {
     assert_eq!(acts("clipboard-many"), [Paste, Copy, Attach, Shelve, Delete], "pin and open are for one");
     // Several files: the folder, but not one of them by chance.
     assert_eq!(acts("shelf-files"), [Paste, PastePlain, Copy, Reveal, Attach, Shelve, Pin, Delete, DragAll]);
-    assert_eq!(acts("shelf-missing"), [PastePlain, Reveal, Shelve, Pin, Delete, DragAll], "a file that went is only removed");
+    assert_eq!(
+        acts("shelf-missing"),
+        [PastePlain, Reveal, Shelve, Pin, Delete, DragAll],
+        "a file that went is only removed"
+    );
     assert!(acts("clipboard-none").is_empty());
 }
 
@@ -179,7 +186,14 @@ impl Bench {
                 let id = list.reserve_id();
                 let body = Body::Text { text: text.into(), more: false };
                 let at = now_ms() - 100_000 + i as i64 * 1000 + later;
-                let new = New { body, hash: hash_of("text", text.as_bytes()), at, source: String::new(), bytes: 9, rich: false };
+                let new = New {
+                    body,
+                    hash: hash_of("text", text.as_bytes()),
+                    at,
+                    source: String::new(),
+                    bytes: 9,
+                    rich: false,
+                };
                 list.add(id, new, &HISTORY);
                 list.pin(id, text != *name, &HISTORY);
             }
@@ -192,7 +206,8 @@ impl Bench {
         if !history.is_empty() || !shelf.is_empty() {
             b.wait("the lists", |c| {
                 let lists = c.service.as_ref().unwrap().0.lists();
-                (lists.history.entries.len(), lists.shelf.entries.len()) == (history.len(), shelf.len()) && lists.on == on
+                (lists.history.entries.len(), lists.shelf.entries.len()) == (history.len(), shelf.len())
+                    && lists.on == on
             });
         }
         b
@@ -538,7 +553,9 @@ fn the_window_marks_missing_files_and_follows_the_focus() {
     use echo_core::blur_hide::Front;
     let ms = |n| Duration::from_secs(1000) + Duration::from_millis(n);
     let popup = b.popup();
-    for (front, at) in [(Front::Here, 0), (Front::Other, 10), (Front::Picker, 90), (Front::Picker, 4000), (Front::Here, 4100)] {
+    for (front, at) in
+        [(Front::Here, 0), (Front::Other, 10), (Front::Picker, 90), (Front::Picker, 4000), (Front::Here, 4100)]
+    {
         popup.follow_focus(front, ms(at));
         assert!(!popup.closed, "{front:?} {at}");
     }
@@ -653,7 +670,11 @@ fn the_clock_of_a_picture_stands_still() {
     assert_eq!(view::time_text(now - 24 * 3_600_000, now), "25.12 21:14");
     let s = render::state("clipboard").unwrap();
     assert_eq!(s.clock, Some(now));
-    assert!(s.rows.iter().any(|r| r.detail.starts_with("24.12 20:54")), "{:?}", s.rows.iter().map(|r| &r.detail).collect::<Vec<_>>());
+    assert!(
+        s.rows.iter().any(|r| r.detail.starts_with("24.12 20:54")),
+        "{:?}",
+        s.rows.iter().map(|r| &r.detail).collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -737,7 +758,14 @@ fn a_click_opens_a_link_and_a_drag_selects_it() {
     // With the keyboard, and only web and mail addresses.
     b.key(0x28);
     assert_eq!(b.selected(), "", "another entry");
-    let links: Vec<_> = b.popup().tree().nodes.iter().filter(|n| n.role == echo_ui::Role::Link).map(|n| (n.id, n.name.clone())).collect();
+    let links: Vec<_> = b
+        .popup()
+        .tree()
+        .nodes
+        .iter()
+        .filter(|n| n.role == echo_ui::Role::Link)
+        .map(|n| (n.id, n.name.clone()))
+        .collect();
     assert_eq!(links.len(), 1);
     assert_eq!(links[0].1, "https://www.a.com/x");
     b.popup().focus(links[0].0);
@@ -876,7 +904,9 @@ fn a_new_entry_does_not_take_the_shown_one_away() {
     (0..30).for_each(|n| add(&mut lists.history, n));
     let mut s = State::default();
     s.refresh(&lists, 100);
-    let y = |s: &State| s.selection.current.and_then(|k| s.rows.iter().position(|r| r.key == k)).unwrap() as f32 * s.line_h() - s.offset;
+    let y = |s: &State| {
+        s.selection.current.and_then(|k| s.rows.iter().position(|r| r.key == k)).unwrap() as f32 * s.line_h() - s.offset
+    };
     // In the middle of the list everything stays where it was.
     s.selection.only(s.rows[12].key);
     s.offset = 10.5 * s.line_h();

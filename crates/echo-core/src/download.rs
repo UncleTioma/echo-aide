@@ -307,7 +307,12 @@ mod tests {
         fn get(&self, _url: &str, offset: u64) -> Result<Response, String> {
             self.asked.borrow_mut().push(offset);
             if offset > 0 && self.refuse_range {
-                return Ok(Response { status: 416, range_start: None, content_length: None, body: Box::new(io::empty()) });
+                return Ok(Response {
+                    status: 416,
+                    range_start: None,
+                    content_length: None,
+                    body: Box::new(io::empty()),
+                });
             }
             let ranged = offset > 0 && !self.ignore_range;
             let mut body = DATA[if ranged { offset as usize } else { 0 }..].to_vec();

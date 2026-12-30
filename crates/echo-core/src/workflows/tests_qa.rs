@@ -71,11 +71,7 @@ fn ac1_single_echo_cmd_widget_returns_widget() {
     ws.save_workflow(WorkflowAlias {
         name: "Quick Calc".into(),
         alias: "quick-calc".into(),
-        steps: vec![WorkflowStep {
-            kind: StepType::EchoCmd,
-            target: "/echo calc 2+2".into(),
-            ..Default::default()
-        }],
+        steps: vec![WorkflowStep { kind: StepType::EchoCmd, target: "/echo calc 2+2".into(), ..Default::default() }],
         ..Default::default()
     })
     .unwrap();
@@ -175,9 +171,7 @@ fn ac3_echo_cmd_with_and_without_leading_slash_produce_same_result() {
     let want = backend.run_slash(&direct_action, "/echo weather Харків").unwrap().unwrap();
 
     for (alias, _) in variants {
-        let got = ws
-            .execute_action("act", alias, &ctx, &mut backend, WorkflowHooks::default(), None)
-            .unwrap();
+        let got = ws.execute_action("act", alias, &ctx, &mut backend, WorkflowHooks::default(), None).unwrap();
         assert_eq!(got.kind, "widget");
         assert_eq!(got.widget_type, "weather");
         assert_eq!(got.message, want.message);
@@ -235,13 +229,15 @@ fn ac4_echo_cmd_unknown_command_returns_error() {
     .unwrap();
 
     let mut backend = QaBackend::default();
-    let wf_res = ws.execute("broken-echo", &RunContext::default(), &mut backend, WorkflowHooks::default(), None).unwrap();
+    let wf_res =
+        ws.execute("broken-echo", &RunContext::default(), &mut backend, WorkflowHooks::default(), None).unwrap();
     assert!(!wf_res.success);
     assert_eq!(wf_res.steps.len(), 1);
     assert!(!wf_res.steps[0].success);
     assert!(!wf_res.steps[0].message.trim().is_empty());
 
-    let act_res = workflow_action_result_for_lang("id", &ws.get_workflow("broken-echo").unwrap(), &wf_res, Language::En);
+    let act_res =
+        workflow_action_result_for_lang("id", &ws.get_workflow("broken-echo").unwrap(), &wf_res, Language::En);
     assert_eq!(act_res.kind, "error");
     assert!(!act_res.message.trim().is_empty());
 }
@@ -281,7 +277,11 @@ fn ac6_ac7_ac8_ac9_ac10_command_outcomes_and_hooks() {
         ws.save_workflow(WorkflowAlias {
             name: alias.into(),
             alias: alias.into(),
-            steps: vec![WorkflowStep { kind: StepType::Command, target: "ping 127.0.0.1".into(), ..Default::default() }],
+            steps: vec![WorkflowStep {
+                kind: StepType::Command,
+                target: "ping 127.0.0.1".into(),
+                ..Default::default()
+            }],
             ..Default::default()
         })
         .unwrap();
@@ -309,9 +309,7 @@ fn ac6_ac7_ac8_ac9_ac10_command_outcomes_and_hooks() {
             on_terminal_done: Some(&mut on_done),
             ..Default::default()
         };
-        let res = ws
-            .execute_action("act", alias, &RunContext::default(), &mut backend, hooks, None)
-            .unwrap();
+        let res = ws.execute_action("act", alias, &RunContext::default(), &mut backend, hooks, None).unwrap();
         assert!(!res.is_app_launch, "{alias}");
         let events = events.borrow();
         assert_eq!(events.len(), 2);
@@ -340,10 +338,9 @@ fn ac11_ac12_sequential_distinct_ids_and_skip_subsequent_on_interrupt() {
     assert!(res.success);
     assert_eq!(backend.inner.spoken, vec!["before", "after"]);
 
-    for (alias, status, keyword) in [
-        ("stop-mid", ExecStatus::Stopped, "зупин"),
-        ("timeout-mid", ExecStatus::Timeout, "ліміт"),
-    ] {
+    for (alias, status, keyword) in
+        [("stop-mid", ExecStatus::Stopped, "зупин"), ("timeout-mid", ExecStatus::Timeout, "ліміт")]
+    {
         ws.save_workflow(WorkflowAlias {
             name: alias.into(),
             alias: alias.into(),
@@ -436,12 +433,9 @@ fn ac13_ac14_window_auto_hide_behavior() {
     .unwrap();
 
     let mut backend = QaBackend::default();
-    for (alias, expected_hide) in [
-        ("open-work", true),
-        ("widget-alias", false),
-        ("cmd-alias", false),
-        ("mixed-alias", false),
-    ] {
+    for (alias, expected_hide) in
+        [("open-work", true), ("widget-alias", false), ("cmd-alias", false), ("mixed-alias", false)]
+    {
         let res = ws
             .execute_action("id", alias, &RunContext::default(), &mut backend, WorkflowHooks::default(), None)
             .unwrap();
@@ -513,9 +507,8 @@ fn ac15_legacy_workflows_json_loads_executes_and_preserves_format() {
         .unwrap();
     assert_eq!(act.widget_type, "weather");
 
-    let cmd_res = ws
-        .execute("legacy-cmd", &RunContext::default(), &mut backend, WorkflowHooks::default(), None)
-        .unwrap();
+    let cmd_res =
+        ws.execute("legacy-cmd", &RunContext::default(), &mut backend, WorkflowHooks::default(), None).unwrap();
     assert!(cmd_res.success);
     assert_eq!(backend.inner.commands[0].working_dir, working_dir.to_string_lossy());
 }

@@ -84,10 +84,7 @@ fn service_config(dir: &Path) -> RecorderConfig {
         pcm.extend(signal(2000));
         pcm.extend(vec![0_i16; 60 * 16_000]);
         Arc::new(
-            FakeSource::new(pcm)
-                .with_block_size(1600)
-                .with_interval(Duration::from_millis(1))
-                .with_hold_open(true),
+            FakeSource::new(pcm).with_block_size(1600).with_interval(Duration::from_millis(1)).with_hold_open(true),
         )
     });
     cfg.mic_factory = Some(mic_factory);

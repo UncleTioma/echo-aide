@@ -121,9 +121,15 @@ pub enum Event {
     /// Explorer started again and forgot our app bar.
     ExplorerRestarted,
     AppBarPosChanged,
-    AppBarFullscreen { window: isize, on: bool },
+    AppBarFullscreen {
+        window: isize,
+        on: bool,
+    },
     /// Explorer granted this strip to the app bar.
-    AppBarPlaced { window: isize, strip: Rect },
+    AppBarPlaced {
+        window: isize,
+        strip: Rect,
+    },
 }
 
 static QUEUE: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());

@@ -56,7 +56,9 @@ fn fake_echo(exe: &Path, version: &str, mode: &str) -> ExitCode {
             // What the button in Settings does.
             let url = flow::server_url(std::env::var(URL_ENV).ok().as_deref(), "");
             let done = flow::check(&UpdateHttp, version, &url).and_then(|found| match found {
-                Some(manifest) => update::install(&UpdateHttp, &manifest, exe, &mut |_| {}).map(|()| "installed".to_string()),
+                Some(manifest) => {
+                    update::install(&UpdateHttp, &manifest, exe, &mut |_| {}).map(|()| "installed".to_string())
+                }
                 None => Ok("up to date".into()),
             });
             put(dir, "update.txt", &done.unwrap_or_else(|e| format!("error: {e}")));

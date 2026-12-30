@@ -14,8 +14,8 @@ use echo_voice::recorder::Status;
 use super::alias_form_view::AliasesPanel;
 use super::alias_icons;
 use super::lucide::{self, Icon};
-use super::popups::{PlayerCard, PlayerMsg};
 pub use super::popups::{recorder_panel, recorder_panel_size};
+use super::popups::{PlayerCard, PlayerMsg};
 use super::view::{Msg, PanelKind};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -517,7 +517,11 @@ pub fn sample(data: &mut super::view::BarData) {
             name: "Downloads".into(),
             alias: "dl".into(),
             icon: "folder".into(),
-            steps: vec![WorkflowStep { kind: StepType::Folder, target: r"C:\Users\you\Downloads".into(), ..Default::default() }],
+            steps: vec![WorkflowStep {
+                kind: StepType::Folder,
+                target: r"C:\Users\you\Downloads".into(),
+                ..Default::default()
+            }],
             ..Default::default()
         },
         WorkflowAlias {

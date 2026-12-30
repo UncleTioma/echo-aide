@@ -74,8 +74,12 @@ pub const PLAN_LIMIT: &str = "Your ChatGPT plan's usage limit is used up.";
 pub fn failure(provider: &str, error: &str) -> String {
     let clear = plan_problem(error).filter(|_| provider == "chatgpt").map(|problem| match problem {
         PlanProblem::UsageLimit => tr(PLAN_LIMIT),
-        PlanProblem::NotEligible => tr("This account cannot use its ChatGPT plan in Echo. Choose another provider or an API key."),
-        PlanProblem::Unsupported => tr("Your ChatGPT plan does not support this request. Try another model or no attachments."),
+        PlanProblem::NotEligible => {
+            tr("This account cannot use its ChatGPT plan in Echo. Choose another provider or an API key.")
+        }
+        PlanProblem::Unsupported => {
+            tr("Your ChatGPT plan does not support this request. Try another model or no attachments.")
+        }
         PlanProblem::NoModels => tr("Your ChatGPT plan offers no models now. Try later or choose another provider."),
     });
     format!("{}: {}", label(provider), clear.unwrap_or(error))

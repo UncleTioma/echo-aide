@@ -31,20 +31,12 @@ fn golden_lists_and_quotes() {
 
 #[test]
 fn golden_code_blocks() {
-    render_golden(
-        "md_code_blocks",
-        "```rust\nlet a = 1;\nlet b = 2;\n```\n\n    plain\n    code",
-        300.0,
-    );
+    render_golden("md_code_blocks", "```rust\nlet a = 1;\nlet b = 2;\n```\n\n    plain\n    code", 300.0);
 }
 
 #[test]
 fn golden_ukrainian_paragraph() {
-    render_golden(
-        "md_ukrainian",
-        "Привіт! Це перевірка переносу рядків кирилицею та 🇺🇦 емодзі.",
-        140.0,
-    );
+    render_golden("md_ukrainian", "Привіт! Це перевірка переносу рядків кирилицею та 🇺🇦 емодзі.", 140.0);
 }
 
 #[test]

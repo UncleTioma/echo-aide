@@ -57,7 +57,8 @@ fn install_with(
         }
         lnk::read(&link).is_some_and(|l| {
             let target = Path::new(&l.target);
-            !target.exists() || [Some(&*exe), Some(&*installed), old_installed].iter().flatten().any(|p| same_path(target, p))
+            !target.exists()
+                || [Some(&*exe), Some(&*installed), old_installed].iter().flatten().any(|p| same_path(target, p))
         })
     });
     match run(&opts) {

@@ -95,11 +95,9 @@ pub fn projects(entries: &[CatalogEntry]) -> Vec<slash::ProjectItem> {
     entries
         .iter()
         .filter_map(|e| match &e.launch {
-            Launch::Project { path, .. } => Some(slash::ProjectItem {
-                name: e.name.clone(),
-                path: path.clone(),
-                kind: String::new(),
-            }),
+            Launch::Project { path, .. } => {
+                Some(slash::ProjectItem { name: e.name.clone(), path: path.clone(), kind: String::new() })
+            }
             _ => None,
         })
         .collect()
@@ -128,11 +126,7 @@ pub fn search_with_tools(
     tools: &[usize],
     lang: &str,
 ) -> Vec<Row> {
-    let non_project: Vec<_> = entries
-        .iter()
-        .filter(|e| !matches!(e.launch, Launch::Project { .. }))
-        .cloned()
-        .collect();
+    let non_project: Vec<_> = entries.iter().filter(|e| !matches!(e.launch, Launch::Project { .. })).cloned().collect();
     let apps = apps(&non_project);
     let projects = projects(entries);
     let mut workflows: Vec<_> =
@@ -171,15 +165,13 @@ pub fn search_with_tools(
             .collect();
         // Keep exact echo prefix matching working for `/echo wea` before assuming arguments.
         let trimmed_prefix = prefix.trim();
-        let is_partial_echo = trimmed_prefix
-            .split_once(char::is_whitespace)
-            .is_some_and(|(head, rest)| {
-                let rest = rest.trim();
-                head.eq_ignore_ascii_case("echo")
-                    && !rest.contains(char::is_whitespace)
-                    && slash::canonical_builtin(rest).is_none()
-                    && !catalog.iter().any(|c| c.name.trim_start_matches('/').eq_ignore_ascii_case(rest))
-            });
+        let is_partial_echo = trimmed_prefix.split_once(char::is_whitespace).is_some_and(|(head, rest)| {
+            let rest = rest.trim();
+            head.eq_ignore_ascii_case("echo")
+                && !rest.contains(char::is_whitespace)
+                && slash::canonical_builtin(rest).is_none()
+                && !catalog.iter().any(|c| c.name.trim_start_matches('/').eq_ignore_ascii_case(rest))
+        });
         if trimmed_prefix.contains(char::is_whitespace) && !is_partial_echo {
             rows.insert(
                 0,

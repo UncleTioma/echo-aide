@@ -142,9 +142,9 @@ fn internet_shortcut(text: &str) -> (Option<String>, i32, Option<String>) {
 
 fn decode(bytes: &[u8]) -> String {
     match bytes.strip_prefix(&[0xff, 0xfe]) {
-        Some(rest) => {
-            String::from_utf16_lossy(&rest.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>())
-        }
+        Some(rest) => String::from_utf16_lossy(
+            &rest.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>(),
+        ),
         None => String::from_utf8_lossy(bytes).into_owned(),
     }
 }
@@ -291,8 +291,11 @@ mod tests {
         let service = IconService::new(&dir.0, 0);
         let icons = ShellIcons { service: &service, px: 24, dark: true };
         let link = dir.0.join("game.url");
-        std::fs::write(&link, "[InternetShortcut]\r\nURL=steam://x\r\nIconIndex=0\r\nIconFile=%WINDIR%\\explorer.exe\r\n")
-            .unwrap();
+        std::fs::write(
+            &link,
+            "[InternetShortcut]\r\nURL=steam://x\r\nIconIndex=0\r\nIconFile=%WINDIR%\\explorer.exe\r\n",
+        )
+        .unwrap();
         assert_eq!(icons.own(&link.to_string_lossy()), icons.own(&windows("explorer.exe")));
         std::fs::write(&link, "[InternetShortcut]\r\nURL=https://a.b\r\nIconFile=https://a.b/favicon.ico\r\n").unwrap();
         assert_eq!(icons.own(&link.to_string_lossy()), icons.of_type(".url"));

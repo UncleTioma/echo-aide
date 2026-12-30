@@ -12,7 +12,9 @@ use echo_brain::quota::{
     cache::QuotaCache,
     claude::ClaudeQuotaProvider,
     codex::CodexQuotaProvider,
-    QuotaEnv, QuotaProvider, Snapshot,
+    QuotaEnv,
+    QuotaProvider,
+    Snapshot,
 };
 use echo_core::{
     paths,

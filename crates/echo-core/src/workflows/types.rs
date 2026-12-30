@@ -183,21 +183,11 @@ pub struct ActionResult {
 
 impl ActionResult {
     pub fn error(command_name: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            command_name: command_name.into(),
-            kind: "error".into(),
-            message: message.into(),
-            ..Self::default()
-        }
+        Self { command_name: command_name.into(), kind: "error".into(), message: message.into(), ..Self::default() }
     }
 
     pub fn text(command_name: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            command_name: command_name.into(),
-            kind: "text".into(),
-            message: message.into(),
-            ..Self::default()
-        }
+        Self { command_name: command_name.into(), kind: "text".into(), message: message.into(), ..Self::default() }
     }
 
     pub fn widget(

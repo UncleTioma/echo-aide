@@ -42,9 +42,7 @@ use echo_platform::{
     warn,
     windows::info,
 };
-use echo_ui::{
-    Button, Cursor, Input, Key, KeyPress, MenuState, Mods, Point, Rect, Session, Theme, WidgetId,
-};
+use echo_ui::{Button, Cursor, Input, Key, KeyPress, MenuState, Mods, Point, Rect, Session, Theme, WidgetId};
 use windows_numerics::Vector2;
 
 use super::drag_host;
@@ -259,9 +257,8 @@ impl Popup {
                 here
             }
         };
-        let drop = dropped.and_then(|d| {
-            drop::register(hwnd, d, Box::new(on)).map_err(|e| warn!("clipboard drop target: {e}")).ok()
-        });
+        let drop = dropped
+            .and_then(|d| drop::register(hwnd, d, Box::new(on)).map_err(|e| warn!("clipboard drop target: {e}")).ok());
         let mut popup = Popup {
             surface: None,
             target,
@@ -597,10 +594,11 @@ impl Popup {
             Msg::Row(key) => {
                 let mods = Mods { ctrl: held(0x11), shift: held(0x10), alt: false };
                 self.click(key, mods, service, front);
-            },
+            }
             Msg::On(key, act) => {
                 let row = self.state.rows.iter().find(|r| r.key == key).cloned();
-                let entry = |r: &view::Row| spots(r.place).next().and_then(|(w, id)| service.lists().get(w).get(id).cloned());
+                let entry =
+                    |r: &view::Row| spots(r.place).next().and_then(|(w, id)| service.lists().get(w).get(id).cloned());
                 if let Some((row, entry)) = row.and_then(|r| entry(&r).map(|e| (r, e))) {
                     let entry = Entry { pinned: row.pinned, ..entry };
                     self.state.status = act_on(act, &[row.place], Some(&entry), service);
@@ -774,7 +772,11 @@ impl Popup {
                     self.state.selection.only(key);
                     self.refresh(service);
                 }
-                if ctrl { Act::PastePlain } else { Act::Paste }
+                if ctrl {
+                    Act::PastePlain
+                } else {
+                    Act::Paste
+                }
             }
             Key::Delete if k.mods.shift && at_list => Act::Delete,
             Key::Char('P') if ctrl => Act::Pin,
@@ -946,7 +948,13 @@ impl Popup {
                     let action = self.session.frame().hits.iter().find(|h| h.id == id).and_then(|h| h.action.clone());
                     let Some(Msg::Row(key)) = action else { continue };
                     let with = self.state.selection.has(key);
-                    let rows = self.state.rows.iter().filter(|r| if with { self.state.selection.has(r.key) } else { r.key == key });
+                    let rows = self.state.rows.iter().filter(|r| {
+                        if with {
+                            self.state.selection.has(r.key)
+                        } else {
+                            r.key == key
+                        }
+                    });
                     self.dragged = rows.map(|r| r.place).collect();
                     let from = self.dragged.iter().filter_map(|p| spots(*p).next()).collect();
                     service.deliver(from, false, To::Drag);

@@ -3,6 +3,8 @@
 
 mod clicks;
 mod find;
+#[cfg(test)]
+mod live_tests;
 mod missing;
 mod popups;
 mod programs;
@@ -10,8 +12,6 @@ pub mod protocol;
 mod snapshot;
 pub mod state;
 mod win32;
-#[cfg(test)]
-mod live_tests;
 
 use std::fmt;
 use std::path::PathBuf;

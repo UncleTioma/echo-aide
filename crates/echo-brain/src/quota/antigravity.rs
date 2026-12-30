@@ -14,8 +14,7 @@ use serde_json::Value;
 use super::{make_window, parse_rfc3339_unix, pick, unavailable, QuotaEnv, QuotaHttp, QuotaProvider, Snapshot};
 use crate::http::CancelToken;
 
-const REQUEST_BODY: &[u8] =
-    br#"{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en"}}"#;
+const REQUEST_BODY: &[u8] = br#"{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en"}}"#;
 const ENDPOINT_PATH: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
 const MAX_BODY_BYTES: usize = 2 << 20;
 
@@ -57,10 +56,8 @@ impl QuotaHttp for LoopbackQuotaHttp {
 
         let mut buf = Vec::new();
         if tls {
-            let connector = TlsConnector::builder()
-                .danger_accept_invalid_certs(true)
-                .build()
-                .map_err(|e| e.to_string())?;
+            let connector =
+                TlsConnector::builder().danger_accept_invalid_certs(true).build().map_err(|e| e.to_string())?;
             let mut tls_stream = connector.connect("127.0.0.1", stream).map_err(|e| e.to_string())?;
             tls_stream.write_all(raw_req.as_bytes()).map_err(|e| e.to_string())?;
             if !payload.is_empty() {
@@ -117,8 +114,9 @@ fn parse_http_response(raw: &[u8]) -> Result<(u16, Vec<u8>), String> {
         .and_then(|s| s.parse().ok())
         .ok_or_else(|| "invalid status code".to_string())?;
     let chunked = lines.any(|l| {
-        l.split_once(':')
-            .is_some_and(|(k, v)| k.trim().eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked"))
+        l.split_once(':').is_some_and(|(k, v)| {
+            k.trim().eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
+        })
     });
     let body = &raw[split + 4..];
     let decoded = if chunked { decode_chunked(body)? } else { body.to_vec() };
@@ -202,7 +200,11 @@ impl QuotaProvider for AntigravityQuotaProvider {
     fn fetch(&self, cancel: &CancelToken) -> Snapshot {
         let fallback = unavailable(
             "gemini",
-            pick(&self.env.lang, "Antigravity is not running or quota data unavailable", "Antigravity не запущено або дані квоти недоступні"),
+            pick(
+                &self.env.lang,
+                "Antigravity is not running or quota data unavailable",
+                "Antigravity не запущено або дані квоти недоступні",
+            ),
         );
         let active_target = self.active.lock().map(|g| g.clone()).unwrap_or_default();
 
@@ -314,10 +316,8 @@ struct AgQuota {
 }
 
 pub fn parse_antigravity(raw: &[u8], now_unix: i64, lang: &str) -> Snapshot {
-    let mut s = unavailable(
-        "gemini",
-        pick(lang, "Antigravity quota data unavailable", "Дані квоти Antigravity недоступні"),
-    );
+    let mut s =
+        unavailable("gemini", pick(lang, "Antigravity quota data unavailable", "Дані квоти Antigravity недоступні"));
     let Ok(payload) = serde_json::from_slice::<AgPayload>(raw) else {
         return s;
     };
@@ -336,10 +336,7 @@ pub fn parse_antigravity(raw: &[u8], now_unix: i64, lang: &str) -> Snapshot {
             .as_deref()
             .and_then(parse_rfc3339_unix)
             .or_else(|| q.snake_reset_time.as_deref().and_then(parse_rfc3339_unix));
-        let raw_id = m
-            .model_or_alias
-            .and_then(|a| a.model)
-            .or_else(|| m.snake_model_or_alias.and_then(|a| a.model));
+        let raw_id = m.model_or_alias.and_then(|a| a.model).or_else(|| m.snake_model_or_alias.and_then(|a| a.model));
         let mut id = match raw_id {
             Some(Value::String(text)) => text,
             Some(Value::Null) | None => String::new(),
@@ -455,7 +452,8 @@ mod tests {
             if let Ok((mut conn, _)) = listener.accept() {
                 let mut req_buf = [0u8; 512];
                 let _ = conn.read(&mut req_buf);
-                let _ = conn.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\nContent-Length: 0\r\n\r\n");
+                let _ = conn
+                    .write_all(b"HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\nContent-Length: 0\r\n\r\n");
             }
         });
         let url = format!("http://127.0.0.1:{}/test", addr.port());

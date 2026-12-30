@@ -43,16 +43,17 @@ impl CaptureDeviceEnumerator for WindowsDeviceEnumerator {
     fn list_capture_devices(&self) -> Vec<MicDevice> {
         crate::devices::list_devices(crate::devices::DeviceKind::Capture)
             .map(|list| {
-                list.into_iter()
-                    .map(|d| MicDevice { id: d.id, name: d.name, is_default: d.is_default })
-                    .collect()
+                list.into_iter().map(|d| MicDevice { id: d.id, name: d.name, is_default: d.is_default }).collect()
             })
             .unwrap_or_default()
     }
 }
 
 /// Resolves the microphone endpoint using an enumerator before opening WASAPI.
-pub fn resolve_mic_target(enumerator: &dyn CaptureDeviceEnumerator, saved: Option<&str>) -> Result<ResolvedMic, String> {
+pub fn resolve_mic_target(
+    enumerator: &dyn CaptureDeviceEnumerator,
+    saved: Option<&str>,
+) -> Result<ResolvedMic, String> {
     let devices = enumerator.list_capture_devices();
     if devices.is_empty() {
         return Err(echo_core::i18n::tr("Microphone is unavailable").to_string());
@@ -326,14 +327,11 @@ impl CaptureSource for WasapiCaptureSource {
 
         let origin = if origin == 0 { crate::capture::sys::qpc_now() } else { origin };
         let (tx, rx) = mpsc::channel();
-        let handle = CaptureHandle::start(
-            CaptureConfig { kind: self.kind, device: chosen, origin },
-            move |ev| {
-                if let CaptureEvent::Chunk { pcm, .. } = ev {
-                    let _ = tx.send(pcm);
-                }
-            },
-        )
+        let handle = CaptureHandle::start(CaptureConfig { kind: self.kind, device: chosen, origin }, move |ev| {
+            if let CaptureEvent::Chunk { pcm, .. } = ev {
+                let _ = tx.send(pcm);
+            }
+        })
         .map_err(|e| e.to_string())?;
 
         if let Ok(mut sh) = self.shared.lock() {

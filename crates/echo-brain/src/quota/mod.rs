@@ -74,10 +74,8 @@ pub struct QuotaEnv {
 
 impl Default for QuotaEnv {
     fn default() -> Self {
-        let home_dir = std::env::var_os("USERPROFILE")
-            .or_else(|| std::env::var_os("HOME"))
-            .map(PathBuf::from)
-            .unwrap_or_default();
+        let home_dir =
+            std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
         Self {
             home_dir,
             http: Arc::new(antigravity::LoopbackQuotaHttp),
@@ -170,12 +168,9 @@ pub fn format_quota_report(
         "claude" => vec!["claude"],
         "chatgpt" => vec!["chatgpt"],
         _ => {
-            return Err(pick(
-                lang,
-                "Usage: /quota [claude|chatgpt]",
-                "Використання: /quota [claude|chatgpt]",
-            )
-            .to_string());
+            return Err(
+                pick(lang, "Usage: /quota [claude|chatgpt]", "Використання: /quota [claude|chatgpt]").to_string()
+            );
         }
     };
 
@@ -235,13 +230,7 @@ pub fn parse_rfc3339_unix(input: &str) -> Option<i64> {
     let hour: u32 = s[11..13].parse().ok()?;
     let min: u32 = s[14..16].parse().ok()?;
     let sec: u32 = s[17..19].parse().ok()?;
-    if !(1..=12).contains(&month)
-        || day == 0
-        || day > days_in_month(year, month)
-        || hour > 23
-        || min > 59
-        || sec > 59
-    {
+    if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) || hour > 23 || min > 59 || sec > 59 {
         return None;
     }
     let mut rest = &s[19..];
@@ -289,7 +278,11 @@ fn days_in_month(year: i64, month: u32) -> u32 {
         4 | 6 | 9 | 11 => 30,
         2 => {
             let leap = (year.rem_euclid(4) == 0 && year.rem_euclid(100) != 0) || year.rem_euclid(400) == 0;
-            if leap { 29 } else { 28 }
+            if leap {
+                29
+            } else {
+                28
+            }
         }
         _ => 0,
     }

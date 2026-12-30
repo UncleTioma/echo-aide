@@ -89,14 +89,7 @@ impl ChatView {
                 let focus = std::mem::take(&mut self.focus_field);
                 let mut m = Default::default();
                 ui.with_id("tab-map", |ui| {
-                    m = crate::shell::widgets::map::view(
-                        ui,
-                        &mut self.map,
-                        &self.tile_ids,
-                        body,
-                        focus,
-                        Msg::Inside,
-                    );
+                    m = crate::shell::widgets::map::view(ui, &mut self.map, &self.tile_ids, body, focus, Msg::Inside);
                 });
                 out.map_geocode = m.geocode;
                 out.map_tiles = m.need_tiles;
@@ -108,13 +101,7 @@ impl ChatView {
                 let focus = std::mem::take(&mut self.focus_field);
                 let mut s = Default::default();
                 ui.with_id("tab-sudoku", |ui| {
-                    s = crate::shell::widgets::sudoku::view(
-                        ui,
-                        &mut self.sudoku,
-                        body,
-                        focus,
-                        Msg::Inside,
-                    );
+                    s = crate::shell::widgets::sudoku::view(ui, &mut self.sudoku, body, focus, Msg::Inside);
                 });
                 out.sudoku_changed = s.changed;
                 out.again |= s.changed;

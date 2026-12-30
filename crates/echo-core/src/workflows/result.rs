@@ -9,11 +9,7 @@ fn workflow_interrupted(res: &WorkflowRunResult) -> bool {
     res.steps.iter().any(|st| matches!(st.status, Some(ExecStatus::Stopped | ExecStatus::Timeout)))
 }
 
-pub fn workflow_action_result(
-    action_id: &str,
-    wf: &WorkflowAlias,
-    res: &WorkflowRunResult,
-) -> ActionResult {
+pub fn workflow_action_result(action_id: &str, wf: &WorkflowAlias, res: &WorkflowRunResult) -> ActionResult {
     workflow_action_result_for_lang(action_id, wf, res, language())
 }
 

@@ -62,9 +62,8 @@ impl Provider for Spy {
 pub(in crate::shell) fn spies(down: &'static [&'static str]) -> (Factory, Sent) {
     let sent: Sent = Arc::default();
     let log = sent.clone();
-    let factory: Factory = Arc::new(move |name, _| {
-        Ok(Arc::new(Spy { name: name.into(), fail: down.contains(&name), sent: log.clone() }))
-    });
+    let factory: Factory =
+        Arc::new(move |name, _| Ok(Arc::new(Spy { name: name.into(), fail: down.contains(&name), sent: log.clone() })));
     (factory, sent)
 }
 
@@ -89,7 +88,8 @@ fn model() -> String {
                 }
             }
             let _ = reader.read_exact(&mut vec![0; length]);
-            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let _ =
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
     });
     url
@@ -116,7 +116,12 @@ fn recorded(name: &str, repeat: usize) -> PathBuf {
     };
     let segments: Vec<Segment> = (0..repeat)
         // Turns alternate, so no utterance grows past what condensing can split.
-        .map(|i| Segment { track: ["mic", "sys"][i % 2].into(), start_ms: i as i64 * 1000, end_ms: i as i64 * 1000 + 900, text: lines() })
+        .map(|i| Segment {
+            track: ["mic", "sys"][i % 2].into(),
+            start_ms: i as i64 * 1000,
+            end_ms: i as i64 * 1000 + 900,
+            text: lines(),
+        })
         .collect();
     std::fs::write(dir.join("meta.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
     std::fs::write(dir.join("transcript.json"), serde_json::to_vec(&segments).unwrap()).unwrap();
@@ -125,7 +130,8 @@ fn recorded(name: &str, repeat: usize) -> PathBuf {
 
 fn chat(history: &[ChatMessage]) -> RecordingChat {
     let card = transcript_markdown(&format!("[00:00:00] Богдан: {}", lines()));
-    let mut message = ChatMessage { role: "assistant".into(), content: card, kind: "recording".into(), ..Default::default() };
+    let mut message =
+        ChatMessage { role: "assistant".into(), content: card, kind: "recording".into(), ..Default::default() };
     message.widget_type = "recording".into();
     message.widget_data.insert("recording_id".into(), ID.into());
     let mut messages = vec![message];
@@ -194,7 +200,11 @@ fn the_transcript_and_the_question_reach_the_model() {
     ask(&factory, &settings("gemini", false), &data, &chat(&[]), "who was there?").unwrap();
     let sent = sent.lock().unwrap();
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].1.contains(MAIL) && sent[0].1.contains("Богдан") && sent[0].1.contains("who was there?"), "{}", sent[0].1);
+    assert!(
+        sent[0].1.contains(MAIL) && sent[0].1.contains("Богдан") && sent[0].1.contains("who was there?"),
+        "{}",
+        sent[0].1
+    );
     let _ = std::fs::remove_dir_all(data);
 }
 
@@ -203,7 +213,12 @@ fn a_cloud_model_gets_everything_masked_after_one_review() {
     let data = recorded("masked", 1);
     let (factory, sent) = spies(&[]);
     let s = settings("gemini", true);
-    let history = [ChatMessage { role: "user".into(), content: format!("is {MAIL} Зоряна?"), kind: "text".into(), ..Default::default() }];
+    let history = [ChatMessage {
+        role: "user".into(),
+        content: format!("is {MAIL} Зоряна?"),
+        kind: "text".into(),
+        ..Default::default()
+    }];
     let job = {
         let (data, chat) = (data.clone(), chat(&history));
         std::thread::spawn(move || ask(&factory, &s, &data, &chat, &format!("maskmarker {PHONE} Богдан")))
@@ -234,7 +249,8 @@ fn a_deleted_recording_is_read_from_its_card_and_stays_deleted() {
 fn a_long_transcript_is_condensed_and_the_question_stays() {
     let data = recorded("long", 400);
     let (factory, sent) = spies(&[]);
-    let long = ChatMessage { role: "user".into(), content: "old ".repeat(20_000), kind: "text".into(), ..Default::default() };
+    let long =
+        ChatMessage { role: "user".into(), content: "old ".repeat(20_000), kind: "text".into(), ..Default::default() };
     let text = ask(&factory, &settings("ollama", false), &data, &chat(&[long]), "longmarker?").unwrap();
     let sent = sent.lock().unwrap();
     assert!(sent.len() > 1, "condensing calls first");
@@ -273,7 +289,10 @@ fn a_cloud_fallback_of_a_local_model_is_masked_and_reviewed() {
     let cloud: Vec<_> = sent.iter().filter(|(name, _)| name == "gemini").collect();
     assert_eq!(cloud.len(), 1);
     assert_clean(&cloud[0].1);
-    assert!(sent.iter().any(|(name, text)| name == "ollama" && text.contains(MAIL)), "the local model reads the original");
+    assert!(
+        sent.iter().any(|(name, text)| name == "ollama" && text.contains(MAIL)),
+        "the local model reads the original"
+    );
     let _ = std::fs::remove_dir_all(data);
 }
 

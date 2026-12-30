@@ -11,8 +11,8 @@ use windows::{
             COINIT_APARTMENTTHREADED,
         },
         UI::Shell::{
-            Common::COMDLG_FILTERSPEC, FileOpenDialog, IFileOpenDialog, FILEOPENDIALOGOPTIONS,
-            FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+            Common::COMDLG_FILTERSPEC, FileOpenDialog, IFileOpenDialog, FILEOPENDIALOGOPTIONS, FOS_FILEMUSTEXIST,
+            FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
         },
     },
 };
@@ -29,10 +29,7 @@ pub fn pick_folder() -> Option<PathBuf> {
 }
 
 pub fn pick_image_file() -> Option<PathBuf> {
-    pick_single(
-        FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST,
-        &[("Images", "*.png;*.jpg;*.jpeg;*.webp")],
-    )
+    pick_single(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST, &[("Images", "*.png;*.jpg;*.jpeg;*.webp")])
 }
 
 fn pick_single(options: FILEOPENDIALOGOPTIONS, filters: &[(&str, &str)]) -> Option<PathBuf> {

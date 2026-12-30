@@ -5,7 +5,9 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use super::process::{build_args, new_local_key, pick_free_port, prepare_llama_port, DEFAULT_CACHE_RAM_MIB, LOCAL_MODEL_ID};
+use super::process::{
+    build_args, new_local_key, pick_free_port, prepare_llama_port, DEFAULT_CACHE_RAM_MIB, LOCAL_MODEL_ID,
+};
 use super::{ChildProcess, LlamaError, LogSink, PortProcesses, ProcessSpawner, SpawnSpec};
 use crate::http::{CancelToken, HttpClient, HttpConfig, HttpError};
 use crate::providers::openai::{OpenAiConfig, OpenAiProvider};
@@ -135,18 +137,10 @@ pub struct LlamaServer {
 impl LlamaServer {
     #[cfg(windows)]
     pub fn new(config: LlamaConfig) -> Self {
-        Self::with_backend(
-            config,
-            Arc::new(super::WinProcessSpawner),
-            Arc::new(super::WinPortProcesses),
-        )
+        Self::with_backend(config, Arc::new(super::WinProcessSpawner), Arc::new(super::WinPortProcesses))
     }
 
-    pub fn with_backend(
-        config: LlamaConfig,
-        spawner: Arc<dyn ProcessSpawner>,
-        ports: Arc<dyn PortProcesses>,
-    ) -> Self {
+    pub fn with_backend(config: LlamaConfig, spawner: Arc<dyn ProcessSpawner>, ports: Arc<dyn PortProcesses>) -> Self {
         #[cfg(windows)]
         let log_sink = super::default_log_sink();
         #[cfg(not(windows))]
@@ -240,7 +234,11 @@ impl LlamaServer {
 
     pub fn port(&self) -> u16 {
         let g = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
-        if g.child.is_some() { g.port } else { 0 }
+        if g.child.is_some() {
+            g.port
+        } else {
+            0
+        }
     }
 
     /// In-memory launch credential. Never persisted or logged.
@@ -250,9 +248,7 @@ impl LlamaServer {
 
     pub fn unavailable_reason(&self) -> String {
         let g = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
-        g.last_error
-            .clone()
-            .unwrap_or_else(|| echo_core::i18n::tr("The built-in model is not running").to_string())
+        g.last_error.clone().unwrap_or_else(|| echo_core::i18n::tr("The built-in model is not running").to_string())
     }
 
     pub fn is_running(&self) -> bool {
@@ -303,11 +299,8 @@ impl LlamaServer {
                 self.inner.idle_cv.notify_all();
                 child
             };
-            let res = if let Some(mut c) = child {
-                c.kill().map_err(|e| LlamaError::Io(e.to_string()))
-            } else {
-                Ok(())
-            };
+            let res =
+                if let Some(mut c) = child { c.kill().map_err(|e| LlamaError::Io(e.to_string())) } else { Ok(()) };
             let join = self.inner.idle_thread.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Err(e) = res {
                 drop(_start_guard);
@@ -519,7 +512,11 @@ fn ensure_running_inner(inner: &Arc<ServerInner>, cancel: &CancelToken) -> Resul
     for attempt in 0..=inner.config.max_restarts {
         if attempt > 0 {
             let delay = backoff_delay(inner.config.restart_backoff, attempt - 1);
-            echo_platform::warn!("llama-server restart attempt {attempt}/{} after {:?}", inner.config.max_restarts, delay);
+            echo_platform::warn!(
+                "llama-server restart attempt {attempt}/{} after {:?}",
+                inner.config.max_restarts,
+                delay
+            );
             if !sleep_or_cancel(inner, delay, cancel) {
                 return Err(LlamaError::Cancelled);
             }
@@ -673,9 +670,8 @@ fn ensure_idle_thread_locked(inner: &Arc<ServerInner>, state: &mut RuntimeState)
     // A watcher that has given up needs no lock any more; its handle is simply replaced.
     let mut slot = inner.idle_thread.lock().unwrap_or_else(|e| e.into_inner());
     let worker_inner = inner.clone();
-    if let Ok(handle) = thread::Builder::new()
-        .name("echo-llama-idle".into())
-        .spawn(move || idle_watcher(&worker_inner, idle_timeout))
+    if let Ok(handle) =
+        thread::Builder::new().name("echo-llama-idle".into()).spawn(move || idle_watcher(&worker_inner, idle_timeout))
     {
         *slot = Some(handle);
         state.watching = true;
@@ -866,12 +862,8 @@ mod tests {
             *self.last_key.lock().unwrap() = spec.api_key.clone();
             log_sink(super::super::LogStream::Stdout, &format!("spawned fake pid={id} port={}", spec.port));
 
-            let behavior = self
-                .behaviors
-                .lock()
-                .unwrap()
-                .pop_front()
-                .unwrap_or(FakeBehavior::Healthy { require_auth: true });
+            let behavior =
+                self.behaviors.lock().unwrap().pop_front().unwrap_or(FakeBehavior::Healthy { require_auth: true });
 
             match behavior {
                 FakeBehavior::CrashImmediately(code) => Ok(Box::new(FakeChild {
@@ -1056,9 +1048,8 @@ mod tests {
         }
         if path == "/health" {
             if force_unhealthy.load(Ordering::SeqCst) {
-                let _ = stream.write_all(
-                    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
-                );
+                let _ = stream
+                    .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
             } else {
                 let body = br#"{"status":"ok"}"#;
                 let hdr = format!(
@@ -1150,10 +1141,7 @@ mod tests {
                             let mut reader = BufReader::new(&s);
                             loop {
                                 let mut line = String::new();
-                                if reader.read_line(&mut line).unwrap_or(0) == 0
-                                    || line == "\r\n"
-                                    || line == "\n"
-                                {
+                                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" || line == "\n" {
                                     break;
                                 }
                             }
@@ -1355,10 +1343,7 @@ mod tests {
 
     #[test]
     fn stream_recovers_after_mid_flight_crash() {
-        let h = FakeHarness::new(vec![
-            FakeBehavior::CrashOnChat,
-            FakeBehavior::Healthy { require_auth: true },
-        ]);
+        let h = FakeHarness::new(vec![FakeBehavior::CrashOnChat, FakeBehavior::Healthy { require_auth: true }]);
         let server = LlamaServer::with_backend(test_config(), h.spawner(), Arc::new(NoopPortProcesses));
         let req = ChatRequest { messages: vec![Message::user("hi")], ..Default::default() };
         let resp = server.complete(&req, CancelToken::new()).unwrap();
@@ -1382,10 +1367,7 @@ mod tests {
 
     #[test]
     fn health_timeout_retries_and_kills_hung_children() {
-        let h = FakeHarness::new(vec![
-            FakeBehavior::UnhealthyTimeout,
-            FakeBehavior::UnhealthyTimeout,
-        ]);
+        let h = FakeHarness::new(vec![FakeBehavior::UnhealthyTimeout, FakeBehavior::UnhealthyTimeout]);
         let mut cfg = test_config();
         cfg.max_restarts = 1;
         cfg.startup_timeout = Duration::from_millis(30);

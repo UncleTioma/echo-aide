@@ -4,7 +4,6 @@ use std::path::Path;
 
 use echo_core::{
     i18n::{language, tr, Language},
-    voice::{Phase, View},
     pill_input::{
         answer::Answer,
         layout::{FIELD_H, GAP, WIDTH},
@@ -12,6 +11,7 @@ use echo_core::{
     },
     projects::UserAlias,
     slash::{self, CatalogExtras, WorkflowItem},
+    voice::{Phase, View},
 };
 use echo_gfx::{Color, Painter};
 use echo_ui::{Input, Markdown, Rect, Session, Theme, Ui};
@@ -223,7 +223,16 @@ pub fn volume_levels(path: &Path, theme: &Theme, scale: f32) -> Result<(), Strin
         data.volume_motion = VolumeMotion::settled(Some(level));
         data
     };
-    let levels = [(0.0, false), (0.02, false), (0.09, false), (0.2, false), (0.64, false), (1.0, false), (0.2, true), (0.64, true)];
+    let levels = [
+        (0.0, false),
+        (0.02, false),
+        (0.09, false),
+        (0.2, false),
+        (0.64, false),
+        (1.0, false),
+        (0.2, true),
+        (0.64, true),
+    ];
     let field = |text: &str| FieldView::of(&echo_core::textbox::TextBox::from_text(text), true, false);
     let (mut idle, mut draft, mut empty, mut half) =
         (volume(0.64, false), volume(0.64, false), volume(0.64, false), volume(0.64, false));

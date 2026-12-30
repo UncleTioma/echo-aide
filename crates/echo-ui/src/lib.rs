@@ -29,6 +29,7 @@
 //! assert_eq!(session.frame().hits[1].name, "Save");
 //! ```
 
+pub mod a11y;
 mod canvas;
 mod controls;
 mod dialog;
@@ -54,7 +55,6 @@ mod tooltip;
 mod topics;
 mod ui;
 mod vlist;
-pub mod a11y;
 
 pub use a11y::{
     A11yDiff, A11yItem, A11yTree, PropertyChange, PropertyChangeKind, StructureChange, StructureChangeKind, ROOT_ID,

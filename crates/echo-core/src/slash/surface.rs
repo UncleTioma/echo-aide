@@ -96,9 +96,8 @@ pub fn ip_calc_report(query: &str) -> Result<String, String> {
     let trimmed = query.trim();
     let (ip_part, prefix) = match trimmed.split_once('/') {
         Some((ip, mask)) => {
-            let p: u32 = mask.trim().parse().map_err(|_| {
-                tr_args("Invalid subnet prefix: /{mask}", &[("mask", mask.trim())])
-            })?;
+            let p: u32 =
+                mask.trim().parse().map_err(|_| tr_args("Invalid subnet prefix: /{mask}", &[("mask", mask.trim())]))?;
             if p > 32 {
                 return Err(tr_args("Subnet prefix must be 0..32, got /{mask}", &[("mask", mask.trim())]));
             }
@@ -108,12 +107,11 @@ pub fn ip_calc_report(query: &str) -> Result<String, String> {
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
             match parts.as_slice() {
                 [ip, mask_str] => {
-                    let mask_ip: Ipv4Addr = mask_str.parse().map_err(|_| {
-                        tr_args("Invalid IPv4 address or subnet: {input}", &[("input", trimmed)])
-                    })?;
-                    let p = netmask_to_prefix(u32::from(mask_ip)).ok_or_else(|| {
-                        tr_args("Invalid subnet mask: {mask}", &[("mask", mask_str)])
-                    })?;
+                    let mask_ip: Ipv4Addr = mask_str
+                        .parse()
+                        .map_err(|_| tr_args("Invalid IPv4 address or subnet: {input}", &[("input", trimmed)]))?;
+                    let p = netmask_to_prefix(u32::from(mask_ip))
+                        .ok_or_else(|| tr_args("Invalid subnet mask: {mask}", &[("mask", mask_str)]))?;
                     (*ip, p)
                 }
                 [ip] => (*ip, 24),
@@ -124,9 +122,8 @@ pub fn ip_calc_report(query: &str) -> Result<String, String> {
         }
     };
 
-    let addr: Ipv4Addr = ip_part
-        .parse()
-        .map_err(|_| tr_args("Invalid IPv4 address or subnet: {input}", &[("input", trimmed)]))?;
+    let addr: Ipv4Addr =
+        ip_part.parse().map_err(|_| tr_args("Invalid IPv4 address or subnet: {input}", &[("input", trimmed)]))?;
     let ip_u32 = u32::from(addr);
     let mask_u32: u32 = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
     let wildcard_u32 = !mask_u32;
@@ -136,11 +133,7 @@ pub fn ip_calc_report(query: &str) -> Result<String, String> {
     let (first_u32, last_u32, hosts) = match prefix {
         32 => (network_u32, network_u32, 1u64),
         31 => (network_u32, broadcast_u32, 2u64),
-        p => (
-            network_u32.saturating_add(1),
-            broadcast_u32.saturating_sub(1),
-            (1u64 << (32 - p)).saturating_sub(2),
-        ),
+        p => (network_u32.saturating_add(1), broadcast_u32.saturating_sub(1), (1u64 << (32 - p)).saturating_sub(2)),
     };
 
     let scope = if addr.is_loopback() {
@@ -189,8 +182,8 @@ mod tests {
     use crate::commands::timer_parse::LocalClock;
     use crate::commands::{ExecPlan, Validated};
     use crate::slash::{
-        run, parse::{CryptoQuery, CurrencyQuery, QuotaProvider, RecordAction, StopwatchOp, WeatherQuery, WindowsThemeMode},
-        RunContext, ScreenMode,
+        parse::{CryptoQuery, CurrencyQuery, QuotaProvider, RecordAction, StopwatchOp, WeatherQuery, WindowsThemeMode},
+        run, RunContext, ScreenMode,
     };
 
     #[test]
@@ -252,7 +245,8 @@ mod tests {
     #[test]
     fn whitelist_and_confirmation_rules_are_preserved() {
         let cfg = builtin_commands();
-        let ctx = RunContext { config: Some(cfg), clock: LocalClock { unix_ms: 0, ms_of_day: 0 }, ..Default::default() };
+        let ctx =
+            RunContext { config: Some(cfg), clock: LocalClock { unix_ms: 0, ms_of_day: 0 }, ..Default::default() };
 
         let ping = run("/ping 8.8.8.8", &ctx).unwrap();
         assert!(!is_confirmation_gated(&ping));

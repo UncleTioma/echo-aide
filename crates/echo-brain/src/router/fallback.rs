@@ -56,15 +56,27 @@ pub fn format_fallback_reason(err: &ProviderError) -> String {
         }
         other => {
             let msg = other.to_string().to_lowercase();
-            if msg.contains("429") || msg.contains("rate limit") || msg.contains("quota") || msg.contains("resource exhausted") {
+            if msg.contains("429")
+                || msg.contains("rate limit")
+                || msg.contains("quota")
+                || msg.contains("resource exhausted")
+            {
                 "вичерпано ліміт запитів або квоту (429 Rate Limit)".into()
-            } else if msg.contains("401") || msg.contains("unauthorized") || msg.contains("invalid api key") || msg.contains("api key not valid") {
+            } else if msg.contains("401")
+                || msg.contains("unauthorized")
+                || msg.contains("invalid api key")
+                || msg.contains("api key not valid")
+            {
                 "недійсний або непідтверджений API ключ".into()
             } else if msg.contains("timeout") || msg.contains("timed out") || msg.contains("deadline exceeded") {
                 "таймаут відповіді сервера".into()
             } else if msg.contains("connection refused") || msg.contains("no such host") || msg.contains("dial tcp") {
                 "відсутній зв'язок із сервером / мережею".into()
-            } else if msg.contains("503") || msg.contains("502") || msg.contains("504") || msg.contains("service unavailable") {
+            } else if msg.contains("503")
+                || msg.contains("502")
+                || msg.contains("504")
+                || msg.contains("service unavailable")
+            {
                 "сервіс провайдера тимчасово недоступний (503/502)".into()
             } else {
                 other.to_string()
@@ -75,9 +87,10 @@ pub fn format_fallback_reason(err: &ProviderError) -> String {
 
 pub fn is_fallback_trigger(err: &ProviderError) -> bool {
     match err {
-        ProviderError::Network(_) | ProviderError::Timeout | ProviderError::RateLimited { .. } | ProviderError::Unavailable(_) => {
-            true
-        }
+        ProviderError::Network(_)
+        | ProviderError::Timeout
+        | ProviderError::RateLimited { .. }
+        | ProviderError::Unavailable(_) => true,
         ProviderError::Server { status, .. } if matches!(*status, 502..=504) => true,
         other => {
             let msg = other.to_string().to_lowercase();

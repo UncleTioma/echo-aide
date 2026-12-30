@@ -6,8 +6,8 @@ use crate::keys::{Chord, ParseError, Trigger, MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_
 use crate::settings::Settings;
 
 pub use choices_data::{
-    choices, openai_preset_id, tts_voice_label, VoiceMeta, DEEPSEEK_URL, OPENAI_URL, PROVIDERS, SHELL_MODES,
-    RETIRED_VOICES, TTS_VOICES,
+    choices, openai_preset_id, tts_voice_label, VoiceMeta, DEEPSEEK_URL, OPENAI_URL, PROVIDERS, RETIRED_VOICES,
+    SHELL_MODES, TTS_VOICES,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -247,7 +247,13 @@ pub fn rows(s: &Settings, cx: &Context) -> Vec<Row> {
     add(g, ClipboardHistory, Toggle, "Clipboard history", CLIPBOARD_HINT);
     if s.clipboard_history_enabled {
         add(g, ClipboardKeep, Segmented, "Keep copied entries", "Pinned entries stay until you delete them.");
-        add(g, ClipboardPill, Segmented, "Show what I copy on the pill", "For a few seconds: drag it on, or point at it for more");
+        add(
+            g,
+            ClipboardPill,
+            Segmented,
+            "Show what I copy on the pill",
+            "For a few seconds: drag it on, or point at it for more",
+        );
         add(g, ClipboardHotkey, Hotkey, "Open the history", CLIPBOARD_KEY_HINT);
     }
     add(g, ClipboardClear, Button("Delete…"), "Delete the clipboard history", "Everything stored, pinned entries too");

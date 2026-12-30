@@ -37,14 +37,7 @@ pub struct PasswordOptions {
 
 impl Default for PasswordOptions {
     fn default() -> Self {
-        Self {
-            length: 16,
-            uppercase: true,
-            lowercase: true,
-            numbers: true,
-            symbols: true,
-            no_ambiguous: false,
-        }
+        Self { length: 16, uppercase: true, lowercase: true, numbers: true, symbols: true, no_ambiguous: false }
     }
 }
 
@@ -59,14 +52,9 @@ impl PasswordOptions {
                 symbols: false,
                 no_ambiguous: false,
             },
-            PassPreset::Readable => Self {
-                length: 16,
-                uppercase: true,
-                lowercase: true,
-                numbers: true,
-                symbols: true,
-                no_ambiguous: true,
-            },
+            PassPreset::Readable => {
+                Self { length: 16, uppercase: true, lowercase: true, numbers: true, symbols: true, no_ambiguous: true }
+            }
             PassPreset::Balanced => Self {
                 length: 16,
                 uppercase: true,
@@ -75,14 +63,9 @@ impl PasswordOptions {
                 symbols: false,
                 no_ambiguous: false,
             },
-            PassPreset::Secure => Self {
-                length: 24,
-                uppercase: true,
-                lowercase: true,
-                numbers: true,
-                symbols: true,
-                no_ambiguous: false,
-            },
+            PassPreset::Secure => {
+                Self { length: 24, uppercase: true, lowercase: true, numbers: true, symbols: true, no_ambiguous: false }
+            }
         }
     }
 }
@@ -158,12 +141,8 @@ pub fn generate_password(random: &[u8], opts: &PasswordOptions) -> Option<String
     let mut pool = Vec::new();
     let mut out = Vec::with_capacity(length);
 
-    let sets = [
-        (opts.uppercase, UPPERCASE),
-        (opts.lowercase, LOWERCASE),
-        (opts.numbers, NUMBERS),
-        (opts.symbols, SYMBOLS),
-    ];
+    let sets =
+        [(opts.uppercase, UPPERCASE), (opts.lowercase, LOWERCASE), (opts.numbers, NUMBERS), (opts.symbols, SYMBOLS)];
     for (enabled, chars) in sets {
         if !enabled {
             continue;

@@ -68,9 +68,9 @@ pub fn system_load_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     let mut y = body.y + PAD;
     let readings = &data.readings;
     let cores = readings.cores.map_or_else(String::new, |n| format!("{}: {n}", tr("Threads")));
-    let memory = readings.ram_bytes.map_or_else(String::new, |(used, total)| {
-        format!("{:.1} / {:.1} {}", gb(used), gb(total), tr("GB"))
-    });
+    let memory = readings
+        .ram_bytes
+        .map_or_else(String::new, |(used, total)| format!("{:.1} / {:.1} {}", gb(used), gb(total), tr("GB")));
     for (label, value, detail) in [
         (tr("Processor (CPU)"), readings.cpu, cores.as_str()),
         (tr("Memory (RAM)"), readings.ram, memory.as_str()),

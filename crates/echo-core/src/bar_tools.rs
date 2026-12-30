@@ -368,18 +368,32 @@ impl BarQuickState {
         if busy || stale {
             return false;
         }
-        if self.needs.wifi { state.wifi.radio = self.wifi; }
-        if self.needs.bluetooth { state.bluetooth = self.bluetooth; }
-        if self.needs.hotspot { state.hotspot = self.hotspot; }
-        if self.needs.dark { state.dark = self.dark; }
+        if self.needs.wifi {
+            state.wifi.radio = self.wifi;
+        }
+        if self.needs.bluetooth {
+            state.bluetooth = self.bluetooth;
+        }
+        if self.needs.hotspot {
+            state.hotspot = self.hotspot;
+        }
+        if self.needs.dark {
+            state.dark = self.dark;
+        }
         self.needs.any()
     }
 }
 
 /// The old bar requested an empty category, which the news service resolves to IT.
 pub fn bar_news_topic(layout: &crate::settings::BarLayout) -> &str {
-    layout.items.get("news").and_then(|item| item.get("category"))
-        .and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty()).unwrap_or("it")
+    layout
+        .items
+        .get("news")
+        .and_then(|item| item.get("category"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("it")
 }
 
 /// Tooltip for the bar news chip: "title — source", or "title" without source, or unavailable.
@@ -406,7 +420,8 @@ mod bar_refresh_tests {
             ("airplane", (true, true, false, false)),
             ("quick_toggles", (true, true, true, false)),
         ] {
-            let layout = BarLayout { entries: vec![BarEntry { id: id.into(), ..Default::default() }], ..Default::default() };
+            let layout =
+                BarLayout { entries: vec![BarEntry { id: id.into(), ..Default::default() }], ..Default::default() };
             let n = BarQuickNeeds::placed(&layout);
             assert_eq!((n.wifi, n.bluetooth, n.hotspot, n.dark), expected, "{id}");
         }
@@ -419,8 +434,12 @@ mod bar_refresh_tests {
         state.dark = Some(true);
         state.hotspot = Some(true);
         let before = state.clone();
-        let answer = BarQuickState { needs: BarQuickNeeds { wifi: true, dark: true, ..Default::default() },
-            wifi: Some(true), dark: None, ..Default::default() };
+        let answer = BarQuickState {
+            needs: BarQuickNeeds { wifi: true, dark: true, ..Default::default() },
+            wifi: Some(true),
+            dark: None,
+            ..Default::default()
+        };
         for (busy, stale) in [(true, false), (false, true), (true, true)] {
             assert!(!answer.merge(&mut state, busy, stale));
             assert_eq!(state, before);

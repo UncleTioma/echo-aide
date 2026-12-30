@@ -366,9 +366,7 @@ pub fn search_coin(client: &HttpClient, endpoint: &str, symbol: &str) -> Result<
     let normalized = super::input::normalize_code(symbol);
     let url = format!("{}/search?query={}", endpoint.trim_end_matches('/'), super::encode(&normalized));
     let result: Search = client.get_json(&url, &[])?;
-    Ok(crypto_options(result.coins)
-        .into_iter()
-        .find(|c| c.symbol == normalized || c.id.eq_ignore_ascii_case(symbol)))
+    Ok(crypto_options(result.coins).into_iter().find(|c| c.symbol == normalized || c.id.eq_ignore_ascii_case(symbol)))
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CryptoRates {

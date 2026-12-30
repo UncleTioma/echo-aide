@@ -11,14 +11,16 @@ use echo_core::projects::{ides_from_catalog, AliasError, AliasKind, AliasStore, 
 use echo_core::settings_store;
 use echo_core::slash::{default_catalog, ProjectItem};
 use echo_core::widgets::WorkflowConfirmPrompt;
-use echo_core::workflows::{StepType, WorkflowAlias, WorkflowError, WorkflowStep, WorkflowStore, MAX_ICON_DATA_URL_LEN};
+use echo_core::workflows::{
+    StepType, WorkflowAlias, WorkflowError, WorkflowStep, WorkflowStore, MAX_ICON_DATA_URL_LEN,
+};
 use echo_platform::browse_dialog::{pick_executable_file, pick_folder, pick_image_file};
 use echo_platform::exec::AbortHandle;
 use echo_platform::scan::{CatalogScanner, ScanOptions, ALL_SOURCES};
 use echo_platform::uiloop::{post, Event};
+use echo_platform::warn;
 use echo_platform::workstation::SystemWorkstation;
 use echo_ui::ImageId;
-use echo_platform::warn;
 
 use super::alias_form_view::{AliasEffect, AliasesPanel};
 use super::workflow_exec::{self, ExecEvent, SystemTts};
@@ -203,11 +205,8 @@ impl AliasHost {
                         post(Event::WorkerReady);
                     }
                     ExecEvent::Confirm(prompt) => {
-                        let _ = tx.send(AliasRunEvent::Confirm {
-                            id: run_id.clone(),
-                            wf_name: wf_name.clone(),
-                            prompt,
-                        });
+                        let _ =
+                            tx.send(AliasRunEvent::Confirm { id: run_id.clone(), wf_name: wf_name.clone(), prompt });
                         post(Event::WorkerReady);
                     }
                 },
@@ -223,10 +222,7 @@ impl AliasHost {
     }
 
     pub fn next_wake(&self) -> Option<Duration> {
-        self.done_until
-            .values()
-            .map(|t| t.saturating_duration_since(Instant::now()) + Duration::from_millis(5))
-            .min()
+        self.done_until.values().map(|t| t.saturating_duration_since(Instant::now()) + Duration::from_millis(5)).min()
     }
 
     pub fn sync_custom_icons(

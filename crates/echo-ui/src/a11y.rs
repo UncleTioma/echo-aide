@@ -63,8 +63,7 @@ impl A11yItem {
     }
 
     pub fn supports_value(&self) -> bool {
-        matches!(self.role, Role::Edit | Role::ComboBox)
-            || (self.role == Role::ProgressBar && self.value.is_some())
+        matches!(self.role, Role::Edit | Role::ComboBox) || (self.role == Role::ProgressBar && self.value.is_some())
     }
 
     pub fn is_value_readonly(&self) -> bool {
@@ -136,12 +135,7 @@ impl A11yTree {
         for h in &frame.hits {
             hit_map.insert(
                 h.id,
-                HitMeta {
-                    has_action: h.action.is_some(),
-                    scroll: h.scroll,
-                    clip: h.clip,
-                    focus_as: h.focus_as,
-                },
+                HitMeta { has_action: h.action.is_some(), scroll: h.scroll, clip: h.clip, focus_as: h.focus_as },
             );
         }
 
@@ -222,7 +216,8 @@ impl A11yTree {
             seen_ids.insert(n.id, count + 1);
 
             let visible = clip.map_or(n.rect, |c| n.rect.intersect(&c));
-            let offscreen = visible.is_empty() || (!frame.bounds.is_empty() && visible.intersect(&frame.bounds).is_empty());
+            let offscreen =
+                visible.is_empty() || (!frame.bounds.is_empty() && visible.intersect(&frame.bounds).is_empty());
             let invokable = has_action || n.role == Role::Button || (n.role == Role::MenuItem && n.expanded.is_none());
 
             let idx = nodes.len();
@@ -439,7 +434,10 @@ fn diff_children(
 fn diff_properties(old: &A11yItem, new: &A11yItem, out: &mut Vec<PropertyChange>) {
     let id = new.id;
     if old.name != new.name {
-        out.push(PropertyChange { id, kind: PropertyChangeKind::Name { old: old.name.clone(), new: new.name.clone() } });
+        out.push(PropertyChange {
+            id,
+            kind: PropertyChangeKind::Name { old: old.name.clone(), new: new.name.clone() },
+        });
     }
     if old.value != new.value && (old.supports_value() || new.supports_value()) {
         out.push(PropertyChange {
@@ -484,11 +482,7 @@ mod tests {
 
     const BOUNDS: Rect = Rect::new(0.0, 0.0, 400.0, 320.0);
 
-    fn paint_tree(
-        session: &mut Session<()>,
-        bounds: Rect,
-        view: impl FnOnce(&mut Ui<'_, ()>),
-    ) -> A11yTree {
+    fn paint_tree(session: &mut Session<()>, bounds: Rect, view: impl FnOnce(&mut Ui<'_, ()>)) -> A11yTree {
         let mut canvas = RecordingCanvas::new();
         session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, view);
         A11yTree::build(session.frame(), session.interaction.focus(), "TestWindow")
@@ -629,7 +623,10 @@ mod tests {
         assert_eq!(
             diff_props.property_changes,
             vec![
-                PropertyChange { id: mute_id, kind: PropertyChangeKind::ToggleState { old: Some(false), new: Some(true) } },
+                PropertyChange {
+                    id: mute_id,
+                    kind: PropertyChangeKind::ToggleState { old: Some(false), new: Some(true) }
+                },
                 PropertyChange {
                     id: vol_id,
                     kind: PropertyChangeKind::RangeValue {

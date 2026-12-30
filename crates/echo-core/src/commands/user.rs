@@ -78,7 +78,9 @@ pub fn parse(yaml: &str) -> Result<Loaded, CommandError> {
 pub enum Reload {
     /// Same content, or no file: what was in force stays.
     Unchanged,
-    Loaded { refused: Vec<String> },
+    Loaded {
+        refused: Vec<String>,
+    },
     /// The last good commands stay.
     Broken(String),
 }

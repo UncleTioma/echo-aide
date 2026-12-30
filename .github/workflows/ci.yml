@@ -56,11 +56,8 @@ jobs:
           Write-Host $out
           if ($out -notmatch '^Echo \d+\.\d+\.\d+') { throw "unexpected --version output" }
 
-  # Does not block: the code was not written with rustfmt and differs in about a thousand places.
-  # Once it is formatted as a whole, remove continue-on-error.
   rustfmt:
     runs-on: windows-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

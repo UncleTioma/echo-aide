@@ -137,12 +137,32 @@ pub fn date_label(month: u16, day: u16, weekday: u16, uk: bool) -> String {
 /// `December 26` / `26 грудня`, the date face of the clock.
 pub fn long_date(month: u16, day: u16, uk: bool) -> String {
     const EN: [&str; 12] = [
-        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
         "December",
     ];
     const UK: [&str; 12] = [
-        "січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня",
-        "листопада", "грудня",
+        "січня",
+        "лютого",
+        "березня",
+        "квітня",
+        "травня",
+        "червня",
+        "липня",
+        "серпня",
+        "вересня",
+        "жовтня",
+        "листопада",
+        "грудня",
     ];
     let m = usize::from(month.clamp(1, 12) - 1);
     if uk {
@@ -606,10 +626,8 @@ mod tests {
     fn a_failed_price_is_asked_again_when_its_source_allows_and_the_rate_keeps_its_rhythm() {
         let needs = Needs::from_widgets(["crypto", "currency"].into_iter());
         let crypto = Needs { crypto: true, ..Needs::default() };
-        let failed = |secs| Readings {
-            crypto_failed: Some(Failed { retry_in: S(secs), offline: true }),
-            ..Readings::default()
-        };
+        let failed =
+            |secs| Readings { crypto_failed: Some(Failed { retry_in: S(secs), offline: true }), ..Readings::default() };
         let mut s = Schedule::default();
         assert_eq!(s.due_slow(needs, S(0)), needs);
         s.answered(needs, &failed(30), S(2));

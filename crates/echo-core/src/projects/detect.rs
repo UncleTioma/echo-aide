@@ -23,32 +23,19 @@ pub struct ProjectInfo {
 
 impl From<crate::catalog::ProjectInfo> for ProjectInfo {
     fn from(p: crate::catalog::ProjectInfo) -> Self {
-        Self {
-            name: p.name,
-            path: p.path,
-            project_type: p.project_type,
-            last_opened: None,
-        }
+        Self { name: p.name, path: p.path, project_type: p.project_type, last_opened: None }
     }
 }
 
 impl From<&ProjectInfo> for crate::slash::ProjectItem {
     fn from(p: &ProjectInfo) -> Self {
-        Self {
-            name: p.name.clone(),
-            path: p.path.clone(),
-            kind: p.project_type.clone(),
-        }
+        Self { name: p.name.clone(), path: p.path.clone(), kind: p.project_type.clone() }
     }
 }
 
 pub fn parse_project_roots(roots_str: &str) -> Vec<PathBuf> {
     let raw = if roots_str.trim().is_empty() { DEFAULT_PROJECT_ROOTS } else { roots_str };
-    raw.split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .collect()
+    raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(PathBuf::from).collect()
 }
 
 pub fn has_child_git_repo(dir: &Path) -> bool {
@@ -135,9 +122,7 @@ pub fn collect_ide_recent_projects(appdata_dir: Option<&Path>, user_home: Option
     let Some(appdata) = appdata_dir else {
         return Vec::new();
     };
-    let home_s = user_home
-        .map(|h| h.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let home_s = user_home.map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
 
     let mut folder_paths = Vec::new();
     let mut workspace_paths = Vec::new();
@@ -174,17 +159,9 @@ pub fn collect_ide_recent_projects(appdata_dir: Option<&Path>, user_home: Option
         if out.iter().any(|x| x.path.eq_ignore_ascii_case(&p)) {
             continue;
         }
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| p.clone());
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.clone());
         let project_type = detect_project_type(path);
-        out.push(ProjectInfo {
-            name,
-            path: p,
-            project_type,
-            last_opened: None,
-        });
+        out.push(ProjectInfo { name, path: p, project_type, last_opened: None });
     }
 
     for ws in workspace_paths {
@@ -192,26 +169,14 @@ pub fn collect_ide_recent_projects(appdata_dir: Option<&Path>, user_home: Option
         if !path.is_file() || out.iter().any(|x| x.path.eq_ignore_ascii_case(&ws)) {
             continue;
         }
-        let name = path
-            .file_stem()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| ws.clone());
-        out.push(ProjectInfo {
-            name,
-            path: ws,
-            project_type: "Workspace".to_string(),
-            last_opened: None,
-        });
+        let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| ws.clone());
+        out.push(ProjectInfo { name, path: ws, project_type: "Workspace".to_string(), last_opened: None });
     }
 
     out
 }
 
-pub fn scan_all_projects(
-    roots: &[PathBuf],
-    appdata_dir: Option<&Path>,
-    user_home: Option<&Path>,
-) -> Vec<ProjectInfo> {
+pub fn scan_all_projects(roots: &[PathBuf], appdata_dir: Option<&Path>, user_home: Option<&Path>) -> Vec<ProjectInfo> {
     let mut out = scan_projects(roots);
     for recent in collect_ide_recent_projects(appdata_dir, user_home) {
         if !out.iter().any(|x| x.path.eq_ignore_ascii_case(&recent.path)) {
@@ -238,9 +203,7 @@ pub fn ides_from_catalog(entries: &[CatalogEntry]) -> Vec<IdeFound> {
             .unwrap_or_else(|| (entry.id.clone(), entry.name.clone()));
 
         if let Some(prev) = out.iter_mut().find(|i| i.slug.eq_ignore_ascii_case(&slug)) {
-            if path.to_ascii_lowercase().ends_with("64.exe")
-                && !prev.path.to_ascii_lowercase().ends_with("64.exe")
-            {
+            if path.to_ascii_lowercase().ends_with("64.exe") && !prev.path.to_ascii_lowercase().ends_with("64.exe") {
                 prev.path = path.to_string();
             }
             continue;
@@ -257,9 +220,8 @@ pub fn find_ide<'a>(ides: &'a [IdeFound], query: &str) -> Option<&'a IdeFound> {
     }
     let aliased = super::aliases::resolve_registry_app_alias(clean);
     for candidate in std::iter::once(clean).chain(aliased) {
-        if let Some(ide) = ides
-            .iter()
-            .find(|i| i.slug.eq_ignore_ascii_case(candidate) || i.name.eq_ignore_ascii_case(candidate))
+        if let Some(ide) =
+            ides.iter().find(|i| i.slug.eq_ignore_ascii_case(candidate) || i.name.eq_ignore_ascii_case(candidate))
         {
             return Some(ide);
         }

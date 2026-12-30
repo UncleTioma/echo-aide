@@ -1,7 +1,7 @@
 use super::drag::{plan, Held, Label, Plan, Track};
 use super::edit::{apply, length_from_drag, snap_length, Drop, EditMsg, EditState, Slot};
-use super::wheel::{turn, WheelGesture};
 use super::place::{layout_groups, place, screens, widget_width, Content, Part, APP_GAP, DIVIDER_GAP};
+use super::wheel::{turn, WheelGesture};
 use crate::music_player::{hides_idle, room, Room};
 use crate::settings::{import, BarEntry, BarLayout};
 
@@ -30,7 +30,8 @@ fn entry<'a>(l: &'a BarLayout, id: &str) -> &'a BarEntry {
     l.entries.iter().find(|e| e.id == id).unwrap()
 }
 
-const CONTENT: Content = Content { apps: 2, pinned_apps: 0, battery: true, ticker: 0.0, compact: false, editing: false, music: Room::Card };
+const CONTENT: Content =
+    Content { apps: 2, pinned_apps: 0, battery: true, ticker: 0.0, compact: false, editing: false, music: Room::Card };
 
 #[test]
 fn imported_old_layout_looks_the_same() {
@@ -305,7 +306,8 @@ fn divider_only_between_pinned_and_running() {
 fn battery_chip_uses_icon_width_and_details_keeps_148() {
     let chip = BarEntry { id: "battery".into(), r#type: "widget".into(), variant: "chip".into(), ..Default::default() };
     let default = BarEntry { id: "battery".into(), r#type: "widget".into(), ..Default::default() };
-    let details = BarEntry { id: "battery".into(), r#type: "widget".into(), variant: "details".into(), ..Default::default() };
+    let details =
+        BarEntry { id: "battery".into(), r#type: "widget".into(), variant: "details".into(), ..Default::default() };
     let icon_only = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
     let icon_w = widget_width(&icon_only, CONTENT);
     assert_eq!(widget_width(&chip, CONTENT), icon_w);

@@ -83,14 +83,7 @@ impl Default for SudokuState {
 impl SudokuState {
     pub fn new(difficulty: Difficulty, seed: u64) -> Self {
         let (puzzle, solution) = generate_puzzle(difficulty, seed);
-        let grid = puzzle
-            .iter()
-            .map(|&v| SudokuCell {
-                value: v,
-                fixed: v != 0,
-                notes: 0,
-            })
-            .collect();
+        let grid = puzzle.iter().map(|&v| SudokuCell { value: v, fixed: v != 0, notes: 0 }).collect();
         Self {
             grid,
             solution: solution.to_vec(),
@@ -234,9 +227,7 @@ impl SudokuState {
         let target = self
             .selected
             .filter(|&i| !self.grid[i].fixed && self.grid[i].value != self.solution[i])
-            .or_else(|| {
-                (0..81).find(|&i| !self.grid[i].fixed && self.grid[i].value != self.solution[i])
-            });
+            .or_else(|| (0..81).find(|&i| !self.grid[i].fixed && self.grid[i].value != self.solution[i]));
         let Some(idx) = target else {
             return false;
         };
@@ -357,11 +348,7 @@ struct SolverMasks {
 
 impl SolverMasks {
     fn from_board(board: &[u8; 81]) -> Option<Self> {
-        let mut m = Self {
-            rows: [0; 9],
-            cols: [0; 9],
-            boxes: [0; 9],
-        };
+        let mut m = Self { rows: [0; 9], cols: [0; 9], boxes: [0; 9] };
         for (idx, &val) in board.iter().enumerate() {
             if val == 0 {
                 continue;
@@ -494,11 +481,7 @@ fn count_dfs(board: &mut [u8; 81], masks: &mut SolverMasks, limit: usize, found:
 pub fn generate_puzzle(difficulty: Difficulty, seed: u64) -> ([u8; 81], [u8; 81]) {
     let mut rng = SplitMix64(seed ^ 0x517C_C1B7_2722_0A95);
     let mut solution = [0u8; 81];
-    let mut masks = SolverMasks {
-        rows: [0; 9],
-        cols: [0; 9],
-        boxes: [0; 9],
-    };
+    let mut masks = SolverMasks { rows: [0; 9], cols: [0; 9], boxes: [0; 9] };
     fill_board(&mut solution, &mut masks, &mut rng);
 
     let mut puzzle = solution;
@@ -539,10 +522,7 @@ mod tests {
             let (puzzle, solution) = generate_puzzle(*diff, seed);
             assert_eq!(count_solutions(&puzzle, 2), 1, "not unique for {diff}");
             let clues = puzzle.iter().filter(|&&v| v != 0).count();
-            assert!(
-                clues >= diff.clues() && clues <= diff.clues() + 6,
-                "unexpected clues {clues} for {diff}"
-            );
+            assert!(clues >= diff.clues() && clues <= diff.clues() + 6, "unexpected clues {clues} for {diff}");
             for idx in 0..81 {
                 assert!((1..=9).contains(&solution[idx]));
                 if puzzle[idx] != 0 {
@@ -586,10 +566,8 @@ mod tests {
         let mut s = SudokuState::new(Difficulty::Easy, 9);
         let empty = (0..81).find(|&i| !s.grid[i].fixed).expect("empty cell");
         let sol = s.solution[empty];
-        let peer_in_row = (0..9)
-            .map(|c| (empty / 9) * 9 + c)
-            .find(|&i| i != empty && !s.grid[i].fixed)
-            .expect("peer cell");
+        let peer_in_row =
+            (0..9).map(|c| (empty / 9) * 9 + c).find(|&i| i != empty && !s.grid[i].fixed).expect("peer cell");
 
         s.select(peer_in_row);
         s.toggle_notes();

@@ -22,7 +22,9 @@ pub use choice::{
 };
 pub use parakeet::{clean_parakeet_output, ParakeetCliStt};
 pub use primer::{load_primer, load_primer_with, trim_to_speech};
-pub use process::{CancelOnDrop, CancelToken, ProcessOutput, ProcessRunner, ProcessSpec, SystemProcessRunner, DEFAULT_STT_TIMEOUT};
+pub use process::{
+    CancelOnDrop, CancelToken, ProcessOutput, ProcessRunner, ProcessSpec, SystemProcessRunner, DEFAULT_STT_TIMEOUT,
+};
 pub use whisper::{clean_whisper_output, WhisperCliStt};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);

@@ -144,9 +144,8 @@ fn after_quitting_the_next_click_resumes_the_part_file() {
     let begin = |downloads: &Downloads| {
         let jobs = vec![job.clone()];
         let staging = dir.clone();
-        downloads.start(Kind::LocalModel, "k".into(), |previous| {
-            Fetch::spawn(Item::LlamaModel, staging, jobs, previous)
-        })
+        downloads
+            .start(Kind::LocalModel, "k".into(), |previous| Fetch::spawn(Item::LlamaModel, staging, jobs, previous))
     };
     let downloads = Downloads::default();
     begin(&downloads);

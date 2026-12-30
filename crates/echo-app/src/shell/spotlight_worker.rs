@@ -81,19 +81,11 @@ fn load_icons(
 
 pub enum ExecOutcome {
     Close,
-    Widget {
-        prompt: String,
-        widget: Box<Widget>,
-        effect: Option<Effect>,
-        settings_changed: bool,
-    },
+    Widget { prompt: String, widget: Box<Widget>, effect: Option<Effect>, settings_changed: bool },
     Ask(String),
     ChatCommand(String),
     OpenSettings,
-    Record {
-        action: RecordAction,
-        arg: String,
-    },
+    Record { action: RecordAction, arg: String },
 }
 
 pub struct Worker {
@@ -116,10 +108,7 @@ impl Worker {
     }
 
     /// `roots` are the folders searched for files, asked for with the first such search.
-    pub(super) fn searching(
-        dir: &Path,
-        roots: impl Fn() -> Vec<PathBuf> + Send + 'static,
-    ) -> std::io::Result<Self> {
+    pub(super) fn searching(dir: &Path, roots: impl Fn() -> Vec<PathBuf> + Send + 'static) -> std::io::Result<Self> {
         let (tx, requests) = mpsc::channel();
         let (replies, rx) = mpsc::channel();
         let (outcomes_tx, outcomes) = mpsc::channel();
@@ -179,15 +168,16 @@ impl Worker {
                         aliases.load();
                         let workflows = slash_exec::all_workflows(&dir, &aliases);
                         // Asked every time: the language can change while the worker lives.
-                        let mut rows =
-                            spotlight::search_with_workflows(&query, catalog, aliases.list(), &workflows, language_code());
+                        let mut rows = spotlight::search_with_workflows(
+                            &query,
+                            catalog,
+                            aliases.list(),
+                            &workflows,
+                            language_code(),
+                        );
                         if query.trim().chars().count() >= 2 && !query.starts_with('/') {
                             let service = files.get_or_insert_with(|| {
-                                FileIndexService::new(
-                                    dir.join("files.idx"),
-                                    roots(),
-                                    Vec::new(),
-                                )
+                                FileIndexService::new(dir.join("files.idx"), roots(), Vec::new())
                             });
                             if let Some(found) = service.search(&[query.trim()]) {
                                 let found = found.into_iter().take(8).map(|f| file_row(f.name, f.path, f.is_dir));
@@ -348,12 +338,9 @@ fn run_slash_outcome(
         }
     };
     match slash_exec::execute_action(action, trimmed, Surface::Spotlight, dir, entries, aliases, admin) {
-        ActionExec::Widget { widget, effect, settings_changed } => ExecOutcome::Widget {
-            prompt: trimmed.to_string(),
-            widget,
-            effect,
-            settings_changed,
-        },
+        ActionExec::Widget { widget, effect, settings_changed } => {
+            ExecOutcome::Widget { prompt: trimmed.to_string(), widget, effect, settings_changed }
+        }
         ActionExec::Performed => ExecOutcome::Close,
         ActionExec::OpenSettings => ExecOutcome::OpenSettings,
         ActionExec::Record { action, arg } => ExecOutcome::Record { action, arg },
@@ -479,7 +466,10 @@ mod icon_tests {
         let (mut memory, mut shown) = (Memory::default(), Vec::new());
         let load = |icon: &RowIcon| if *icon == RowIcon::Type(".1".into()) { None } else { some(icon) };
         assert!(load_icons(kinds(3), &mut memory, load, || None, |i| shown.extend(i)).is_none());
-        assert_eq!(shown.iter().map(|(i, _)| i.clone()).collect::<Vec<_>>(), [kinds(1), kinds(3)[2..].to_vec()].concat());
+        assert_eq!(
+            shown.iter().map(|(i, _)| i.clone()).collect::<Vec<_>>(),
+            [kinds(1), kinds(3)[2..].to_vec()].concat()
+        );
     }
 
     /// The whole way: rows first, then icons of the real worker for a file every Windows has.

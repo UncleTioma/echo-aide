@@ -1,6 +1,6 @@
 use super::{
-    ActionResult, BrainResponse, BrainRouter, CoreCommandDispatcher, LlmClient, RawAttachment, RouteKind,
-    RouterError, SlashExecutor, WidgetPayload,
+    ActionResult, BrainResponse, BrainRouter, CoreCommandDispatcher, LlmClient, RawAttachment, RouteKind, RouterError,
+    SlashExecutor, WidgetPayload,
 };
 use crate::http::CancelToken;
 use crate::providers::ProviderError;
@@ -198,16 +198,8 @@ fn router_resolve_and_execute() {
         vec![
             CatalogApp { slug: "telegram".into(), name: "Telegram Desktop".into(), aliases: vec![] },
             CatalogApp { slug: "steam".into(), name: "Steam".into(), aliases: vec![] },
-            CatalogApp {
-                slug: "sid-meiers-civilization-v".into(),
-                name: "Civilization V".into(),
-                aliases: vec![],
-            },
-            CatalogApp {
-                slug: "sid-meiers-civilization-vii".into(),
-                name: "Civilization VII".into(),
-                aliases: vec![],
-            },
+            CatalogApp { slug: "sid-meiers-civilization-v".into(), name: "Civilization V".into(), aliases: vec![] },
+            CatalogApp { slug: "sid-meiers-civilization-vii".into(), name: "Civilization VII".into(), aliases: vec![] },
         ],
         vec![CatalogFlow { alias: "work".into(), name: "Робочий день".into() }],
     );
@@ -286,11 +278,8 @@ fn router_document_analysis_bypasses_resolve_and_catalog() {
         ..Default::default()
     });
     let slash = Arc::new(StubSlashExecutor::default());
-    let cat = Catalog::new(
-        1,
-        vec![CatalogApp { slug: "browser".into(), name: "Browser".into(), aliases: vec![] }],
-        vec![],
-    );
+    let cat =
+        Catalog::new(1, vec![CatalogApp { slug: "browser".into(), name: "Browser".into(), aliases: vec![] }], vec![]);
     let router = BrainRouter::new(Some(mock_llm), None, None);
     router.set_catalog(Arc::new(move || Some(cat.clone())));
     router.set_slash_runner(slash.clone());
@@ -319,15 +308,31 @@ fn router_local_simple_answers_all_branches() {
         router.set_local_answers(local.clone(), Arc::new(|| true), Arc::new(|| true));
         let history = vec![
             ChatMessage { role: "user".into(), content: "1".into(), ..Default::default() },
-            ChatMessage { role: "assistant".into(), kind: "text".into(), content: "2".into(), answered_by: "local".into(), ..Default::default() },
+            ChatMessage {
+                role: "assistant".into(),
+                kind: "text".into(),
+                content: "2".into(),
+                answered_by: "local".into(),
+                ..Default::default()
+            },
             ChatMessage { role: "user".into(), content: "3".into(), ..Default::default() },
-            ChatMessage { role: "assistant".into(), kind: "text".into(), content: "4".into(), answered_by: "local".into(), ..Default::default() },
+            ChatMessage {
+                role: "assistant".into(),
+                kind: "text".into(),
+                content: "4".into(),
+                answered_by: "local".into(),
+                ..Default::default()
+            },
             ChatMessage { role: "user".into(), content: "5".into(), ..Default::default() },
-            ChatMessage { role: "assistant".into(), kind: "text".into(), content: "6".into(), answered_by: "local".into(), ..Default::default() },
+            ChatMessage {
+                role: "assistant".into(),
+                kind: "text".into(),
+                content: "6".into(),
+                answered_by: "local".into(),
+                ..Default::default()
+            },
         ];
-        let res = router
-            .process_input_with_history(&history, "Скільки днів у лютому?", false, &cancel)
-            .unwrap();
+        let res = router.process_input_with_history(&history, "Скільки днів у лютому?", false, &cancel).unwrap();
         assert_eq!((local.call_count(), primary.call_count()), (1, 0));
         let last_hist = local.last_history.lock().unwrap();
         assert_eq!(last_hist.len(), 6);
@@ -350,7 +355,10 @@ fn router_local_simple_answers_all_branches() {
 
     {
         let primary = MockLlm::ok(BrainResponse { text_response: "Primary clean".into(), ..Default::default() });
-        let local = MockLlm::ok(BrainResponse { text_response: "Я не знаю. Я не знаю. Я не знаю.".into(), ..Default::default() });
+        let local = MockLlm::ok(BrainResponse {
+            text_response: "Я не знаю. Я не знаю. Я не знаю.".into(),
+            ..Default::default()
+        });
         let router = BrainRouter::new(Some(primary.clone()), None, None);
         router.set_local_answers(local.clone(), Arc::new(|| true), Arc::new(|| true));
         let res = router.process_input("Скільки днів у лютому?", false, &cancel).unwrap();
@@ -425,7 +433,8 @@ fn router_text_action_interceptor_opens_browser() {
 
 #[test]
 fn router_answered_by_provider() {
-    let primary = MockLlm::ok(BrainResponse { text_response: "Відповідь Gemini.".into(), ..Default::default() });
+    let primary =
+        MockLlm::ok(BrainResponse { text_response: "Відповідь Gemini.".into(), ..Default::default() });
     let router = BrainRouter::new(Some(primary.clone()), None, None);
     router.set_primary_provider(Arc::new(|| "gemini".into()));
 
@@ -435,9 +444,7 @@ fn router_answered_by_provider() {
     assert!(primary.last_hints.lock().unwrap().is_empty());
 
     router.set_primary_provider(Arc::new(|| "chatgpt".into()));
-    let doc_res = router
-        .process_document_input_with_history(&[], "резюме", &[], &CancelToken::new())
-        .unwrap();
+    let doc_res = router.process_document_input_with_history(&[], "резюме", &[], &CancelToken::new()).unwrap();
     assert_eq!(doc_res.answered_by, "chatgpt");
 }
 

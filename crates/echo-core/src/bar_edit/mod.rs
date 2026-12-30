@@ -9,10 +9,10 @@ pub mod release;
 pub mod wheel;
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod group_tests;
 #[cfg(test)]
 mod history_tests;
 #[cfg(test)]
 mod release_tests;
+#[cfg(test)]
+mod tests;

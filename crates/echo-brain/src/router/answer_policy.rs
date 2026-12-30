@@ -6,12 +6,7 @@ pub fn is_document_prompt(prompt: &str) -> bool {
     trimmed.starts_with("[ІНСТРУКЦІЯ ДЛЯ АСИСТЕНТА:") || trimmed.contains("=== Документ:")
 }
 
-pub fn is_simple_question(
-    prompt: &str,
-    history: &[ChatMessage],
-    has_attachments: bool,
-    hints: &[String],
-) -> bool {
+pub fn is_simple_question(prompt: &str, history: &[ChatMessage], has_attachments: bool, hints: &[String]) -> bool {
     if has_attachments || !hints.is_empty() || is_document_prompt(prompt) {
         return false;
     }
@@ -55,12 +50,8 @@ pub fn is_simple_question(
 }
 
 pub fn is_follow_up_prompt(prompt: &str) -> bool {
-    let cleaned = prompt
-        .trim()
-        .trim_end_matches(['?', '!', '.', ',', ';', ':'])
-        .trim()
-        .to_lowercase()
-        .replace(['’', 'ʼ'], "'");
+    let cleaned =
+        prompt.trim().trim_end_matches(['?', '!', '.', ',', ';', ':']).trim().to_lowercase().replace(['’', 'ʼ'], "'");
     let fields: Vec<&str> = cleaned.split_whitespace().collect();
     if fields.is_empty() {
         return false;
@@ -122,9 +113,38 @@ pub fn is_follow_up_prompt(prompt: &str) -> bool {
     }
     if fields.len() <= 4 {
         const ANAPHORS: &[&str] = &[
-            "це", "цього", "цьому", "цим", "цією", "цей", "ця", "ці", "те", "того", "тому", "той",
-            "його", "її", "їх", "ньому", "ній", "них", "таке", "такий", "така", "такі", "там", "тут",
-            "it", "this", "that", "they", "them", "its", "there", "here",
+            "це",
+            "цього",
+            "цьому",
+            "цим",
+            "цією",
+            "цей",
+            "ця",
+            "ці",
+            "те",
+            "того",
+            "тому",
+            "той",
+            "його",
+            "її",
+            "їх",
+            "ньому",
+            "ній",
+            "них",
+            "таке",
+            "такий",
+            "така",
+            "такі",
+            "там",
+            "тут",
+            "it",
+            "this",
+            "that",
+            "they",
+            "them",
+            "its",
+            "there",
+            "here",
         ];
         for tok in fields {
             let clean_tok = tok.trim_matches([',', '.', '!', '?', ';', ':', '"', '\'', '`', '(', ')', '«', '»']);
@@ -216,9 +236,7 @@ fn word_spans(text: &str) -> Vec<WordSpan> {
 }
 
 fn push_word_span(slice: &str, end: usize, out: &mut Vec<WordSpan>) {
-    let norm = slice
-        .trim_matches(['.', ',', '!', '?', ';', ':', '(', ')', '"', '«', '»', '—', '–'])
-        .to_lowercase();
+    let norm = slice.trim_matches(['.', ',', '!', '?', ';', ':', '(', ')', '"', '«', '»', '—', '–']).to_lowercase();
     out.push(WordSpan { norm, end });
 }
 
@@ -251,9 +269,7 @@ pub fn trim_loop(text: &str) -> String {
         return text.to_string();
     };
     let end = words[start + size - 1].end;
-    let mut out = text[..end]
-        .trim_end_matches([' ', '\t', '\r', '\n', ',', ';', ':', '-', '—', '–'])
-        .to_string();
+    let mut out = text[..end].trim_end_matches([' ', '\t', '\r', '\n', ',', ';', ':', '-', '—', '–']).to_string();
     if !out.ends_with(['.', '!', '?']) {
         out.push('…');
     }

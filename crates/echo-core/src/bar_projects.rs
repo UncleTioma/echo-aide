@@ -181,9 +181,9 @@ impl ProjectsCard {
             y += h;
             at
         };
-        let roots = self.editing.then(|| {
-            block(LABEL_H + 6.0 + (self.roots.len() + 1) as f32 * (ROOT_ROW_H + ROOT_GAP) - ROOT_GAP)
-        });
+        let roots = self
+            .editing
+            .then(|| block(LABEL_H + 6.0 + (self.roots.len() + 1) as f32 * (ROOT_ROW_H + ROOT_GAP) - ROOT_GAP));
         let setup = self.needs_setup().then(|| {
             // Editors plus "Browse", three to a row.
             let rows = (self.ides.len() + 1).div_ceil(3) as f32;

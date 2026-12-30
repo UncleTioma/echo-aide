@@ -4,9 +4,9 @@ use std::any::Any;
 
 use super::CaptureSink;
 use crate::capture::session::{CaptureConfig, CaptureHandle};
-use crate::capture::CaptureEvent;
 use crate::capture::sys::qpc_now;
 use crate::capture::wasapi::CaptureKind;
+use crate::capture::CaptureEvent;
 
 /// Drops the first `skip` samples, so the listening cue from the speakers is not heard as speech.
 pub fn after_cue(mut sink: CaptureSink, skip: usize) -> CaptureSink {

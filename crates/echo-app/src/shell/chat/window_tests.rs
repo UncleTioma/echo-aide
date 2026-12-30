@@ -73,7 +73,8 @@ fn a_dragged_size_comes_back_and_others_are_not_kept() {
     };
     rig.chat.scale = 1.5;
     DRAG_ZONE.with(|z| z.set((RECT::default(), 1.5)));
-    resize(&rig, 1200, 900);
+    // The size has to fit a 1024x768 screen.
+    resize(&rig, 960, 720);
     assert_eq!(saved(&rig), (980, 700), "only the end of a drag saves");
     let send = |rig: &Rig, m: u32| unsafe {
         // SAFETY: a message without pointers we read, to our own window.
@@ -86,7 +87,7 @@ fn a_dragged_size_comes_back_and_others_are_not_kept() {
     send(&rig, WM_EXITSIZEMOVE);
     assert!(resized());
     rig.chat.save_size();
-    assert_eq!(saved(&rig), (800, 600));
+    assert_eq!(saved(&rig), (640, 480));
 }
 
 /// An open menu whose worker the test plays.

@@ -467,7 +467,8 @@ mod tests {
 
     #[test]
     fn forecast_url_adds_fahrenheit_only_when_requested() {
-        let coords = Coordinates { latitude: 49.8397, longitude: 24.0297, name: "Lviv".into(), country: "Ukraine".into() };
+        let coords =
+            Coordinates { latitude: 49.8397, longitude: 24.0297, name: "Lviv".into(), country: "Ukraine".into() };
         assert!(!forecast_url(FORECAST_URL, &coords, "celsius").contains("temperature_unit"));
         assert!(forecast_url(FORECAST_URL, &coords, "fahrenheit").ends_with("&temperature_unit=fahrenheit"));
     }

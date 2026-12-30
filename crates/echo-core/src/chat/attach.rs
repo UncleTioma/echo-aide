@@ -16,11 +16,7 @@ pub enum AttachmentKind {
 }
 
 pub fn attachment_kind(name: &str, mime_type: &str) -> AttachmentKind {
-    let ext = Path::new(name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
+    let ext = Path::new(name).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
     match ext.as_str() {
         "xlsx" | "csv" => AttachmentKind::Spreadsheet,
         "pptx" => AttachmentKind::Presentation,
@@ -133,18 +129,8 @@ pub const EXAMPLE_PROMPTS: [ExamplePrompt; 12] = [
         icon: PromptIcon::Calc,
         color: 0x34d399,
     },
-    ExamplePrompt {
-        label_key: "Open browser",
-        prompt_key: "/browser",
-        icon: PromptIcon::Globe,
-        color: 0x38bdf8,
-    },
-    ExamplePrompt {
-        label_key: "Windows Terminal",
-        prompt_key: "/wt",
-        icon: PromptIcon::Terminal,
-        color: 0xc084fc,
-    },
+    ExamplePrompt { label_key: "Open browser", prompt_key: "/browser", icon: PromptIcon::Globe, color: 0x38bdf8 },
+    ExamplePrompt { label_key: "Windows Terminal", prompt_key: "/wt", icon: PromptIcon::Terminal, color: 0xc084fc },
     ExamplePrompt {
         label_key: "Ping google.com",
         prompt_key: "/ping google.com",

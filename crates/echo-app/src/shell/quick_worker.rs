@@ -177,11 +177,8 @@ impl QuickWorker {
                 }
                 let state = backend.read();
                 let now = Instant::now();
-                let due_follow = if check_follow || follow.as_ref().is_some_and(|f| f.at <= now) {
-                    follow.take()
-                } else {
-                    None
-                };
+                let due_follow =
+                    if check_follow || follow.as_ref().is_some_and(|f| f.at <= now) { follow.take() } else { None };
                 if let Some(mut active) = due_follow {
                     match active.let_go.look(&state, now) {
                         FollowOutcome::Keep => {

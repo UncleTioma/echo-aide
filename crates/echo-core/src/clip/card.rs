@@ -69,7 +69,16 @@ pub fn is_screenshot(exe: &str, key_ago: Option<i64>) -> bool {
 pub fn is_screenshot_program(exe: &str) -> bool {
     matches!(
         exe,
-        "snippingtool" | "screenclippinghost" | "screensketch" | "sharex" | "greenshot" | "lightshot" | "flameshot" | "picpick" | "snagit32" | "snagiteditor"
+        "snippingtool"
+            | "screenclippinghost"
+            | "screensketch"
+            | "sharex"
+            | "greenshot"
+            | "lightshot"
+            | "flameshot"
+            | "picpick"
+            | "snagit32"
+            | "snagiteditor"
     )
 }
 
@@ -84,9 +93,12 @@ pub fn alike(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() || a.is_empty() {
         return false;
     }
-    let same = a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).filter(|(a, b)| {
-        a.iter().zip(b.iter()).all(|(a, b)| a.abs_diff(*b) <= 12)
-    });
+    let same = a
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<4>().0)
+        .filter(|(a, b)| a.iter().zip(b.iter()).all(|(a, b)| a.abs_diff(*b) <= 12));
     same.count() * 8 >= a.len()
 }
 
@@ -151,7 +163,11 @@ impl Cards {
         let fly = facts.seen && facts.motion && !edited;
         let from = if fly { now + FLIGHT } else { now };
         self.card = Some(Card { shelf, id, what, from, until: from + what.stays(), held: false });
-        if fly { Arrival::Fly } else { Arrival::Show }
+        if fly {
+            Arrival::Fly
+        } else {
+            Arrival::Show
+        }
     }
 
     /// The card, once it landed.
@@ -230,12 +246,16 @@ mod tests {
     #[test]
     fn other_things_on_the_pill_win() {
         let mut c = Cards::default();
-        for facts in [Facts { taken: true, ..FREE }, Facts { fullscreen: true, ..FREE }, Facts { show: Show::Off, ..FREE }] {
+        for facts in
+            [Facts { taken: true, ..FREE }, Facts { fullscreen: true, ..FREE }, Facts { show: Show::Off, ..FREE }]
+        {
             assert_eq!(c.arrive(false, 1, What::Files, false, facts, s(1.0)), Arrival::Nothing);
             assert!(c.current().is_none());
             c = Cards::default();
         }
-        for (what, arrival) in [(What::Text, Arrival::Nothing), (What::Picture, Arrival::Nothing), (What::Files, Arrival::Fly)] {
+        for (what, arrival) in
+            [(What::Text, Arrival::Nothing), (What::Picture, Arrival::Nothing), (What::Files, Arrival::Fly)]
+        {
             let facts = Facts { show: Show::Files, ..FREE };
             assert_eq!(Cards::default().arrive(false, 1, what, false, facts, s(1.0)), arrival, "{what:?}");
         }

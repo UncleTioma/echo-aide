@@ -13,7 +13,9 @@ mod tests_policy;
 #[cfg(test)]
 mod tests_qa;
 
-pub use executors::{action_result_from_slash, widget_type_for_command, CoreCommandDispatcher, CoreSlashExecutor, EventSink};
+pub use executors::{
+    action_result_from_slash, widget_type_for_command, CoreCommandDispatcher, CoreSlashExecutor, EventSink,
+};
 
 use crate::http::CancelToken;
 use crate::providers::ProviderError;
@@ -256,10 +258,7 @@ impl BrainRouter {
 
     fn emit_text_widget(&self, markdown: &str) {
         if let Some(emit) = &self.emit_event {
-            emit(
-                "widget:render",
-                &WidgetPayload { widget_type: "text".into(), data: json!({ "markdown": markdown }) },
-            );
+            emit("widget:render", &WidgetPayload { widget_type: "text".into(), data: json!({ "markdown": markdown }) });
         }
     }
 
@@ -300,12 +299,7 @@ impl BrainRouter {
             }
         }
 
-        let catalog = self
-            .catalog_fn
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|f| f());
+        let catalog = self.catalog_fn.read().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|f| f());
         let lang_code = match lang {
             Language::Uk => "uk",
             Language::En => "en",
@@ -436,13 +430,7 @@ impl BrainRouter {
             let Some(dispatcher) = &self.dispatcher else {
                 return Err(RouterError::NotConfigured("dispatcher not initialized".into()));
             };
-            let args = Value::Object(
-                action
-                    .args
-                    .iter()
-                    .map(|(k, v)| (k.clone(), Value::String(v.clone())))
-                    .collect(),
-            );
+            let args = Value::Object(action.args.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect());
             let action_res = dispatcher.dispatch(&action.dispatch, &args, lang)?;
             return Ok(RouteResult {
                 kind: RouteKind::Action,

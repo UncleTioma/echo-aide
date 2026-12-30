@@ -182,17 +182,9 @@ impl TimerEvent {
                 } else {
                     format!("{kind_label}: {}", t.title)
                 };
-                let title = tr(if t.is_remind {
-                    "Echo Aide: Reminder!"
-                } else {
-                    "Echo Aide: Timer finished!"
-                })
-                .to_string();
-                let body = if t.title.trim().is_empty() {
-                    tr("Time is up!").to_string()
-                } else {
-                    t.title.clone()
-                };
+                let title =
+                    tr(if t.is_remind { "Echo Aide: Reminder!" } else { "Echo Aide: Timer finished!" }).to_string();
+                let body = if t.title.trim().is_empty() { tr("Time is up!").to_string() } else { t.title.clone() };
                 TimerNotice { pill, title, body, is_remind: t.is_remind }
             }
             TimerEvent::PomodoroPhase { to, .. } => {

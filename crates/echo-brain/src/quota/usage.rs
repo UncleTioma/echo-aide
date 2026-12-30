@@ -249,11 +249,7 @@ impl UsageTracker {
         if let Some(max_tok) = limits.tokens_per_day {
             let used = usage.total_tokens_today();
             if max_tok > 0 && used >= max_tok {
-                return LimitStatus::DailyTokensExceeded {
-                    used,
-                    limit: max_tok,
-                    resets_at_unix: usage.resets_at_unix,
-                };
+                return LimitStatus::DailyTokensExceeded { used, limit: max_tok, resets_at_unix: usage.resets_at_unix };
             }
         }
         LimitStatus::Allowed

@@ -7,6 +7,8 @@ use echo_core::bar_edit::{
     release::{self, Release},
     wheel::{self, WheelGesture},
 };
+use echo_core::bar_focus::{popup_closes, FocusLoss, Front, Hold, Raise};
+use echo_core::bar_mode::{area_with_strip, input_region, thickness_px, BarMode, Phase, Visibility};
 use echo_core::screen_side::Align;
 use echo_core::screen_side::{
     bar_strip, edge_thread, screen_side, AutoHide, Dock, EdgeReveal, Rect, Side, SideInput, StripSpec, WindowKind,
@@ -16,8 +18,6 @@ use echo_gfx::windows::Foundation::TimeSpan;
 use echo_gfx::windows::UI::Composition::{CompositionBrush, SpriteVisual, Visual};
 use echo_gfx::{Gfx, Surface, WindowTarget};
 use echo_motion::bar::{BarMotion, BarMotionPrefs};
-use echo_core::bar_focus::{popup_closes, FocusLoss, Front, Hold, Raise};
-use echo_core::bar_mode::{area_with_strip, input_region, thickness_px, BarMode, Phase, Visibility};
 use echo_platform::appbar::AppBar;
 use echo_platform::monitors::Monitor;
 use echo_platform::overlay::Overlay;
@@ -26,24 +26,27 @@ use echo_platform::{info, warn};
 use echo_ui::{Button, Event, Hit, Input, Key, KeyPress, Mods, Point, Session, Theme, Topics, Ui};
 use windows_numerics::{Vector2, Vector3};
 
-use super::canvas::MeasuredCanvas;
-use super::damage::Drawn;
-use super::perf;
-use super::config::BarConfig;
-use super::motion_layers::{self, BarLayers};
-use super::geometry::{self, px};
-use super::bar_slide::{self, SLIDE};
-use super::page_layer::{self, PageLayer, PagerLook};
-use super::scroll_layer::{self, ScrollLayer};
-use super::app_buttons::{popup_button, AppPointer};
-use echo_core::bar_tooltip;
-use echo_core::bar_actions::{seek_drag, MediaCommand, SeekInput, SeekLine, SeekStep};
 use super::actions_view::ActionMsg;
-use super::clip::{flight::Flight, pill::{BarCard, CardMsg}};
+use super::app_buttons::{popup_button, AppPointer};
+use super::bar_slide::{self, SLIDE};
+use super::canvas::MeasuredCanvas;
+use super::clip::{
+    flight::Flight,
+    pill::{BarCard, CardMsg},
+};
+use super::config::BarConfig;
+use super::damage::Drawn;
+use super::geometry::{self, px};
+use super::motion_layers::{self, BarLayers};
+use super::page_layer::{self, PageLayer, PagerLook};
+use super::perf;
 use super::popups::{tooltip::Bubble, PlayerMsg};
+use super::scroll_layer::{self, ScrollLayer};
 use super::view::{self, BarData, Msg, PanelKind};
+use echo_core::bar_actions::{seek_drag, MediaCommand, SeekInput, SeekLine, SeekStep};
 use echo_core::bar_apps::{self, HoverChange, Over};
 use echo_core::bar_menu::MenuOf;
+use echo_core::bar_tooltip;
 
 pub const CLOCK: Topics = Topics::bit(0);
 pub const PANEL: Topics = Topics::bit(1);
@@ -212,7 +215,12 @@ impl Island {
     }
 
     /// Runs the view and draws only if the picture differs from the one on screen.
-    fn paint(&mut self, cx: &mut Context<'_>, scale: f32, mut view: impl FnMut(&mut Ui<'_, Msg>, &mut BarData) -> bool) -> Result<()> {
+    fn paint(
+        &mut self,
+        cx: &mut Context<'_>,
+        scale: f32,
+        mut view: impl FnMut(&mut Ui<'_, Msg>, &mut BarData) -> bool,
+    ) -> Result<()> {
         if !self.shown || self.rect.is_empty() {
             return Ok(());
         }
@@ -402,7 +410,6 @@ impl Island {
             })
             .collect()
     }
-
 }
 
 pub struct Screen {
@@ -703,7 +710,10 @@ impl Screen {
             return None;
         }
         // Another screen of the bar.
-        let seen = r.left >= card.left - 1 && r.right <= card.right + 1 && r.top >= card.top - 1 && r.bottom <= card.bottom + 1;
+        let seen = r.left >= card.left - 1
+            && r.right <= card.right + 1
+            && r.top >= card.top - 1
+            && r.bottom <= card.bottom + 1;
         (self.bar.shown && seen).then_some((r, self.config.dock))
     }
 
@@ -744,7 +754,10 @@ impl Screen {
         if !Rect::new(0, 0, origin.width(), origin.height()).contains(from.0, from.1) {
             return false;
         }
-        let to = ((pill.left + pill.right) as f32 / 2.0 - origin.left as f32, (pill.top + pill.bottom) as f32 / 2.0 - origin.top as f32);
+        let to = (
+            (pill.left + pill.right) as f32 / 2.0 - origin.left as f32,
+            (pill.top + pill.bottom) as f32 / 2.0 - origin.top as f32,
+        );
         let from = (from.0 as f32, from.1 as f32);
         match Flight::start(gfx, self._target.root(), card, (theme, self.scale()), from, to) {
             Ok(flight) => self.flight = Some(flight),
@@ -881,7 +894,9 @@ impl Screen {
     pub fn poll_hover(&mut self, now_ms: u32, data: &BarData) -> Topics {
         match self.apps.poll(u64::from(now_ms)) {
             // Only resting on an icon must not take a running test off the screen, and so end it.
-            Some(HoverChange::Open(i)) if !self.editing && !self.works(false) && data.apps.get(i).is_some_and(|a| !a.windows.is_empty()) => {
+            Some(HoverChange::Open(i))
+                if !self.editing && !self.works(false) && data.apps.get(i).is_some_and(|a| !a.windows.is_empty()) =>
+            {
                 self.apps.key = data.apps[i].key.clone();
                 self.open_panel(PanelKind::App(i));
                 PANEL
@@ -942,9 +957,8 @@ impl Screen {
         layers.pointer(&compositor, along)?;
         match kind {
             MouseKind::Down(MouseButton::Left) => {
-                let id = over.and_then(|(x, y)| {
-                    layers.icon_at((x - rect.left) as f32 / scale, (y - rect.top) as f32 / scale)
-                });
+                let id = over
+                    .and_then(|(x, y)| layers.icon_at((x - rect.left) as f32 / scale, (y - rect.top) as f32 / scale));
                 layers.press(&compositor, id, motion)
             }
             MouseKind::Up(MouseButton::Left) | MouseKind::Leave => layers.press(&compositor, None, motion),
@@ -1242,8 +1256,7 @@ impl Screen {
             return false;
         }
         let (lx, ly) = (x - self.monitor.rect.left, y - self.monitor.rect.top);
-        if (self.panel.shown && self.panel.rect.contains(lx, ly))
-            || (self.bar.shown && self.bar.rect.contains(lx, ly))
+        if (self.panel.shown && self.panel.rect.contains(lx, ly)) || (self.bar.shown && self.bar.rect.contains(lx, ly))
         {
             return false;
         }
@@ -1406,7 +1419,8 @@ impl Screen {
         let from = self.position();
         self.page = page;
         // A widget being dragged stays under the pointer only if the screen changes at once.
-        let dragging = self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Group(_)));
+        let dragging =
+            self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Group(_)));
         let still = echo_gfx::motion_prefs().reduced || dragging;
         self.slide = (!still).then_some(Slide { from, since: None });
     }
@@ -1605,7 +1619,7 @@ impl Screen {
                 self.press = what.map(|what| Press { what, start: along, moved: false, aim: None, grab, length });
             }
             MouseKind::Up(MouseButton::Left) => {
-                        self.edge = None;
+                self.edge = None;
                 let Some(press) = self.press.take().filter(|p| p.moved) else { return Topics::NONE };
                 match press.what {
                     Held::Widget(_) | Held::Group(_) => {
@@ -1614,7 +1628,8 @@ impl Screen {
                             Held::Group(members) => (members[0].clone(), true),
                             Held::Handle(_) => return Topics::NONE,
                         };
-                        let drop = |id, to| Msg::Edit(if group { EditMsg::DropGroup(id, to) } else { EditMsg::Drop(id, to) });
+                        let drop =
+                            |id, to| Msg::Edit(if group { EditMsg::DropGroup(id, to) } else { EditMsg::Drop(id, to) });
                         let msg = match self.release_at(x, y, card.as_ref(), &press.what) {
                             Release::Screen(i) => drop(id, Some(Drop::Screen(i))),
                             Release::Remove if group => Msg::Edit(EditMsg::RemoveGroup(id)),
@@ -1703,11 +1718,9 @@ impl Screen {
         };
         let scale = self.scale();
         let under = under.and_then(|(h, island)| match h.action {
-            Some(Msg::Action(ActionMsg::SeekLine(duration_ms))) => Some(SeekLine {
-                left: island.left as f32 + h.rect.x * scale,
-                width: h.rect.w * scale,
-                duration_ms,
-            }),
+            Some(Msg::Action(ActionMsg::SeekLine(duration_ms))) => {
+                Some(SeekLine { left: island.left as f32 + h.rect.x * scale, width: h.rect.w * scale, duration_ms })
+            }
             _ => None,
         });
         let msg = match seek_drag(&mut self.seek, input, under, x as f32) {
@@ -1777,7 +1790,7 @@ impl Screen {
         let at_click = matches!(self.panel_kind, PanelKind::SystemLoad | PanelKind::Network)
             || (self.panel_kind == PanelKind::Quick && self.radio_page.is_some());
         let anchor = if at_click && self.menu_anchor.is_some() {
-            self.menu_anchor.map(|(x,y)| (origin.left+x,origin.top+y))
+            self.menu_anchor.map(|(x, y)| (origin.left + x, origin.top + y))
         } else if let PanelKind::BarMenu(of, update) = self.panel_kind {
             // As the old bar: the menu's left edge is 16 px left of the click.
             let right = if self.bar.vertical { 0 } else { px(view::bar_menu_size(of, update).0 / 2 - 16, dpi) };
@@ -1797,7 +1810,11 @@ impl Screen {
                     None if self.panel_kind == PanelKind::Update => {
                         matches!(h.action, Some(Msg::Open(PanelKind::Echo) | Msg::Card(CardMsg::Open)))
                     }
-                    None => h.action == Some(Msg::Open(self.panel_kind)) || (self.panel_kind == PanelKind::Quick && self.radio_page.is_some_and(|v| h.action == Some(Msg::RadioPage(v)))),
+                    None => {
+                        h.action == Some(Msg::Open(self.panel_kind))
+                            || (self.panel_kind == PanelKind::Quick
+                                && self.radio_page.is_some_and(|v| h.action == Some(Msg::RadioPage(v))))
+                    }
                 })
                 .map(|h| h.rect.center())
                 .map(|p| (card.left + (p.x * self.scale()) as i32, card.top + (p.y * self.scale()) as i32))
@@ -1805,9 +1822,12 @@ impl Screen {
         .unwrap_or(((card.left + card.right) / 2, (card.top + card.bottom) / 2));
         let dips = |v: i32| (v as f32 / self.scale()) as i32;
         let dip = match self.panel_kind {
-            PanelKind::Card | PanelKind::Quick | PanelKind::Keyboard | PanelKind::Tray | PanelKind::App(_) | PanelKind::AppMenu(_) => {
-                self.popup_dip
-            }
+            PanelKind::Card
+            | PanelKind::Quick
+            | PanelKind::Keyboard
+            | PanelKind::Tray
+            | PanelKind::App(_)
+            | PanelKind::AppMenu(_) => self.popup_dip,
             PanelKind::Gallery => {
                 let (w, h) = super::gallery_view::SIZE_DIP;
                 (w.min(dips(area.width()) - 16), h.min(dips(area.height()) - 72))
@@ -1914,7 +1934,8 @@ impl Screen {
                 let at = (self.pointer_at.0 as f32, self.pointer_at.1 as f32);
                 let area = (0.0, 0.0, self.monitor.rect.width() as f32, self.monitor.rect.height() as f32);
                 let top = self.config.dock == Dock::Top;
-                self.tip.show(gfx, root, (theme.kind, scale), text, |size| bar_tooltip::place(at, size, area, top, scale))
+                self.tip
+                    .show(gfx, root, (theme.kind, scale), text, |size| bar_tooltip::place(at, size, area, top, scale))
             }
             None => self.tip.hide(root),
         };
@@ -2206,7 +2227,8 @@ impl Screen {
         let too_soon = matches!(kind, MouseKind::Down(MouseButton::Left))
             && target == Some(IslandKind::Panel)
             && self.panel.pager.as_ref().is_some_and(|layer| {
-                let at = Point::new((x - self.panel.rect.left) as f32 / scale, (y - self.panel.rect.top) as f32 / scale);
+                let at =
+                    Point::new((x - self.panel.rect.left) as f32 / scale, (y - self.panel.rect.top) as f32 / scale);
                 layer.blocks(at)
             });
         for island in [&mut self.bar, &mut self.panel] {
@@ -2285,9 +2307,10 @@ impl Screen {
                     self.actions.push(Msg::PillClick(at.round() as i32));
                 }
                 Msg::RadioPage(view) => {
-                    self.panel_open = !self.panel_open || self.panel_kind != PanelKind::Quick || self.radio_page != Some(view);
+                    self.panel_open =
+                        !self.panel_open || self.panel_kind != PanelKind::Quick || self.radio_page != Some(view);
                     self.radio_page = Some(view);
-                    self.menu_anchor = Some((x,y));
+                    self.menu_anchor = Some((x, y));
                     self.panel_kind = PanelKind::Quick;
                     self.actions.push(Msg::RadioPage(view));
                     changed |= PANEL;
@@ -2327,7 +2350,8 @@ impl Screen {
                     }
                     changed |= PANEL;
                     // The list is read again each time it opens.
-                    let fresh = matches!(kind, PanelKind::Aliases | PanelKind::Quick | PanelKind::Tray) || super::popups::is_popup(kind);
+                    let fresh = matches!(kind, PanelKind::Aliases | PanelKind::Quick | PanelKind::Tray)
+                        || super::popups::is_popup(kind);
                     if fresh && self.panel_open {
                         self.actions.push(action);
                     }

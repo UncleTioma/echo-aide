@@ -1,10 +1,12 @@
-use std::sync::{Mutex, PoisonError};
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use echo_core::{
     i18n::{tr, tr_args},
     settings::Settings,
-    settings_form::{format_bytes_auto, AUTO_UPDATE_HINT, Context, Id, StorageSummary, UnusedStt, RETIRED_VOICES, TTS_VOICES},
+    settings_form::{
+        format_bytes_auto, Context, Id, StorageSummary, UnusedStt, AUTO_UPDATE_HINT, RETIRED_VOICES, TTS_VOICES,
+    },
     update::desk::{Status, Work},
 };
 use echo_ui::{Point, Rect, Role, TextAlign, Ui};
@@ -14,11 +16,11 @@ use echo_voice::{
 };
 
 use super::super::fetch::local_files;
-use super::super::{services, updater};
 use super::super::settings_look::{
-    aligned, button, button_a11y, hex, primary_button, put, style, style_of, tinted_button, toggle_switch,
-    wrap_lines, Look, Tone,
+    aligned, button, button_a11y, hex, primary_button, put, style, style_of, tinted_button, toggle_switch, wrap_lines,
+    Look, Tone,
 };
+use super::super::{services, updater};
 use super::sections::{draw_group, Advanced, RowSpec, PAD_X};
 use super::{ConfirmKind, Effect, SettingsPage};
 
@@ -147,7 +149,13 @@ impl SettingsPage {
                     delete_file = Some(st.unused_stt[idx].file.clone());
                 }
             } else {
-                put(ui, &self.storage_notice, Rect::new(area.x + PAD_X, area.y + 10.0, area.w - 2.0 * PAD_X, 16.0), style_of(12.0), k.indigo_soft);
+                put(
+                    ui,
+                    &self.storage_notice,
+                    Rect::new(area.x + PAD_X, area.y + 10.0, area.w - 2.0 * PAD_X, 16.0),
+                    style_of(12.0),
+                    k.indigo_soft,
+                );
             }
         });
         if let Some(file) = delete_file {
@@ -244,7 +252,14 @@ impl SettingsPage {
         }
     }
 
-    pub(super) fn confirm_modal<A: Clone>(&mut self, ui: &mut Ui<'_, A>, k: &Look, bounds: Rect, kind: ConfirmKind, noop: &A) {
+    pub(super) fn confirm_modal<A: Clone>(
+        &mut self,
+        ui: &mut Ui<'_, A>,
+        k: &Look,
+        bounds: Rect,
+        kind: ConfirmKind,
+        noop: &A,
+    ) {
         ui.modal(bounds, "settings-confirm-backdrop");
         ui.fill(bounds, 0.0, echo_ui::Color::hex(0x000000, 0.7));
         let w = 384.0f32.min(bounds.w - 32.0);
@@ -273,7 +288,14 @@ impl SettingsPage {
         };
         let l1 = wrap_lines(ui, &body1, w - 40.0, &style_of(12.0));
         let l2 = wrap_lines(ui, &body2, w - 40.0, &style_of(12.0));
-        let h = 20.0 + 24.0 + 10.0 + l1.len() as f32 * 16.0 + if l2.is_empty() { 0.0 } else { 8.0 + l2.len() as f32 * 16.0 } + 16.0 + 42.0 + 16.0;
+        let h = 20.0
+            + 24.0
+            + 10.0
+            + l1.len() as f32 * 16.0
+            + if l2.is_empty() { 0.0 } else { 8.0 + l2.len() as f32 * 16.0 }
+            + 16.0
+            + 42.0
+            + 16.0;
         let card = Rect::new(bounds.center().x - w / 2.0, bounds.center().y - h / 2.0, w, h);
         ui.fill(card, 12.0, k.panel);
         ui.stroke(card, 12.0, 1.0, if is_danger { k.danger.with_alpha(0.35) } else { k.line2 });
@@ -331,17 +353,16 @@ fn update_state(status: &Status, now: i64) -> (String, Tone) {
         (Work::CheckFailed(e), _) => with("Could not check for updates", e),
         (Work::NothingPublished, _) => (tr("There are no updates on the server yet").into(), Tone::Neutral),
         (Work::InstallFailed(e), Some(_)) => with("Update failed", e),
-        (Work::Downloading(p), _) => {
-            (tr_args("Downloading {percent}%", &[("percent", &p.to_string())]), Tone::Neutral)
-        }
+        (Work::Downloading(p), _) => (tr_args("Downloading {percent}%", &[("percent", &p.to_string())]), Tone::Neutral),
         (Work::Verifying, _) => (tr("Checking the file…").into(), Tone::Neutral),
         (Work::Waiting, _) => (tr("Waiting for the recording to end…").into(), Tone::Neutral),
         (Work::Restarting, _) => (tr("Restarting Echo…").into(), Tone::Neutral),
         (_, Some(m)) => (tr_args("Echo {version} is available", &[("version", &m.version)]), Tone::Warn),
         _ => match (&status.failed, status.checked_at) {
-            (Some(v), Some(_)) if status.skipped => {
-                (tr_args("Echo {version} did not start on this PC and is not offered", &[("version", v)]), Tone::Neutral)
-            }
+            (Some(v), Some(_)) if status.skipped => (
+                tr_args("Echo {version} did not start on this PC and is not offered", &[("version", v)]),
+                Tone::Neutral,
+            ),
             (_, Some(at)) => {
                 let tz = super::super::slash_exec::local_tz_offset_secs(now);
                 let when = checked_at(at + tz, now + tz);

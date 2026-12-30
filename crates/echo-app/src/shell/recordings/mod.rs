@@ -1,9 +1,9 @@
 //! The recordings panel of the chat window: list, stereo player, transcript, summary and spec.
 
 mod backend;
-pub(super) use backend::transcript_of;
 #[cfg(test)]
 pub(super) use backend::make_with;
+pub(super) use backend::transcript_of;
 pub mod calls;
 mod detail;
 mod edit;

@@ -61,19 +61,10 @@ pub const SYS_ACTION_PRESETS: [(&str, &str); 7] = [
     ("settings:bluetooth", "📶 Windows Settings: Bluetooth & devices"),
 ];
 
-pub const COMMAND_PRESETS: [&str; 5] = [
-    "docker compose up -d",
-    "docker compose down",
-    "git pull",
-    "npm run dev",
-    "make run",
-];
+pub const COMMAND_PRESETS: [&str; 5] =
+    ["docker compose up -d", "docker compose down", "git pull", "npm run dev", "make run"];
 
-pub const DEFAULT_IDES: [(&str, &str); 3] = [
-    ("antigravity", "Antigravity"),
-    ("code", "VS Code"),
-    ("cursor", "Cursor"),
-];
+pub const DEFAULT_IDES: [(&str, &str); 3] = [("antigravity", "Antigravity"), ("code", "VS Code"), ("cursor", "Cursor")];
 
 /// Preset icon ids and English labels (same order and ids as old `PRESET_ICONS`).
 pub const PRESET_ICONS: [(&str, &str); 38] = [
@@ -182,21 +173,12 @@ pub fn step_count_label_for_lang(count: usize, lang: Language) -> String {
     format!("{count} {unit}")
 }
 
-const PROTECTED_SYS_ACTIONS: &[&str] = &[
-    "shutdown",
-    "restart",
-    "logoff",
-    "signout",
-    "hibernate",
-    "sleep",
-    "empty_recycle_bin",
-];
+const PROTECTED_SYS_ACTIONS: &[&str] =
+    &["shutdown", "restart", "logoff", "signout", "hibernate", "sleep", "empty_recycle_bin"];
 
 static PROTECTED_CMD_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)\b(rm|rmdir|rd|del|erase|format|diskpart|shutdown|reg\s+delete|remove-item|mkfs|dd)\b|/s\s+/q|-rf",
-    )
-    .ok()
+    Regex::new(r"(?i)\b(rm|rmdir|rd|del|erase|format|diskpart|shutdown|reg\s+delete|remove-item|mkfs|dd)\b|/s\s+/q|-rf")
+        .ok()
 });
 
 /// Conservative preflight matching old `isProtectedWorkflow`.
@@ -293,16 +275,10 @@ impl StepDraft {
     }
 
     pub fn from_step(step: &WorkflowStep) -> Self {
-        let target = if step.kind == StepType::SysAction && step.target.trim().is_empty() {
-            "lock"
-        } else {
-            &step.target
-        };
-        let args = if step.kind == StepType::Project && step.args.trim().is_empty() {
-            "antigravity"
-        } else {
-            &step.args
-        };
+        let target =
+            if step.kind == StepType::SysAction && step.target.trim().is_empty() { "lock" } else { &step.target };
+        let args =
+            if step.kind == StepType::Project && step.args.trim().is_empty() { "antigravity" } else { &step.args };
         Self {
             kind: step.kind.clone(),
             target: TextBox::from_text(target),

@@ -1,5 +1,10 @@
 //! Carries out widget effects. Slow ones run on their own thread and report back through a channel.
 
+use crate::shell::{
+    bar_sources::crypto_wanted,
+    weather::forecast_key,
+    workflow_exec::{self, ExecEvent},
+};
 use echo_brain::{
     feeds::{
         cache::Feed,
@@ -22,11 +27,6 @@ use echo_core::{
         ProjectRow, RateRow, Rates, Update, Weather,
     },
     workflows::WorkflowService,
-};
-use crate::shell::{
-    bar_sources::crypto_wanted,
-    weather::forecast_key,
-    workflow_exec::{self, ExecEvent},
 };
 use echo_platform::{
     bar_metrics,
@@ -250,8 +250,8 @@ fn rates_for(
     };
     if crypto {
         let (symbols, quotes) = crypto_wanted(s, &from, &to);
-        let (coins, cached) = rates::crypto(feeds, &client, ends, &symbols, &quotes, false, &cancel)
-            .map_err(|f| text(f.error))?;
+        let (coins, cached) =
+            rates::crypto(feeds, &client, ends, &symbols, &quotes, false, &cancel).map_err(|f| text(f.error))?;
         if let Some(e) = &cached.failed {
             warn!("crypto rates: {e}");
         }
@@ -438,7 +438,14 @@ impl SystemBackend {
                         lang,
                     )?,
                 };
-                weather::fetch_forecast_with_units(&client, weather::FORECAST_URL, &coords, "today", lang, &s.weather_units)
+                weather::fetch_forecast_with_units(
+                    &client,
+                    weather::FORECAST_URL,
+                    &coords,
+                    "today",
+                    lang,
+                    &s.weather_units,
+                )
             })
             .map_err(|f| f.error.to_string())?;
         if let Some(e) = &got.failed {
@@ -490,7 +497,13 @@ impl SystemBackend {
             .collect()
     }
 
-    fn workflow(&self, alias: &str, abort: &AbortHandle, confirm_rx: Option<&Receiver<bool>>, emit: &dyn Fn(Update)) -> Result<String, String> {
+    fn workflow(
+        &self,
+        alias: &str,
+        abort: &AbortHandle,
+        confirm_rx: Option<&Receiver<bool>>,
+        emit: &dyn Fn(Update),
+    ) -> Result<String, String> {
         workflow_exec::run_alias_by_name(&self.dir, alias, abort, confirm_rx, &mut |ev| match ev {
             ExecEvent::Progress(p) => emit(Update::WorkflowProgress(p.text)),
             ExecEvent::Confirm(c) => emit(Update::WorkflowConfirm(c)),
@@ -583,7 +596,6 @@ impl Backend for SystemBackend {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

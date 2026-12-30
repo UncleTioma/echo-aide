@@ -11,8 +11,8 @@ use crate::theme::Theme;
 use crate::ui::Ui;
 
 pub use layout::MarkdownHit;
-pub use select::TextPos;
 pub use parse::{Block, Inline, InlineStyle, LinkRef, ListItem, TableAlign};
+pub use select::TextPos;
 
 use layout::LaidOut;
 use parse::TopBlock;
@@ -257,7 +257,10 @@ mod tests {
         c.ops.clear();
         md.paint(Point::new(0.0, 0.0), &mut c);
         assert!(c.ops.iter().any(|o| matches!(o, DrawOp::Math { text, .. } if text == "𝜋")));
-        assert!(c.ops.iter().any(|o| matches!(o, DrawOp::Text { text, style, .. } if text.contains("\\weird{x}") && style.mono)));
+        assert!(c
+            .ops
+            .iter()
+            .any(|o| matches!(o, DrawOp::Text { text, style, .. } if text.contains("\\weird{x}") && style.mono)));
         assert!(!c.ops.iter().any(|o| matches!(o, DrawOp::Text { text, .. } if text.contains('$'))));
     }
 
@@ -331,22 +334,23 @@ mod tests {
         draw(&mut s, Input::default());
         draw(&mut s, Input::at(link_center).press(Button::Left));
         let ev = draw(&mut s, Input::at(link_center).release(Button::Left));
-        assert!(ev.iter().any(|e| matches!(e, Event::Click { action: Some(Act::Open(u)), .. } if u == "https://echo.local")));
+        assert!(ev
+            .iter()
+            .any(|e| matches!(e, Event::Click { action: Some(Act::Open(u)), .. } if u == "https://echo.local")));
 
         draw(&mut s, Input::at(copy_center).press(Button::Left));
         let ev = draw(&mut s, Input::at(copy_center).release(Button::Left));
-        assert!(ev.iter().any(|e| matches!(e, Event::Click { action: Some(Act::Copy(code)), .. } if code == "print('hi')")));
+        assert!(ev
+            .iter()
+            .any(|e| matches!(e, Event::Click { action: Some(Act::Copy(code)), .. } if code == "print('hi')")));
     }
 
     #[test]
     fn all_themes_layout_and_paint_cleanly() {
-        let mut md = Markdown::parse("# Title\n\nParagraph with `code`, ~~strike~~, [link](https://x) and ![img](a.png)\n\n- [x] Done");
-        for theme in [
-            Theme::dark(),
-            Theme::light(),
-            Theme::midnight(),
-            Theme::high_contrast(HighContrast::black()),
-        ] {
+        let mut md = Markdown::parse(
+            "# Title\n\nParagraph with `code`, ~~strike~~, [link](https://x) and ![img](a.png)\n\n- [x] Done",
+        );
+        for theme in [Theme::dark(), Theme::light(), Theme::midnight(), Theme::high_contrast(HighContrast::black())] {
             let mut c = RecordingCanvas::new();
             let h = md.layout(280.0, &theme, &mut c);
             assert!(h > 0.0);

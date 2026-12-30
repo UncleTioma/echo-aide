@@ -112,7 +112,10 @@ pub enum Reply {
     Drag(Vec<(u16, Vec<u8>)>),
     Files(Vec<PathBuf>, Use),
     /// Entries whose files are not there, and how large the files of the others are.
-    Checked { missing: Vec<Spot>, sizes: Vec<(Spot, u64)> },
+    Checked {
+        missing: Vec<Spot>,
+        sizes: Vec<(Spot, u64)>,
+    },
     /// None of the files of what was asked for are there.
     Gone,
     ShelfFull,
@@ -124,7 +127,11 @@ pub enum Reply {
     /// Dropped data that is too large to copy or that its program did not deliver.
     DropFailed,
     /// Something new in the history. `edited`: it took the place of its earlier version.
-    Copied { id: u64, screenshot: bool, edited: bool },
+    Copied {
+        id: u64,
+        screenshot: bool,
+        edited: bool,
+    },
     /// Something was put on the shelf.
     Shelved(u64),
 }
@@ -460,7 +467,8 @@ impl Worker {
     fn earlier_version(&self, new: &Prepared, key_at: i64) -> Option<u64> {
         let Body::Image { width, height } = new.new.body else { return None };
         let old = lock(&self.lists).history.entries.first().cloned()?;
-        if old.hash == new.new.hash || !card::may_be_edited(&old, (width, height), &new.new.source, new.new.at, key_at) {
+        if old.hash == new.new.hash || !card::may_be_edited(&old, (width, height), &new.new.source, new.new.at, key_at)
+        {
             return None;
         }
         let pixels = |png: &[u8]| wic::decode_bytes(png, THUMB_PX).ok().map(|b| b.bgra);
@@ -660,7 +668,8 @@ impl Worker {
                 let Copied { content, source, exe, at, key_at } = *copied;
                 let screenshot = card::is_screenshot(&exe, (key_at > 0).then(|| at - key_at));
                 let prepared = prepare(content, source, at);
-                let older = card::is_screenshot_program(&exe).then(|| self.earlier_version(&prepared, key_at)).flatten();
+                let older =
+                    card::is_screenshot_program(&exe).then(|| self.earlier_version(&prepared, key_at)).flatten();
                 if let Some(id) = self.add(Which::History, prepared) {
                     let older = older.filter(|o| *o != id);
                     if let Some(older) = older {
@@ -838,7 +847,9 @@ impl Dropped {
 
 /// Whether an earlier run left anything to load, expire or delete.
 pub fn has_data(dir: &Path) -> bool {
-    let ours = |name: &str| ["clipboard", "shelf", "drag-tmp"].iter().any(|d| name == *d || name.starts_with(&format!("{d}-old-")));
+    let ours = |name: &str| {
+        ["clipboard", "shelf", "drag-tmp"].iter().any(|d| name == *d || name.starts_with(&format!("{d}-old-")))
+    };
     std::fs::read_dir(dir).into_iter().flatten().flatten().any(|f| f.file_name().to_str().is_some_and(ours))
 }
 
@@ -948,7 +959,9 @@ impl Service {
                 let found: Option<Vec<_>> = paths.iter().map(|p| std::fs::metadata(p).ok()).collect();
                 match found {
                     None => missing.push(spot),
-                    Some(all) if all.iter().all(|m| m.is_file()) => sizes.push((spot, all.iter().map(|m| m.len()).sum())),
+                    Some(all) if all.iter().all(|m| m.is_file()) => {
+                        sizes.push((spot, all.iter().map(|m| m.len()).sum()))
+                    }
                     Some(_) => {}
                 }
             }
@@ -1238,7 +1251,8 @@ mod tests {
     #[test]
     fn what_is_on_the_shelf_stays_whatever_happens_to_the_history() {
         let mut b = bench("shelf-stays");
-        let hashes = |b: &Bench, which| lock(&b.worker.lists).get(which).entries.iter().map(|e| e.hash).collect::<Vec<_>>();
+        let hashes =
+            |b: &Bench, which| lock(&b.worker.lists).get(which).entries.iter().map(|e| e.hash).collect::<Vec<_>>();
         b.copy(png(), 1_000);
         b.text("other");
         let picture = b.ids(Which::History)[1];
@@ -1302,7 +1316,9 @@ mod tests {
     fn lists_of_earlier_builds_open_as_they_are() {
         let dir = temp("earlier");
         let entry = |id: u64, text: &str, pinned| {
-            format!(r#"{{"id":{id},"body":{{"Text":{{"text":"{text}","more":false}}}},"hash":{id}77,"at":{id}000,"source":"Editor","pinned":{pinned},"bytes":4,"rich":false}}"#)
+            format!(
+                r#"{{"id":{id},"body":{{"Text":{{"text":"{text}","more":false}}}},"hash":{id}77,"at":{id}000,"source":"Editor","pinned":{pinned},"bytes":4,"rich":false}}"#
+            )
         };
         let list = |entries: &str| format!(r#"{{"version":1,"next_id":9,"entries":[{entries}]}}"#);
         for (name, json) in [

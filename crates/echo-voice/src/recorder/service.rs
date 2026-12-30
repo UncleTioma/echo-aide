@@ -123,19 +123,20 @@ impl RecorderService {
         #[cfg(not(windows))]
         let origin = 0_u64;
 
-        let cleanup_fail = |tracks: &mut HashMap<String, SourceRun>, chat_id: &str, err: RecorderError| -> RecorderError {
-            for trk in tracks.values_mut() {
-                trk.source.stop();
-                let _ = trk.writer.close();
-            }
-            if !chat_id.is_empty() {
-                if let Some(del) = &cfg.delete_chat {
-                    let _ = del(chat_id);
+        let cleanup_fail =
+            |tracks: &mut HashMap<String, SourceRun>, chat_id: &str, err: RecorderError| -> RecorderError {
+                for trk in tracks.values_mut() {
+                    trk.source.stop();
+                    let _ = trk.writer.close();
                 }
-            }
-            let _ = fs::remove_dir_all(&dir);
-            err
-        };
+                if !chat_id.is_empty() {
+                    if let Some(del) = &cfg.delete_chat {
+                        let _ = del(chat_id);
+                    }
+                }
+                let _ = fs::remove_dir_all(&dir);
+                err
+            };
 
         let factories: [Option<&super::source::SourceFactory>; 2] =
             [cfg.mic_factory.as_ref(), cfg.system_factory.as_ref()];

@@ -88,7 +88,14 @@ impl<A: Clone> Ui<'_, A> {
     }
 
     /// With `lead` more room before the text, for an icon the caller draws there.
-    pub fn text_field_after(&mut self, rect: Rect, lead: f32, name: &str, tb: &mut TextBox, placeholder: &str) -> FieldResponse {
+    pub fn text_field_after(
+        &mut self,
+        rect: Rect,
+        lead: f32,
+        name: &str,
+        tb: &mut TextBox,
+        placeholder: &str,
+    ) -> FieldResponse {
         self.field_at(rect, name, tb, placeholder, false, lead)
     }
 

@@ -86,7 +86,14 @@ mod tests {
     use super::*;
 
     fn row(title: &str, group: &'static str) -> Row {
-        Row { title: title.into(), detail: String::new(), group, intent: Intent::Copy(title.into()), path: None, icon: None }
+        Row {
+            title: title.into(),
+            detail: String::new(),
+            group,
+            intent: Intent::Copy(title.into()),
+            path: None,
+            icon: None,
+        }
     }
 
     #[test]

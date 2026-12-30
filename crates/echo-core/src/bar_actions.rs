@@ -184,7 +184,9 @@ pub struct SeekLine {
 pub enum SeekInput {
     Press,
     /// `down`: the button is still held.
-    Move { down: bool },
+    Move {
+        down: bool,
+    },
     Release,
 }
 
@@ -231,13 +233,7 @@ pub fn track_time(ms: u64) -> String {
     }
 }
 
-pub fn should_tick_media(
-    playing: bool,
-    bar_visible: bool,
-    duration_ms: u64,
-    base_ms: u64,
-    elapsed_ms: u64,
-) -> bool {
+pub fn should_tick_media(playing: bool, bar_visible: bool, duration_ms: u64, base_ms: u64, elapsed_ms: u64) -> bool {
     playing && bar_visible && duration_ms > 0 && base_ms.saturating_add(elapsed_ms) < duration_ms
 }
 
@@ -553,7 +549,8 @@ mod tests {
         assert_eq!((seek_step(2_000, 9_000, false), seek_step(8_000, 9_000, true)), (0, 9_000));
         assert_eq!((track_time(65_400), track_time(3_725_000)), ("1:05".into(), "1:02:05".into()));
 
-        let mut fake = Fake { sessions: vec![MediaState { app_id: "a".into(), ..Default::default() }], sent: Vec::new() };
+        let mut fake =
+            Fake { sessions: vec![MediaState { app_id: "a".into(), ..Default::default() }], sent: Vec::new() };
         run_media_command(&mut fake, MediaCommand::Seek(7));
         assert!(fake.sent.is_empty());
         fake.sessions[0].can_seek = true;

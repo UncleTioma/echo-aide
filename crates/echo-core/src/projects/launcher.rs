@@ -148,11 +148,7 @@ impl ProjectLauncher {
         &self.cached
     }
 
-    pub fn refresh_with_ide_recent(
-        &mut self,
-        appdata_dir: Option<&Path>,
-        user_home: Option<&Path>,
-    ) -> &[ProjectInfo] {
+    pub fn refresh_with_ide_recent(&mut self, appdata_dir: Option<&Path>, user_home: Option<&Path>) -> &[ProjectInfo] {
         let roots = parse_project_roots(&self.roots);
         self.cached = scan_all_projects(&roots, appdata_dir, user_home);
         self.save_cache();
@@ -232,9 +228,7 @@ impl ProjectLauncher {
         if let Some(exact) = list.iter().find(|p| p.name.to_lowercase() == clean) {
             return Some(exact.clone());
         }
-        list.iter()
-            .find(|p| p.name.to_lowercase().contains(&clean))
-            .cloned()
+        list.iter().find(|p| p.name.to_lowercase().contains(&clean)).cloned()
     }
 
     pub fn plan_launch(
@@ -278,11 +272,7 @@ impl ProjectLauncher {
                 ide_slug: app.slug.clone(),
                 ide_name: app.name.clone(),
                 exec_path,
-                fallback_target: if app.exec_path.is_empty() {
-                    app.slug.clone()
-                } else {
-                    app.exec_path.clone()
-                },
+                fallback_target: if app.exec_path.is_empty() { app.slug.clone() } else { app.exec_path.clone() },
                 args,
             };
         }

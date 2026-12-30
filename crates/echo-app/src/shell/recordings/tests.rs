@@ -359,7 +359,13 @@ mod summary {
         let meta = Meta {
             id: id.into(),
             status: Status::Done,
-            tracks: vec![Track { id: "mic".into(), label: "Me".into(), file: "mic.wav".into(), available: true, ..Default::default() }],
+            tracks: vec![Track {
+                id: "mic".into(),
+                label: "Me".into(),
+                file: "mic.wav".into(),
+                available: true,
+                ..Default::default()
+            }],
             ..Default::default()
         };
         std::fs::write(rec_dir.join("meta.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
@@ -375,7 +381,8 @@ mod summary {
             )))
         });
         let settings = Settings::default();
-        let mut backend = EngineBackend::with_summaries(service.clone(), dir.clone(), hub.clone()).with_factory(factory);
+        let mut backend =
+            EngineBackend::with_summaries(service.clone(), dir.clone(), hub.clone()).with_factory(factory);
         let transcript = backend.transcript(id);
         let key = cache_key(SummaryKind::Summary, "en", &transcript);
 
@@ -423,7 +430,13 @@ mod summary {
             id: id.into(),
             title: "Legacy".into(),
             status: Status::Done,
-            tracks: vec![Track { id: "mic".into(), label: "Me".into(), file: "mic.wav".into(), available: true, ..Default::default() }],
+            tracks: vec![Track {
+                id: "mic".into(),
+                label: "Me".into(),
+                file: "mic.wav".into(),
+                available: true,
+                ..Default::default()
+            }],
             ..Default::default()
         };
         let meta_bytes = serde_json::to_vec(&meta).unwrap();
@@ -644,7 +657,9 @@ fn every_action_is_reachable_by_click() {
     assert_eq!(d.page.menu, None);
     d.click("More actions");
     d.click("Open recordings folder");
-    assert!(matches!(d.page.effects.as_slice(), [crate::shell::settings_ui::Effect::OpenFolder(p)] if p.ends_with("recordings")));
+    assert!(
+        matches!(d.page.effects.as_slice(), [crate::shell::settings_ui::Effect::OpenFolder(p)] if p.ends_with("recordings"))
+    );
     d.click("More actions");
     d.click("Delete audio");
     assert_eq!(d.page.menu, Some(Menu::More), "the menu stays for the second press");

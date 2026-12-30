@@ -118,11 +118,7 @@ fn workflow_service_crud() {
     let wf = WorkflowAlias {
         name: "Test Dev".into(),
         alias: "test-dev".into(),
-        steps: vec![WorkflowStep {
-            kind: StepType::Delay,
-            delay_ms: 10,
-            ..Default::default()
-        }],
+        steps: vec![WorkflowStep { kind: StepType::Delay, delay_ms: 10, ..Default::default() }],
         ..Default::default()
     };
 
@@ -157,17 +153,8 @@ fn workflow_service_execution() {
         name: "Command Runner".into(),
         alias: "runner".into(),
         steps: vec![
-            WorkflowStep {
-                kind: StepType::Command,
-                target: "echo hello".into(),
-                delay_ms: 10,
-                ..Default::default()
-            },
-            WorkflowStep {
-                kind: StepType::Delay,
-                delay_ms: 10,
-                ..Default::default()
-            },
+            WorkflowStep { kind: StepType::Command, target: "echo hello".into(), delay_ms: 10, ..Default::default() },
+            WorkflowStep { kind: StepType::Delay, delay_ms: 10, ..Default::default() },
         ],
         ..Default::default()
     })
@@ -223,16 +210,8 @@ fn workflow_service_execution() {
                 target: tmp.path().to_string_lossy().into_owned(),
                 ..Default::default()
             },
-            WorkflowStep {
-                kind: StepType::Speak,
-                target: "Hello from test".into(),
-                ..Default::default()
-            },
-            WorkflowStep {
-                kind: StepType::SysAction,
-                target: "taskmgr".into(),
-                ..Default::default()
-            },
+            WorkflowStep { kind: StepType::Speak, target: "Hello from test".into(), ..Default::default() },
+            WorkflowStep { kind: StepType::SysAction, target: "taskmgr".into(), ..Default::default() },
         ],
         ..Default::default()
     })
@@ -284,7 +263,12 @@ fn workflow_action_result_success_final_unchanged() {
         final_result: Some(ActionResult::text("calc", "4")),
         ..Default::default()
     };
-    let out = workflow_action_result_for_lang("id", &WorkflowAlias { alias: "a".into(), ..Default::default() }, &res, Language::En);
+    let out = workflow_action_result_for_lang(
+        "id",
+        &WorkflowAlias { alias: "a".into(), ..Default::default() },
+        &res,
+        Language::En,
+    );
     assert_eq!(out.message, "4");
 }
 
@@ -293,9 +277,7 @@ fn cancelled_run_does_not_start_command() {
     let wf = WorkflowAlias {
         name: "Cancel Test".into(),
         alias: "cancel-test".into(),
-        steps: vec![
-            WorkflowStep { kind: StepType::Command, target: "echo hi".into(), ..Default::default() },
-        ],
+        steps: vec![WorkflowStep { kind: StepType::Command, target: "echo hi".into(), ..Default::default() }],
         ..Default::default()
     };
     let ctx = RunContext::default();
@@ -315,11 +297,7 @@ fn workflow_action_result_interrupted_without_final_has_note() {
     for status in [ExecStatus::Stopped, ExecStatus::Timeout] {
         let res = WorkflowRunResult {
             message: "перервано".into(),
-            steps: vec![WorkflowStepResult {
-                kind: StepType::Command,
-                status: Some(status),
-                ..Default::default()
-            }],
+            steps: vec![WorkflowStepResult { kind: StepType::Command, status: Some(status), ..Default::default() }],
             ..Default::default()
         };
         let out = workflow_action_result_for_lang(
@@ -408,11 +386,7 @@ fn workflow_store_icon_persistence_and_rejection() {
                 name: "Invalid Icon WF".into(),
                 alias: "invalid-icon".into(),
                 icon: "x".repeat(70),
-                steps: vec![WorkflowStep {
-                    kind: StepType::App,
-                    target: "notepad.exe".into(),
-                    ..Default::default()
-                }],
+                steps: vec![WorkflowStep { kind: StepType::App, target: "notepad.exe".into(), ..Default::default() }],
                 ..Default::default()
             },
             Language::En,
@@ -427,11 +401,7 @@ fn workflow_store_icon_persistence_and_rejection() {
                 name: "Preset WF".into(),
                 alias: "preset-wf".into(),
                 icon: "terminal".into(),
-                steps: vec![WorkflowStep {
-                    kind: StepType::App,
-                    target: "cmd.exe".into(),
-                    ..Default::default()
-                }],
+                steps: vec![WorkflowStep { kind: StepType::App, target: "cmd.exe".into(), ..Default::default() }],
                 ..Default::default()
             },
             Language::En,
@@ -446,11 +416,7 @@ fn workflow_store_icon_persistence_and_rejection() {
                 name: "Data URL WF".into(),
                 alias: "data-wf".into(),
                 icon: data_icon.into(),
-                steps: vec![WorkflowStep {
-                    kind: StepType::App,
-                    target: "calc.exe".into(),
-                    ..Default::default()
-                }],
+                steps: vec![WorkflowStep { kind: StepType::App, target: "calc.exe".into(), ..Default::default() }],
                 ..Default::default()
             },
             Language::En,
@@ -493,13 +459,9 @@ fn alias_derivation_reserved_and_command_whitelist() {
 
     let cfg = CommandsConfig::builtin();
     let apps = [AppItem { slug: "steam".into(), name: "Steam".into(), ..Default::default() }];
-    let projects = [ProjectItem { name: "echo_site".into(), path: r"D:\Projects\echo_site".into(), kind: "Rust".into() }];
-    let ctx = RunContext {
-        config: Some(&cfg),
-        apps: &apps,
-        projects: &projects,
-        ..Default::default()
-    };
+    let projects =
+        [ProjectItem { name: "echo_site".into(), path: r"D:\Projects\echo_site".into(), kind: "Rust".into() }];
+    let ctx = RunContext { config: Some(&cfg), apps: &apps, projects: &projects, ..Default::default() };
 
     let mut backend = MockBackend::default();
     let runner = WorkflowRunner::with_lang(Language::En);
@@ -509,7 +471,12 @@ fn alias_derivation_reserved_and_command_whitelist() {
         steps: vec![
             WorkflowStep { kind: StepType::Command, target: "ping 127.0.0.1".into(), ..Default::default() },
             WorkflowStep { kind: StepType::App, target: "steam".into(), ..Default::default() },
-            WorkflowStep { kind: StepType::Project, target: "echo_site".into(), args: "code".into(), ..Default::default() },
+            WorkflowStep {
+                kind: StepType::Project,
+                target: "echo_site".into(),
+                args: "code".into(),
+                ..Default::default()
+            },
         ],
         ..Default::default()
     };
@@ -671,7 +638,8 @@ fn requires_confirm_command_pauses_before_executing() {
 
     let mut deny_backend = MockBackend::default();
     let deny_hooks = WorkflowHooks { on_confirm: Some(&mut |_, _, _, _, _| false), ..Default::default() };
-    let denied = WorkflowRunner::with_lang(Language::En).execute(&wf, &ctx, &mut deny_backend, deny_hooks, None).unwrap();
+    let denied =
+        WorkflowRunner::with_lang(Language::En).execute(&wf, &ctx, &mut deny_backend, deny_hooks, None).unwrap();
     assert!(!denied.success);
     assert!(deny_backend.commands.is_empty());
 }
@@ -697,10 +665,7 @@ fn speak_unconfigured_skips_with_note_and_lock_and_progress_parity() {
 
     let mut backend = MockBackend { skip_speak_note: Some(note_en.clone()), ..Default::default() };
     let mut started = Vec::new();
-    let hooks = WorkflowHooks {
-        on_step_start: Some(&mut |p| started.push(p.text.clone())),
-        ..Default::default()
-    };
+    let hooks = WorkflowHooks { on_step_start: Some(&mut |p| started.push(p.text.clone())), ..Default::default() };
     let res = WorkflowRunner::with_lang(Language::En).execute(&wf, &ctx, &mut backend, hooks, None).unwrap();
     assert!(res.success);
     assert!(backend.spoken.is_empty());
@@ -708,27 +673,21 @@ fn speak_unconfigured_skips_with_note_and_lock_and_progress_parity() {
     assert_eq!(res.steps[0].message, "Skipped: Voice synthesis is not configured");
     assert_eq!(backend.sys_actions, vec![SysAction::LockWorkstation]);
     assert_eq!(res.steps[1].message, "Computer locked");
-    assert_eq!(
-        started,
-        vec![
-            "Step 1 of 3: Good night",
-            "Step 2 of 3: блокування",
-            "Step 3 of 3: Delay",
-        ]
-    );
+    assert_eq!(started, vec!["Step 1 of 3: Good night", "Step 2 of 3: блокування", "Step 3 of 3: Delay",]);
     assert_eq!(res.message, "Workflow \"Evening\" completed successfully (3 steps)");
 
     let mut uk_backend = MockBackend { skip_speak_note: Some(note_uk), ..Default::default() };
     let mut started_uk = Vec::new();
-    let hooks_uk = WorkflowHooks {
-        on_step_start: Some(&mut |p| started_uk.push(p.text.clone())),
-        ..Default::default()
-    };
+    let hooks_uk =
+        WorkflowHooks { on_step_start: Some(&mut |p| started_uk.push(p.text.clone())), ..Default::default() };
     let res_uk = WorkflowRunner::with_lang(Language::Uk).execute(&wf, &ctx, &mut uk_backend, hooks_uk, None).unwrap();
     assert!(res_uk.success);
     assert_eq!(started_uk[0], "Крок 1 з 3: Good night");
     assert_eq!(res_uk.steps[1].message, "Комп'ютер заблоковано");
     assert_eq!(confirm_labels_for_lang(false, Language::Uk), ("Потрібне підтвердження дії", "Продовжити", "Скасувати"));
-    assert_eq!(confirm_labels_for_lang(true, Language::Uk), ("Потрібне підтвердження дії", "Виконати (Enter)", "Скасувати (Esc)"));
+    assert_eq!(
+        confirm_labels_for_lang(true, Language::Uk),
+        ("Потрібне підтвердження дії", "Виконати (Enter)", "Скасувати (Esc)")
+    );
     assert_eq!(confirm_labels_for_lang(true, Language::En), ("Confirmation required", "Run (Enter)", "Cancel (Esc)"));
 }

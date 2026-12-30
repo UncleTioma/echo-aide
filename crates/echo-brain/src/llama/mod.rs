@@ -20,9 +20,7 @@ pub use process::{
     ROUTER_MODEL_Q3, ROUTER_MODEL_Q3_MIN_BYTES, ROUTER_MODEL_Q4, ROUTER_MODEL_Q4_BYTES, ROUTER_MODEL_Q4_SHA256,
     ROUTER_MODEL_Q4_URL,
 };
-pub use server::{
-    LlamaConfig, LlamaLease, LlamaServer, DEFAULT_IDLE_TIMEOUT, MAX_RESTARTS,
-};
+pub use server::{LlamaConfig, LlamaLease, LlamaServer, DEFAULT_IDLE_TIMEOUT, MAX_RESTARTS};
 #[cfg(windows)]
 pub use win::{default_log_sink, WinPortProcesses, WinProcessSpawner};
 

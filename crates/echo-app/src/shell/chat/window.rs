@@ -2,21 +2,21 @@
 //! or an answer is still arriving.
 
 use super::{
-    capture, documents,
+    capture,
     conversation::{Conversation, Todo},
+    documents,
     measure::{visible_ops, MeasureCanvas, Widths},
-    provider,
-    style,
+    provider, style,
     view::{self, ChatData, ChatView, Msg},
 };
+use super::{drawer::PanelTab, history, tabs, tabs::PanelMsg};
 use crate::shell::damage::{Drawn, Repaint};
-use crate::shell::scroll_layer::{self, ScrollLayer};
 use crate::shell::perf;
 use crate::shell::recordings::RecordingsPage;
 use crate::shell::row_icons::Look;
+use crate::shell::scroll_layer::{self, ScrollLayer};
 use crate::shell::spotlight_worker::{Operation, Request as Search, Worker};
 use crate::shell::widgets::{self, Runner, SideTab, TimerRequest};
-use super::{drawer::PanelTab, history, tabs, tabs::PanelMsg};
 
 #[path = "blur.rs"]
 mod blur;
@@ -34,23 +34,23 @@ use crate::shell::{
 use echo_core::{
     alias_form::FormMode,
     blur_hide::BlurHide,
-    keys::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN},
-    projects::AliasStore,
-    settings_store,
-    widgets::{Cmd, Widget},
     chat::{
         attach::{is_image_attachment, PlaceholderRotator, EXAMPLE_PROMPTS, PLACEHOLDER_ROTATE_MS},
         export::Request,
-        suggest::{sections, Suggestions},
         prompts::PromptHistory,
+        suggest::{sections, Suggestions},
         window::{accept_attachment, grow_origin, mime_for, open_size, placement, Reject, MAX_ATTACHMENT_BYTES},
         FileAttachment,
     },
     i18n::tr,
+    keys::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN},
+    projects::AliasStore,
     screen_side,
     settings::Settings,
-    spotlight::{Intent, Row},
+    settings_store,
     slash::{RecordAction, ScreenMode, Surface as SlashSurface},
+    spotlight::{Intent, Row},
+    widgets::{Cmd, Widget},
 };
 use echo_gfx::{
     windows::{
@@ -58,10 +58,7 @@ use echo_gfx::{
         Foundation::TimeSpan,
         Win32::{
             Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
-            Graphics::{
-                Dwm::DwmFlush,
-                Gdi::ScreenToClient,
-            },
+            Graphics::{Dwm::DwmFlush, Gdi::ScreenToClient},
             System::LibraryLoader::GetModuleHandleW,
             UI::{
                 Input::{Ime::*, KeyboardAndMouse::*},
@@ -78,7 +75,9 @@ use echo_platform::{
     uiloop::{self, Event},
     warn,
 };
-use echo_ui::{Button, Cursor, ImageId, Input, Key, KeyPress, Mods, Point, RecordingCanvas, Rect, Session, Theme, WidgetId};
+use echo_ui::{
+    Button, Cursor, ImageId, Input, Key, KeyPress, Mods, Point, RecordingCanvas, Rect, Session, Theme, WidgetId,
+};
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},
@@ -1014,7 +1013,8 @@ impl Chat {
         if self.view.feed.is_moving()
             || self.view.news_scrolling()
             || (self.view.side.is_some() && self.view.panel.scroll.is_moving())
-            || self.view.quick.as_ref().is_some_and(AliasesPanel::is_scrolling) {
+            || self.view.quick.as_ref().is_some_and(AliasesPanel::is_scrolling)
+        {
             return Some(FRAME);
         }
         if self.view.recordings_page.as_ref().is_some_and(|p| p.is_scrolling()) {
@@ -1067,7 +1067,9 @@ impl Chat {
             .live
             .iter()
             .filter(move |(id, _)| {
-                Some(id.as_str()) == side || Some(id.as_str()) == watch || self.widgets.sessions.get(*id).is_some_and(|s| s == current)
+                Some(id.as_str()) == side
+                    || Some(id.as_str()) == watch
+                    || self.widgets.sessions.get(*id).is_some_and(|s| s == current)
             })
             .map(|(_, w)| w)
     }
@@ -1080,7 +1082,9 @@ impl Chat {
 
     fn press_widget(&mut self, id: String, cmd: &Cmd) {
         if let Cmd::OpenTab(tab_id) = cmd {
-            if let Some(Widget::Map { state: echo_core::widgets::Load::Ready(Some(loc)), .. }) = self.widgets.live.get(&id) {
+            if let Some(Widget::Map { state: echo_core::widgets::Load::Ready(Some(loc)), .. }) =
+                self.widgets.live.get(&id)
+            {
                 self.view.map.core.apply_location(loc.clone());
                 self.view.map.search = echo_core::textbox::TextBox::from_text(&loc.display_name);
             }
@@ -1109,7 +1113,8 @@ impl Chat {
                     let catalog = super::brain::system_catalog();
                     let mut aliases = AliasStore::in_data_dir(&self.dir);
                     aliases.load();
-                    let exec = slash_exec::execute_action(action, "", SlashSurface::Chat, &self.dir, catalog, &aliases, false);
+                    let exec =
+                        slash_exec::execute_action(action, "", SlashSurface::Chat, &self.dir, catalog, &aliases, false);
                     self.apply_action_exec("", exec, false);
                 }
             }
@@ -1313,8 +1318,15 @@ impl Chat {
         }
         match parsed {
             Ok(action) => {
-                let exec =
-                    slash_exec::execute_action(action, trimmed, SlashSurface::Chat, &self.dir, catalog, &aliases, false);
+                let exec = slash_exec::execute_action(
+                    action,
+                    trimmed,
+                    SlashSurface::Chat,
+                    &self.dir,
+                    catalog,
+                    &aliases,
+                    false,
+                );
                 self.apply_action_exec(trimmed, exec, true);
             }
             Err(message) => {
@@ -2345,8 +2357,9 @@ impl Chat {
             self.search_typed();
             if !self.dirty {
                 let ms = widgets::now_ms();
-                let sudoku_running =
-                    matches!(self.view.side, Some(PanelTab::Sudoku)) && !self.view.sudoku.paused && !self.view.sudoku.won;
+                let sudoku_running = matches!(self.view.side, Some(PanelTab::Sudoku))
+                    && !self.view.sudoku.paused
+                    && !self.view.sudoku.won;
                 if sudoku_running {
                     if self.sudoku_next_tick.is_none() {
                         self.sudoku_next_tick = Some(Instant::now() + Duration::from_secs(1));
@@ -2494,7 +2507,9 @@ fn merge_pointer(events: &mut VecDeque<WindowEvent>) {
     let mut out: VecDeque<WindowEvent> = VecDeque::with_capacity(events.len());
     for event in events.drain(..) {
         match (out.back_mut(), event) {
-            (Some(WindowEvent::Input(last)), WindowEvent::Input(mut next)) if pointer_only(last) && pointer_only(&next) => {
+            (Some(WindowEvent::Input(last)), WindowEvent::Input(mut next))
+                if pointer_only(last) && pointer_only(&next) =>
+            {
                 next.wheel.x += last.wheel.x;
                 next.wheel.y += last.wheel.y;
                 *last = next;
@@ -2628,9 +2643,8 @@ mod pointer_tests {
         let dir = std::env::temp_dir().join(format!("echo-news-msg-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let factory: super::provider::Factory = Arc::new(|_, _| {
-            Ok(Arc::new(FakeProvider { chunks: vec![], delay: Duration::from_millis(1), fail: None }))
-        });
+        let factory: super::provider::Factory =
+            Arc::new(|_, _| Ok(Arc::new(FakeProvider { chunks: vec![], delay: Duration::from_millis(1), fail: None })));
         let mut conv = Conversation::open(&dir, Settings::default(), factory).unwrap();
         let m1_id = conv
             .add_widget(

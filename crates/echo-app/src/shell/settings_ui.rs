@@ -1,20 +1,20 @@
 #[path = "settings_sections.rs"]
 mod sections;
 pub(super) use sections::{draw_group, RowSpec};
+#[path = "settings_about.rs"]
+mod about;
 #[path = "settings_ai.rs"]
 mod ai;
-#[path = "settings_limits.rs"]
-mod limits;
 #[path = "settings_claude_limits.rs"]
 mod claude_limits;
+#[path = "clip/settings.rs"]
+mod clipboard;
+#[path = "settings_limits.rs"]
+mod limits;
 #[path = "settings_subs.rs"]
 mod subs;
 #[path = "settings_voice_rec.rs"]
 mod voice_rec;
-#[path = "settings_about.rs"]
-mod about;
-#[path = "clip/settings.rs"]
-mod clipboard;
 
 pub use about::{light_context, machine_context};
 
@@ -29,21 +29,21 @@ use super::host::Page;
 use super::perf;
 use super::scroll_layer::ScrollSpec;
 use super::settings_look::{aligned, icon, put, ring, style, style_of, wrap_lines, Look, Mark};
-use super::{services, updater};
-use echo_core::update::desk::Work;
 use super::subscriptions::{self, ClaudeCliUi};
+use super::{services, updater};
 use echo_brain::providers::{
     chatgpt::{ChatGptAuth, ChatGptStatus},
     ollama::OllamaProvider,
     openai::OpenAiProvider,
     Provider as _,
 };
+use echo_core::update::desk::Work;
 use echo_core::{
-    smooth_scroll::NOTCH,
     i18n::tr,
     settings::{SecretStore, Settings},
     settings_form::{self as form, Capture, Context, Id, Section, RETIRED_VOICES},
     settings_store,
+    smooth_scroll::NOTCH,
     textbox::TextBox,
 };
 use echo_ui::{place_popup, Point, PopupRequest, Rect, Role, SelectState, Side, Spec, TextAlign, TextStyle, Theme, Ui};

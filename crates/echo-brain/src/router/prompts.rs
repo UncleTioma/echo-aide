@@ -42,9 +42,8 @@ pub fn title_prompt(lang: Language, prompt: &str) -> String {
 }
 
 pub fn clean_generated_title(raw: &str) -> Option<String> {
-    let trimmed = raw.trim_matches(|c: char| {
-        matches!(c, ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '«' | '»' | '`' | '.')
-    });
+    let trimmed =
+        raw.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '«' | '»' | '`' | '.'));
     if trimmed.is_empty() {
         return None;
     }

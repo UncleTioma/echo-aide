@@ -67,28 +67,63 @@ impl Palette {
         let t = ui.theme();
         if t.kind == ThemeKind::HighContrast {
             return Self {
-                sunken: t.bg, surface1: t.surface, surface2: t.surface_hover, line1: t.border, tint: t.text,
-                ink2: t.text, ink3: t.text, ink4: t.text_dim, ink5: t.text_dim, ink_strong: t.text_strong,
-                accent: t.accent, ok: t.ok, warn: t.warn, indigo_300: t.accent, indigo_500: t.accent,
-                rose_300: t.danger, rose_500: t.danger, emerald_300: t.ok, amber_300: t.warn,
-                purple_300: t.accent, purple_500: t.accent,
+                sunken: t.bg,
+                surface1: t.surface,
+                surface2: t.surface_hover,
+                line1: t.border,
+                tint: t.text,
+                ink2: t.text,
+                ink3: t.text,
+                ink4: t.text_dim,
+                ink5: t.text_dim,
+                ink_strong: t.text_strong,
+                accent: t.accent,
+                ok: t.ok,
+                warn: t.warn,
+                indigo_300: t.accent,
+                indigo_500: t.accent,
+                rose_300: t.danger,
+                rose_500: t.danger,
+                emerald_300: t.ok,
+                amber_300: t.warn,
+                purple_300: t.accent,
+                purple_500: t.accent,
             };
         }
         let light = t.kind == ThemeKind::Light;
         let [sunken, surface1, surface2, line1, tint, ink2, ink3, ink4, ink5] = match t.kind {
-            ThemeKind::Light => [0xe9e9e6, 0xf0f0ed, 0xe5e5e1, 0xd8d8d2, 0x18181b, 0x303034, 0x444448, 0x60605c, 0x6a6a65],
-            ThemeKind::Midnight => [0x070d18, 0x101c2e, 0x19283e, 0x223752, 0xd8edff, 0xd0e4f5, 0xb8d0e5, 0x98b5d0, 0x7893af],
+            ThemeKind::Light => {
+                [0xe9e9e6, 0xf0f0ed, 0xe5e5e1, 0xd8d8d2, 0x18181b, 0x303034, 0x444448, 0x60605c, 0x6a6a65]
+            }
+            ThemeKind::Midnight => {
+                [0x070d18, 0x101c2e, 0x19283e, 0x223752, 0xd8edff, 0xd0e4f5, 0xb8d0e5, 0x98b5d0, 0x7893af]
+            }
             _ => [0x0a0a0a, 0x171717, 0x262626, 0x262626, 0xffffff, 0xe5e5e5, 0xd4d4d4, 0xa3a3a3, 0x737373],
         }
         .map(|hex| Color::hex(hex, 1.0));
         let shade = |d, l| Color::hex(if light { l } else { d }, 1.0);
         Self {
-            sunken, surface1, surface2, line1, tint, ink2, ink3, ink4, ink5,
-            ink_strong: t.text_strong, accent: t.accent, ok: t.ok, warn: t.warn,
-            indigo_300: shade(0xa5b4fc, 0x4338ca), indigo_500: shade(0x6366f1, 0x4338ca),
-            rose_300: shade(0xfda4af, 0xbe123c), rose_500: shade(0xf43f5e, 0xbe123c),
-            emerald_300: shade(0x6ee7b7, 0x065f46), amber_300: shade(0xfcd34d, 0x92400e),
-            purple_300: shade(0xd8b4fe, 0x7e22ce), purple_500: shade(0xa855f7, 0x7e22ce),
+            sunken,
+            surface1,
+            surface2,
+            line1,
+            tint,
+            ink2,
+            ink3,
+            ink4,
+            ink5,
+            ink_strong: t.text_strong,
+            accent: t.accent,
+            ok: t.ok,
+            warn: t.warn,
+            indigo_300: shade(0xa5b4fc, 0x4338ca),
+            indigo_500: shade(0x6366f1, 0x4338ca),
+            rose_300: shade(0xfda4af, 0xbe123c),
+            rose_500: shade(0xf43f5e, 0xbe123c),
+            emerald_300: shade(0x6ee7b7, 0x065f46),
+            amber_300: shade(0xfcd34d, 0x92400e),
+            purple_300: shade(0xd8b4fe, 0x7e22ce),
+            purple_500: shade(0xa855f7, 0x7e22ce),
         }
     }
 }
@@ -212,7 +247,17 @@ fn paint_inner(ui: &mut Ui<Msg>, ip: &mut IpCalculator, ip_ui: &mut IpCalcUi, r:
                 y += 4.0 * GRID_ROW_H + 3.0 * GRID_GAP + GAP;
                 y = paint_pills(ui, &p, info, x, y, col_w);
                 if let Some(sp) = &split {
-                    split_popup = paint_subnetting(ui, ip, ip_ui, &p, info.cidr, sp, Rect::new(x, y + GAP, col_w, 0.0), &mut focus_rect, &mut again);
+                    split_popup = paint_subnetting(
+                        ui,
+                        ip,
+                        ip_ui,
+                        &p,
+                        info.cidr,
+                        sp,
+                        Rect::new(x, y + GAP, col_w, 0.0),
+                        &mut focus_rect,
+                        &mut again,
+                    );
                 }
             } else {
                 paint_error_card(ui, &p, &error_lines, Rect::new(x, y, col_w, error_h));
@@ -236,13 +281,35 @@ fn paint_inner(ui: &mut Ui<Msg>, ip: &mut IpCalculator, ip_ui: &mut IpCalcUi, r:
     if let Some(req) = prefix_req {
         ip_ui.split_select.close();
         let selected = usize::from(ip.cidr.saturating_sub(1)).min(31);
-        if let Some(idx) = paint_select_popup(ui, r, req, &prefix_options, selected, &mut ip_ui.prefix_select, 120.0, 12.0, "ipcalc-prefix", &mut again) {
+        if let Some(idx) = paint_select_popup(
+            ui,
+            r,
+            req,
+            &prefix_options,
+            selected,
+            &mut ip_ui.prefix_select,
+            120.0,
+            12.0,
+            "ipcalc-prefix",
+            &mut again,
+        ) {
             ip.set_cidr((idx + 1) as u8);
             ip_ui.inner_scroll.scroll_to(0.0);
         }
     } else if let Some((req, opts, selected)) = split_popup {
         ip_ui.prefix_select.close();
-        if let Some(idx) = paint_select_popup(ui, r, req, &opts, selected, &mut ip_ui.split_select, 260.0, 11.0, "ipcalc-split", &mut again) {
+        if let Some(idx) = paint_select_popup(
+            ui,
+            r,
+            req,
+            &opts,
+            selected,
+            &mut ip_ui.split_select,
+            260.0,
+            11.0,
+            "ipcalc-split",
+            &mut again,
+        ) {
             if let Some(info) = &subnet {
                 ip.set_split_prefix((info.cidr + 1 + idx as u8).min(32));
                 ip_ui.inner_scroll.scroll_to(0.0);
@@ -303,13 +370,23 @@ fn paint_input_card(
     card(ui, badge_r, 4.0, p.tint.with_alpha(0.05), p.tint.with_alpha(0.10));
     draw_mono(ui, &badge_text, badge_r, 10.0, 400, p.ink4, TextAlign::Center);
     lucide::draw(ui, Icon::Network, Rect::new(ix, y + 3.0, 14.0, 14.0), 14.0, p.accent);
-    text(ui, tr("IPv4 address and CIDR prefix"), Rect::new(ix + 20.0, y, (badge_r.x - ix - 26.0).max(40.0), 20.0), 12.0, 600, p.ink3, TextAlign::Start);
+    text(
+        ui,
+        tr("IPv4 address and CIDR prefix"),
+        Rect::new(ix + 20.0, y, (badge_r.x - ix - 26.0).max(40.0), 20.0),
+        12.0,
+        600,
+        p.ink3,
+        TextAlign::Start,
+    );
     y += 30.0;
 
     let select_w = 92.0;
     let input_r = Rect::new(ix, y, (iw - select_w - 8.0).max(80.0), 32.0);
     let select_r = Rect::new(input_r.right() + 8.0, y, select_w, 32.0);
-    let field_resp = ui.with_field_font(mono(12.0, 400), |ui| ui.text_field_at(input_r, tr("IPv4 address"), &mut ip.input, "192.168.1.1"));
+    let field_resp = ui.with_field_font(mono(12.0, 400), |ui| {
+        ui.text_field_at(input_r, tr("IPv4 address"), &mut ip.input, "192.168.1.1")
+    });
     if field_resp.response.focused {
         *focus_rect = Some(card_r);
     }
@@ -326,7 +403,9 @@ fn paint_input_card(
 
     let was_open = ip_ui.prefix_select.open;
     let selected = usize::from(ip.cidr.saturating_sub(1)).min(31);
-    let sr = ui.with_field_font(mono(12.0, 400), |ui| ui.select_at(select_r, tr("CIDR prefix"), prefix_options, selected, &mut ip_ui.prefix_select));
+    let sr = ui.with_field_font(mono(12.0, 400), |ui| {
+        ui.select_at(select_r, tr("CIDR prefix"), prefix_options, selected, &mut ip_ui.prefix_select)
+    });
     if sr.response.focused {
         *focus_rect = Some(card_r);
     }
@@ -335,7 +414,12 @@ fn paint_input_card(
     }
     y += 42.0;
 
-    let sl = ui.slider_at(Rect::new(ix, y, iw, 22.0), tr("CIDR prefix"), f32::from(ip.cidr), SliderSpec { min: 1.0, max: 32.0, step: 1.0 });
+    let sl = ui.slider_at(
+        Rect::new(ix, y, iw, 22.0),
+        tr("CIDR prefix"),
+        f32::from(ip.cidr),
+        SliderSpec { min: 1.0, max: 32.0, step: 1.0 },
+    );
     if sl.response.focused {
         *focus_rect = Some(card_r);
     }
@@ -362,7 +446,12 @@ fn paint_input_card(
     text(ui, lbl, Rect::new(ix, y, lbl_w, 20.0), 10.0, 400, p.ink5, TextAlign::Start);
 
     let mut cx = ix + lbl_w + 6.0;
-    let presets = [("192.168.1.0/24", "192.168.1.1", 24u8), ("10.0.0.0/16", "10.0.0.1", 16u8), ("172.16.0.0/12", "172.16.0.1", 12u8), ("P2P /30", "10.10.10.1", 30u8)];
+    let presets = [
+        ("192.168.1.0/24", "192.168.1.1", 24u8),
+        ("10.0.0.0/16", "10.0.0.1", 16u8),
+        ("172.16.0.0/12", "172.16.0.1", 12u8),
+        ("P2P /30", "10.10.10.1", 30u8),
+    ];
     for (i, (label, preset_ip, preset_cidr)) in presets.into_iter().enumerate() {
         let cw = ui.measure(label, &mono(10.0, 400)).x.ceil() + 16.0;
         let chip_r = Rect::new(cx, y, cw, 20.0);
@@ -378,17 +467,67 @@ fn paint_input_card(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn paint_result_grid(ui: &mut Ui<Msg>, ip: &IpCalculator, p: &Palette, info: &ipcalc::SubnetInfo, x: f32, y: f32, w: f32, focus_rect: &mut Option<Rect>) {
+fn paint_result_grid(
+    ui: &mut Ui<Msg>,
+    ip: &IpCalculator,
+    p: &Palette,
+    info: &ipcalc::SubnetInfo,
+    x: f32,
+    y: f32,
+    w: f32,
+    focus_rect: &mut Option<Rect>,
+) {
     let cell_w = (w - GRID_GAP) / 2.0;
-    let (r0, r1, r2, r3) = (y, y + GRID_ROW_H + GRID_GAP, y + 2.0 * (GRID_ROW_H + GRID_GAP), y + 3.0 * (GRID_ROW_H + GRID_GAP));
+    let (r0, r1, r2, r3) =
+        (y, y + GRID_ROW_H + GRID_GAP, y + 2.0 * (GRID_ROW_H + GRID_GAP), y + 3.0 * (GRID_ROW_H + GRID_GAP));
     let range_display = format!("{} \u{2014} {}", info.first_usable_host, info.last_usable_host);
     let range_copy = format!("{} - {}", info.first_usable_host, info.last_usable_host);
     let copyable = [
-        (Rect::new(x, r0, cell_w, GRID_ROW_H), "net", tr("Network Address"), info.network_address.as_str(), info.network_address.as_str(), p.indigo_300, 700u16),
-        (Rect::new(x + cell_w + GRID_GAP, r0, cell_w, GRID_ROW_H), "bcast", tr("Broadcast Address"), info.broadcast_address.as_str(), info.broadcast_address.as_str(), p.rose_300, 700u16),
-        (Rect::new(x, r1, w, GRID_ROW_H), "range", tr("Usable Host Range"), range_display.as_str(), range_copy.as_str(), p.emerald_300, 700u16),
-        (Rect::new(x, r2, cell_w, GRID_ROW_H), "mask", tr("Subnet Mask"), info.subnet_mask.as_str(), info.subnet_mask.as_str(), p.ink2, 600u16),
-        (Rect::new(x + cell_w + GRID_GAP, r2, cell_w, GRID_ROW_H), "wildcard", tr("Wildcard Mask"), info.wildcard_mask.as_str(), info.wildcard_mask.as_str(), p.ink2, 600u16),
+        (
+            Rect::new(x, r0, cell_w, GRID_ROW_H),
+            "net",
+            tr("Network Address"),
+            info.network_address.as_str(),
+            info.network_address.as_str(),
+            p.indigo_300,
+            700u16,
+        ),
+        (
+            Rect::new(x + cell_w + GRID_GAP, r0, cell_w, GRID_ROW_H),
+            "bcast",
+            tr("Broadcast Address"),
+            info.broadcast_address.as_str(),
+            info.broadcast_address.as_str(),
+            p.rose_300,
+            700u16,
+        ),
+        (
+            Rect::new(x, r1, w, GRID_ROW_H),
+            "range",
+            tr("Usable Host Range"),
+            range_display.as_str(),
+            range_copy.as_str(),
+            p.emerald_300,
+            700u16,
+        ),
+        (
+            Rect::new(x, r2, cell_w, GRID_ROW_H),
+            "mask",
+            tr("Subnet Mask"),
+            info.subnet_mask.as_str(),
+            info.subnet_mask.as_str(),
+            p.ink2,
+            600u16,
+        ),
+        (
+            Rect::new(x + cell_w + GRID_GAP, r2, cell_w, GRID_ROW_H),
+            "wildcard",
+            tr("Wildcard Mask"),
+            info.wildcard_mask.as_str(),
+            info.wildcard_mask.as_str(),
+            p.ink2,
+            600u16,
+        ),
     ];
     for (rect, key, label, shown, copy_val, color, weight) in copyable {
         paint_copy_card(ui, ip, p, rect, key, label, shown, copy_val, color, weight, focus_rect);
@@ -396,20 +535,61 @@ fn paint_result_grid(ui: &mut Ui<Msg>, ip: &IpCalculator, p: &Palette, info: &ip
 
     let counts = [
         (Rect::new(x, r3, cell_w, GRID_ROW_H), tr("Usable Hosts"), ipcalc::format_count(info.usable_hosts), p.ok),
-        (Rect::new(x + cell_w + GRID_GAP, r3, cell_w, GRID_ROW_H), tr("Total Addresses (2^(32-n))"), ipcalc::format_count(info.total_hosts), p.ink3),
+        (
+            Rect::new(x + cell_w + GRID_GAP, r3, cell_w, GRID_ROW_H),
+            tr("Total Addresses (2^(32-n))"),
+            ipcalc::format_count(info.total_hosts),
+            p.ink3,
+        ),
     ];
     for (rect, label, value, color) in counts {
         card(ui, rect, 12.0, p.sunken.with_alpha(0.6), p.line1);
-        text(ui, label, Rect::new(rect.x + 10.0, rect.y + 8.0, rect.w - 20.0, 14.0), 10.0, 500, p.ink4, TextAlign::Start);
-        draw_mono(ui, &value, Rect::new(rect.x + 10.0, rect.y + 24.0, rect.w - 20.0, 22.0), 14.0, 700, color, TextAlign::Start);
+        text(
+            ui,
+            label,
+            Rect::new(rect.x + 10.0, rect.y + 8.0, rect.w - 20.0, 14.0),
+            10.0,
+            500,
+            p.ink4,
+            TextAlign::Start,
+        );
+        draw_mono(
+            ui,
+            &value,
+            Rect::new(rect.x + 10.0, rect.y + 24.0, rect.w - 20.0, 22.0),
+            14.0,
+            700,
+            color,
+            TextAlign::Start,
+        );
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn paint_copy_card(ui: &mut Ui<Msg>, ip: &IpCalculator, p: &Palette, rect: Rect, key: &'static str, label: &str, shown: &str, copy_value: &str, ink: Color, weight: u16, focus_rect: &mut Option<Rect>) {
+fn paint_copy_card(
+    ui: &mut Ui<Msg>,
+    ip: &IpCalculator,
+    p: &Palette,
+    rect: Rect,
+    key: &'static str,
+    label: &str,
+    shown: &str,
+    copy_value: &str,
+    ink: Color,
+    weight: u16,
+    focus_rect: &mut Option<Rect>,
+) {
     card(ui, rect, 12.0, p.sunken.with_alpha(0.6), p.line1);
     text(ui, label, Rect::new(rect.x + 10.0, rect.y + 8.0, rect.w - 20.0, 14.0), 10.0, 500, p.ink4, TextAlign::Start);
-    draw_mono(ui, shown, Rect::new(rect.x + 10.0, rect.y + 26.0, rect.w - 44.0, 20.0), 12.0, weight, ink, TextAlign::Start);
+    draw_mono(
+        ui,
+        shown,
+        Rect::new(rect.x + 10.0, rect.y + 26.0, rect.w - 44.0, 20.0),
+        12.0,
+        weight,
+        ink,
+        TextAlign::Start,
+    );
 
     let copy_r = Rect::new(rect.right() - 30.0, rect.y + 24.0, 22.0, 22.0);
     let copied = ip.is_copied(key);
@@ -429,7 +609,13 @@ fn paint_copy_card(ui: &mut Ui<Msg>, ip: &IpCalculator, p: &Palette, rect: Rect,
             *focus_rect = Some(rect);
         }
         let icon = if copied { Icon::Check } else { Icon::Copy };
-        let color = if copied { p.ok } else if resp.hovered { p.ink_strong } else { p.ink5 };
+        let color = if copied {
+            p.ok
+        } else if resp.hovered {
+            p.ink_strong
+        } else {
+            p.ink5
+        };
         lucide::draw(ui, icon, copy_r, 12.0, color);
     });
 }
@@ -500,10 +686,19 @@ fn paint_subnetting(
     let max_drop_w = (iw - title_w - prefix_lbl_w - 14.0).max(110.0);
     let drop_w = (ui.measure(current, &mono(10.0, 400)).x.ceil() + 34.0).clamp(110.0, max_drop_w);
     let drop_r = Rect::new(ix + iw - drop_w, cy, drop_w, 24.0);
-    text(ui, prefix_lbl, Rect::new(drop_r.x - 6.0 - prefix_lbl_w, cy, prefix_lbl_w, 24.0), 10.0, 400, p.ink4, TextAlign::End);
+    text(
+        ui,
+        prefix_lbl,
+        Rect::new(drop_r.x - 6.0 - prefix_lbl_w, cy, prefix_lbl_w, 24.0),
+        10.0,
+        400,
+        p.ink4,
+        TextAlign::End,
+    );
 
     let was_open = ip_ui.split_select.open;
-    let (req, combo_focused) = amber_select_at(ui, p, drop_r, tr("Subnet prefix:"), current, options.len(), &mut ip_ui.split_select);
+    let (req, combo_focused) =
+        amber_select_at(ui, p, drop_r, tr("Subnet prefix:"), current, options.len(), &mut ip_ui.split_select);
     if combo_focused {
         *focus_rect = Some(Rect::new(area.x, area.y, area.w, 40.0));
     }
@@ -523,7 +718,8 @@ fn paint_subnetting(
     let inner_off = ip_ui.inner_scroll.offset();
     ui.clip(view_r, 0.0, |ui| {
         for (i, sub) in split.items.iter().enumerate() {
-            let row_r = Rect::new(view_r.x, view_r.y - inner_off + i as f32 * (SUB_ROW_H + SUB_ROW_GAP), row_w, SUB_ROW_H);
+            let row_r =
+                Rect::new(view_r.x, view_r.y - inner_off + i as f32 * (SUB_ROW_H + SUB_ROW_GAP), row_w, SUB_ROW_H);
             if row_r.bottom() < view_r.y || row_r.y > view_r.bottom() {
                 continue;
             }
@@ -533,18 +729,56 @@ fn paint_subnetting(
                 let net_str = format!("{}/{}", sub.network_address, sub.cidr);
                 let hosts_str = format!("{} {}", ipcalc::format_count(sub.usable_hosts), tr("hosts"));
                 let resp = ui.widget(row_id, row_r, Spec::new(Role::ListItem, net_str.as_str()));
-                card(ui, row_r, 8.0, if resp.hovered { p.surface2 } else { p.surface1 }.with_alpha(0.6), p.tint.with_alpha(0.05));
+                card(
+                    ui,
+                    row_r,
+                    8.0,
+                    if resp.hovered { p.surface2 } else { p.surface1 }.with_alpha(0.6),
+                    p.tint.with_alpha(0.05),
+                );
 
                 let idx_w = ui.measure(&idx_str, &mono(10.0, 400)).x.ceil().max(28.0) + 4.0;
-                draw_mono(ui, &idx_str, Rect::new(row_r.x + 8.0, row_r.y, idx_w, row_r.h), 10.0, 400, p.ink5, TextAlign::Start);
+                draw_mono(
+                    ui,
+                    &idx_str,
+                    Rect::new(row_r.x + 8.0, row_r.y, idx_w, row_r.h),
+                    10.0,
+                    400,
+                    p.ink5,
+                    TextAlign::Start,
+                );
                 let net_x = row_r.x + 12.0 + idx_w;
                 let net_w = ui.measure(&net_str, &mono(10.0, 700)).x.ceil() + 4.0;
-                draw_mono(ui, &net_str, Rect::new(net_x, row_r.y, net_w, row_r.h), 10.0, 700, p.indigo_300, TextAlign::Start);
+                draw_mono(
+                    ui,
+                    &net_str,
+                    Rect::new(net_x, row_r.y, net_w, row_r.h),
+                    10.0,
+                    700,
+                    p.indigo_300,
+                    TextAlign::Start,
+                );
                 let hosts_w = ui.measure(&hosts_str, &mono(10.0, 600)).x.ceil() + 4.0;
-                draw_mono(ui, &hosts_str, Rect::new(row_r.right() - 8.0 - hosts_w, row_r.y, hosts_w, row_r.h), 10.0, 600, p.ok, TextAlign::End);
+                draw_mono(
+                    ui,
+                    &hosts_str,
+                    Rect::new(row_r.right() - 8.0 - hosts_w, row_r.y, hosts_w, row_r.h),
+                    10.0,
+                    600,
+                    p.ok,
+                    TextAlign::End,
+                );
                 let range_x = net_x + net_w + 8.0;
                 let range_w = (row_r.right() - 16.0 - hosts_w - range_x).max(0.0);
-                draw_mono(ui, &sub.host_range, Rect::new(range_x, row_r.y, range_w, row_r.h), 10.0, 400, p.ink4, TextAlign::Center);
+                draw_mono(
+                    ui,
+                    &sub.host_range,
+                    Rect::new(range_x, row_r.y, range_w, row_r.h),
+                    10.0,
+                    400,
+                    p.ink4,
+                    TextAlign::Center,
+                );
             });
         }
     });
@@ -558,7 +792,15 @@ fn paint_subnetting(
     req.map(|r| (r, options, selected))
 }
 
-fn amber_select_at(ui: &mut Ui<Msg>, p: &Palette, rect: Rect, name: &str, current: &str, count: usize, state: &mut SelectState) -> (Option<PopupRequest>, bool) {
+fn amber_select_at(
+    ui: &mut Ui<Msg>,
+    p: &Palette,
+    rect: Rect,
+    name: &str,
+    current: &str,
+    count: usize,
+    state: &mut SelectState,
+) -> (Option<PopupRequest>, bool) {
     let t = ui.theme();
     let id = ui.make_id(name);
     let opens = ui.events().iter().any(|e| match e {
@@ -567,7 +809,11 @@ fn amber_select_at(ui: &mut Ui<Msg>, p: &Palette, rect: Rect, name: &str, curren
         _ => false,
     });
     if opens && !ui.is_disabled() {
-        if state.open { state.close(); } else { state.open_at(0); }
+        if state.open {
+            state.close();
+        } else {
+            state.open_at(0);
+        }
     }
     let mut spec: Spec<Msg> = Spec::focusable(Role::ComboBox, name);
     spec.value = Some(current.to_string());
@@ -577,8 +823,22 @@ fn amber_select_at(ui: &mut Ui<Msg>, p: &Palette, rect: Rect, name: &str, curren
     let look = t.field.look(r.enabled, r.pressed, r.hovered, r.focus_visible);
     ui.fill(rect, 4.0, look.fill);
     ui.stroke(rect, 4.0, 1.0, p.line1);
-    draw_mono(ui, current, Rect::new(rect.x + 8.0, rect.y, (rect.w - 28.0).max(0.0), rect.h), 10.0, 400, p.amber_300, TextAlign::Start);
-    lucide::draw(ui, Icon::ChevronDown, Rect::new(rect.right() - 20.0, rect.y + (rect.h - 12.0) / 2.0, 12.0, 12.0), 12.0, p.ink4);
+    draw_mono(
+        ui,
+        current,
+        Rect::new(rect.x + 8.0, rect.y, (rect.w - 28.0).max(0.0), rect.h),
+        10.0,
+        400,
+        p.amber_300,
+        TextAlign::Start,
+    );
+    lucide::draw(
+        ui,
+        Icon::ChevronDown,
+        Rect::new(rect.right() - 20.0, rect.y + (rect.h - 12.0) / 2.0, 12.0, 12.0),
+        12.0,
+        p.ink4,
+    );
     ui.ripple(&r, 4.0);
     if r.focus_visible {
         ui.stroke(rect.inflate(2.0), 6.0, 2.0, t.focus_ring);
@@ -594,29 +854,77 @@ fn amber_select_at(ui: &mut Ui<Msg>, p: &Palette, rect: Rect, name: &str, curren
 }
 
 #[allow(clippy::too_many_arguments)]
-fn paint_pager(ui: &mut Ui<Msg>, ip: &mut IpCalculator, ip_ui: &mut IpCalcUi, p: &Palette, split: &ipcalc::SubnetSplitResult, x: f32, y: f32, w: f32, focus_rect: &mut Option<Rect>, again: &mut bool) {
+fn paint_pager(
+    ui: &mut Ui<Msg>,
+    ip: &mut IpCalculator,
+    ip_ui: &mut IpCalcUi,
+    p: &Palette,
+    split: &ipcalc::SubnetSplitResult,
+    x: f32,
+    y: f32,
+    w: f32,
+    focus_rect: &mut Option<Rect>,
+    again: &mut bool,
+) {
     ui.fill(Rect::new(x, y, w, 1.0), 0.0, p.tint.with_alpha(0.05));
     let row_y = y + 9.0;
     let start = (split.current_page - 1) * split.page_size + 1;
     let end = split.total_subnets.min(split.current_page * split.page_size);
-    let summary = format!("{} {}\u{2013}{} {} {}", tr("Showing"), ipcalc::format_count(start as u64), ipcalc::format_count(end as u64), tr("of"), ipcalc::format_count(split.total_subnets as u64));
+    let summary = format!(
+        "{} {}\u{2013}{} {} {}",
+        tr("Showing"),
+        ipcalc::format_count(start as u64),
+        ipcalc::format_count(end as u64),
+        tr("of"),
+        ipcalc::format_count(split.total_subnets as u64)
+    );
 
     let total_label = format!("/ {}", ipcalc::format_count(split.total_pages as u64));
     let total_w = ui.measure(&total_label, &mono(10.0, 400)).x.ceil() + 2.0;
     let (btn_sz, gap, jump_w) = (22.0, 4.0, 40.0);
     let controls_w = 4.0 * btn_sz + 3.0 * gap + 12.0 + jump_w + total_w;
 
-    text(ui, &summary, Rect::new(x, row_y, (w - controls_w - 8.0).max(60.0), 24.0), 10.0, 400, p.ink4, TextAlign::Start);
+    text(
+        ui,
+        &summary,
+        Rect::new(x, row_y, (w - controls_w - 8.0).max(60.0), 24.0),
+        10.0,
+        400,
+        p.ink4,
+        TextAlign::Start,
+    );
 
     let mut cx = x + w - controls_w;
     let (at_start, at_end) = (split.current_page <= 1, split.current_page >= split.total_pages);
-    pager_btn(ui, p, "first", Rect::new(cx, row_y + 1.0, btn_sz, btn_sz), Icon::ChevronsLeft, tr("First page"), at_start, ToolMsg::IpSetPage(1), focus_rect);
+    pager_btn(
+        ui,
+        p,
+        "first",
+        Rect::new(cx, row_y + 1.0, btn_sz, btn_sz),
+        Icon::ChevronsLeft,
+        tr("First page"),
+        at_start,
+        ToolMsg::IpSetPage(1),
+        focus_rect,
+    );
     cx += btn_sz + gap;
-    pager_btn(ui, p, "prev", Rect::new(cx, row_y + 1.0, btn_sz, btn_sz), Icon::ChevronLeft, tr("Previous"), at_start, ToolMsg::SplitPage(-1), focus_rect);
+    pager_btn(
+        ui,
+        p,
+        "prev",
+        Rect::new(cx, row_y + 1.0, btn_sz, btn_sz),
+        Icon::ChevronLeft,
+        tr("Previous"),
+        at_start,
+        ToolMsg::SplitPage(-1),
+        focus_rect,
+    );
     cx += btn_sz + gap + 4.0;
 
     let was_focused = ip_ui.jump_was_focused;
-    let jr = ui.with_field_font(mono(10.0, 400), |ui| ui.text_field_at(Rect::new(cx, row_y, jump_w, 24.0), tr("Page number"), &mut ip.jump_page, "1"));
+    let jr = ui.with_field_font(mono(10.0, 400), |ui| {
+        ui.text_field_at(Rect::new(cx, row_y, jump_w, 24.0), tr("Page number"), &mut ip.jump_page, "1")
+    });
     if jr.response.focused {
         *focus_rect = Some(Rect::new(x, row_y, w, 34.0));
     }
@@ -630,13 +938,43 @@ fn paint_pager(ui: &mut Ui<Msg>, ip: &mut IpCalculator, ip_ui: &mut IpCalcUi, p:
     draw_mono(ui, &total_label, Rect::new(cx, row_y, total_w, 24.0), 10.0, 400, p.ink5, TextAlign::Start);
     cx += total_w + 4.0;
 
-    pager_btn(ui, p, "next", Rect::new(cx, row_y + 1.0, btn_sz, btn_sz), Icon::ChevronRight, tr("Next page"), at_end, ToolMsg::SplitPage(1), focus_rect);
+    pager_btn(
+        ui,
+        p,
+        "next",
+        Rect::new(cx, row_y + 1.0, btn_sz, btn_sz),
+        Icon::ChevronRight,
+        tr("Next page"),
+        at_end,
+        ToolMsg::SplitPage(1),
+        focus_rect,
+    );
     cx += btn_sz + gap;
-    pager_btn(ui, p, "last", Rect::new(cx, row_y + 1.0, btn_sz, btn_sz), Icon::ChevronsRight, tr("Last page"), at_end, ToolMsg::IpSetPage(split.total_pages), focus_rect);
+    pager_btn(
+        ui,
+        p,
+        "last",
+        Rect::new(cx, row_y + 1.0, btn_sz, btn_sz),
+        Icon::ChevronsRight,
+        tr("Last page"),
+        at_end,
+        ToolMsg::IpSetPage(split.total_pages),
+        focus_rect,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
-fn pager_btn(ui: &mut Ui<Msg>, p: &Palette, key: &str, r: Rect, icon: Icon, tip: &str, disabled: bool, msg: ToolMsg, focus_rect: &mut Option<Rect>) {
+fn pager_btn(
+    ui: &mut Ui<Msg>,
+    p: &Palette,
+    key: &str,
+    r: Rect,
+    icon: Icon,
+    tip: &str,
+    disabled: bool,
+    msg: ToolMsg,
+    focus_rect: &mut Option<Rect>,
+) {
     ui.disabled(disabled, |ui| {
         let draw = |ui: &mut Ui<Msg>| {
             ui.with_id(&("pager", key), |ui| {
@@ -654,16 +992,34 @@ fn pager_btn(ui: &mut Ui<Msg>, p: &Palette, key: &str, r: Rect, icon: Icon, tip:
                 lucide::draw(ui, icon, r, 12.0, if resp.hovered && !disabled { p.ink_strong } else { p.ink4 });
             });
         };
-        if disabled { ui.opacity(0.3, draw); } else { draw(ui); }
+        if disabled {
+            ui.opacity(0.3, draw);
+        } else {
+            draw(ui);
+        }
     });
 }
 
 fn paint_error_card(ui: &mut Ui<Msg>, p: &Palette, lines: &[String], rect: Rect) {
     card(ui, rect, 12.0, p.rose_500.with_alpha(0.10), p.rose_500.with_alpha(0.20));
-    lucide::draw(ui, Icon::Info, Rect::new(rect.x + 16.0, rect.y + (rect.h - 16.0) / 2.0, 16.0, 16.0), 16.0, p.rose_300);
+    lucide::draw(
+        ui,
+        Icon::Info,
+        Rect::new(rect.x + 16.0, rect.y + (rect.h - 16.0) / 2.0, 16.0, 16.0),
+        16.0,
+        p.rose_300,
+    );
     let mut ty = rect.y + (rect.h - lines.len().max(1) as f32 * 18.0) / 2.0;
     for line in lines {
-        text(ui, line, Rect::new(rect.x + 40.0, ty, (rect.w - 56.0).max(40.0), 18.0), 12.0, 400, p.rose_300, TextAlign::Start);
+        text(
+            ui,
+            line,
+            Rect::new(rect.x + 40.0, ty, (rect.w - 56.0).max(40.0), 18.0),
+            12.0,
+            400,
+            p.rose_300,
+            TextAlign::Start,
+        );
         ty += 18.0;
     }
 }

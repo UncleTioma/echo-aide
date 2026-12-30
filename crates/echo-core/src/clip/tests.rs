@@ -124,7 +124,19 @@ fn search_takes_all_words_in_text_names_and_source() {
 
 #[test]
 fn kinds_of_text() {
-    let kind = |t: &str| Entry { id: 1, body: text(t, 0).body, hash: 0, at: 0, source: String::new(), pinned: false, bytes: 0, rich: false }.kind();
+    let kind = |t: &str| {
+        Entry {
+            id: 1,
+            body: text(t, 0).body,
+            hash: 0,
+            at: 0,
+            source: String::new(),
+            pinned: false,
+            bytes: 0,
+            rich: false,
+        }
+        .kind()
+    };
     assert_eq!(kind(" https://example.com/a?b=1 \n"), Kind::Link);
     assert_eq!(kind("HTTP://x"), Kind::Link);
     assert_eq!(kind("https://"), Kind::Text);
@@ -252,7 +264,8 @@ fn both_lists_show_as_one_without_doubles() {
         items.iter().map(|i| (i.entry.title(), i.place.history.is_some(), i.place.shelf.is_some())).collect::<Vec<_>>()
     };
     let item = |t: &str, history, shelf| (t.to_string(), history, shelf);
-    let all = [item("new", true, false), item("both", true, true), item("dropped", false, true), item("old", true, false)];
+    let all =
+        [item("new", true, false), item("both", true, true), item("dropped", false, true), item("old", true, false)];
     assert_eq!(shown(Some(&history), &shelf, Filter::All), all);
     assert_eq!(shown(Some(&history), &shelf, Filter::Shelf), all[1..3]);
     assert_eq!(shown(None, &shelf, Filter::All), [item("both", false, true), item("dropped", false, true)]);

@@ -412,11 +412,7 @@ mod tests {
             let mut m = sample::widget_message(id);
             let w = Widget::News {
                 topic: topic.into(),
-                state: Load::Ready(NewsData {
-                    topic: topic.into(),
-                    stale: false,
-                    articles: sample_articles(6),
-                }),
+                state: Load::Ready(NewsData { topic: topic.into(), stale: false, articles: sample_articles(6) }),
             };
             m.content = serde_json::to_string(&w).unwrap();
             (m, w)

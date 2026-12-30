@@ -363,12 +363,7 @@ mod tests {
         let args = vec!["-n".into(), "30".into(), "127.0.0.1".into()];
         let started = Instant::now();
         let err = runner
-            .run(&ProcessSpec {
-                program: &ping,
-                args: &args,
-                timeout: Duration::from_millis(200),
-                cancel: &cancel,
-            })
+            .run(&ProcessSpec { program: &ping, args: &args, timeout: Duration::from_millis(200), cancel: &cancel })
             .unwrap_err();
         assert_eq!(err, SttError::Timeout);
         assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
@@ -388,12 +383,7 @@ mod tests {
         let args = vec!["-n".into(), "30".into(), "127.0.0.1".into()];
         let started = Instant::now();
         let err = runner
-            .run(&ProcessSpec {
-                program: &ping,
-                args: &args,
-                timeout: Duration::from_secs(30),
-                cancel: &cancel,
-            })
+            .run(&ProcessSpec { program: &ping, args: &args, timeout: Duration::from_secs(30), cancel: &cancel })
             .unwrap_err();
         stopper.join().unwrap();
         assert_eq!(err, SttError::Cancelled);
@@ -414,12 +404,7 @@ mod tests {
         let args = vec!["-n".into(), "30".into(), "127.0.0.1".into()];
         let started = Instant::now();
         let err = runner
-            .run(&ProcessSpec {
-                program: &ping,
-                args: &args,
-                timeout: Duration::from_secs(30),
-                cancel: &cancel,
-            })
+            .run(&ProcessSpec { program: &ping, args: &args, timeout: Duration::from_secs(30), cancel: &cancel })
             .unwrap_err();
         dropper.join().unwrap();
         assert_eq!(err, SttError::Cancelled);

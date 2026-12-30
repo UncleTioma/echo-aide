@@ -297,7 +297,8 @@ mod tests {
 
     #[test]
     fn a_group_that_fades_repaints_only_its_place() {
-        let faded = |a| [fill(400.0, 1.0), DrawOp::PushOpacity(a), fill(0.0, 1.0), DrawOp::PopOpacity, fill(800.0, 1.0)];
+        let faded =
+            |a| [fill(400.0, 1.0), DrawOp::PushOpacity(a), fill(0.0, 1.0), DrawOp::PopOpacity, fill(800.0, 1.0)];
         assert_eq!(damage(&faded(0.2), &faded(0.4)), Damage::Area(Rect::new(8.0, -2.0, 24.0, 24.0)));
     }
 }

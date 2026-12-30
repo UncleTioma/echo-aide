@@ -121,9 +121,17 @@ fn bar_buttons_have_tooltips_and_light_up_while_their_popup_is_open() {
     let paint = |data: &BarData| {
         let mut session = Session::new();
         let mut canvas = RecordingCanvas::new();
-        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], Rect::new(0.0, 0.0, 900.0, 64.0), |ui| {
-            super::super::view::bar(ui, data, false, 0.0, 0.0);
-        });
+        session.paint(
+            &mut canvas,
+            &Theme::dark(),
+            1.0,
+            &Input::default(),
+            &[],
+            Rect::new(0.0, 0.0, 900.0, 64.0),
+            |ui| {
+                super::super::view::bar(ui, data, false, 0.0, 0.0);
+            },
+        );
         (session.frame().clone(), canvas.ops)
     };
     let (frame, closed) = paint(&data);
@@ -177,9 +185,17 @@ fn battery_chip_renders_low_saver_and_desktop_states() {
         }];
         let mut session = Session::new();
         let mut canvas = RecordingCanvas::new();
-        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], Rect::new(0.0, 0.0, 1200.0, 44.0), |ui| {
-            super::super::view::bar(ui, &d, false, 0.0, 0.0);
-        });
+        session.paint(
+            &mut canvas,
+            &Theme::dark(),
+            1.0,
+            &Input::default(),
+            &[],
+            Rect::new(0.0, 0.0, 1200.0, 44.0),
+            |ui| {
+                super::super::view::bar(ui, &d, false, 0.0, 0.0);
+            },
+        );
         (session.frame().clone(), canvas.ops)
     };
 
@@ -228,7 +244,10 @@ fn ipcalc_fits_720p_and_hides_subnetting_for_32_and_one_page_pager() {
     data.tools.ip.set_input("not-an-ip");
     let invalid_size = size(PanelKind::IpCalc, &data).unwrap();
     assert!(invalid_size.1 < 400);
-    assert!(!frame(&data, PanelKind::IpCalc).hits.iter().any(|h| matches!(h.action, Some(Msg::Tool(ToolMsg::IpCopy { .. })))));
+    assert!(!frame(&data, PanelKind::IpCalc)
+        .hits
+        .iter()
+        .any(|h| matches!(h.action, Some(Msg::Tool(ToolMsg::IpCopy { .. })))));
 }
 
 #[test]
@@ -312,9 +331,17 @@ fn the_volume_popup_mutes_and_names_the_state() {
         let height = super::super::view::VOLUME_SIZE_DIP.1 as f32;
         let mut session = Session::new();
         let mut canvas = RecordingCanvas::new();
-        session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], Rect::new(0.0, 0.0, 320.0, height), |ui| {
-            super::super::view::panel(ui, &data, PanelKind::Volume);
-        });
+        session.paint(
+            &mut canvas,
+            &Theme::dark(),
+            1.0,
+            &Input::default(),
+            &[],
+            Rect::new(0.0, 0.0, 320.0, height),
+            |ui| {
+                super::super::view::panel(ui, &data, PanelKind::Volume);
+            },
+        );
         let hit = session.frame().hits.iter().find(|h| h.action == Some(Msg::ToggleMute)).expect("a mute button");
         assert_eq!(hit.name, name);
         assert!((8.0..=24.0).contains(&(height - hit.rect.bottom())), "the card ends under the button");
@@ -390,7 +417,8 @@ fn every_state_of_the_speed_test_fits_its_card_and_names_its_buttons() {
         frame(&data, PanelKind::Network).a11y_nodes.into_iter().map(|n| n.name).collect()
     };
     let result = names("vpn");
-    for text in ["Upload: 62.8 Mbit/s", "Server: Kyiv (KBP)", "Measured through the VPN", "Ping is measured over HTTP"] {
+    for text in ["Upload: 62.8 Mbit/s", "Server: Kyiv (KBP)", "Measured through the VPN", "Ping is measured over HTTP"]
+    {
         assert!(result.iter().any(|n| n == text), "{text}: {result:?}");
     }
 }

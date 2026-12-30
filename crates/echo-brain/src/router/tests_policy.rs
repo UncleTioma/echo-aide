@@ -32,11 +32,7 @@ struct FakeProvider {
 
 impl FakeProvider {
     fn new(id: &str, response: Result<Response, ProviderError>) -> Arc<Self> {
-        Arc::new(Self {
-            id: id.into(),
-            response: Mutex::new(response),
-            requests: Mutex::new(Vec::new()),
-        })
+        Arc::new(Self { id: id.into(), response: Mutex::new(response), requests: Mutex::new(Vec::new()) })
     }
 }
 
@@ -87,14 +83,33 @@ fn answer_policy_is_simple_question() {
     struct SimpleQuestionCase<'a>(&'a str, &'a str, Vec<ChatMessage>, bool, Vec<String>, bool);
 
     let cases = vec![
-        SimpleQuestionCase("simple short question with empty history", "Скільки днів у лютому?", vec![], false, vec![], true),
+        SimpleQuestionCase(
+            "simple short question with empty history",
+            "Скільки днів у лютому?",
+            vec![],
+            false,
+            vec![],
+            true,
+        ),
         SimpleQuestionCase("empty prompt", "   ", vec![], false, vec![], false),
         SimpleQuestionCase("attachment present", "Що тут?", vec![], true, vec![], false),
-        SimpleQuestionCase("document prompt", "[ІНСТРУКЦІЯ ДЛЯ АСИСТЕНТА: текст]\n=== Документ: file.txt ===", vec![], false, vec![], false),
+        SimpleQuestionCase(
+            "document prompt",
+            "[ІНСТРУКЦІЯ ДЛЯ АСИСТЕНТА: текст]\n=== Документ: file.txt ===",
+            vec![],
+            false,
+            vec![],
+            false,
+        ),
         SimpleQuestionCase(
             "recording chat history by widget type",
             "Про що йшла мова?",
-            vec![ChatMessage { role: "assistant".into(), kind: "recording".into(), widget_type: "recording".into(), ..Default::default() }],
+            vec![ChatMessage {
+                role: "assistant".into(),
+                kind: "recording".into(),
+                widget_type: "recording".into(),
+                ..Default::default()
+            }],
             false,
             vec![],
             false,
@@ -124,7 +139,12 @@ fn answer_policy_is_simple_question() {
             "А детальніше?",
             vec![
                 ChatMessage { role: "user".into(), content: "Розкажи про Go".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "Go — це мова програмування.".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "Go — це мова програмування.".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -135,7 +155,13 @@ fn answer_policy_is_simple_question() {
             "Привіт, як справи?",
             vec![
                 ChatMessage { role: "user".into(), content: "Розкажи про Go".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "Go — це мова програмування.".into(), answered_by: "gemini".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "Go — це мова програмування.".into(),
+                    answered_by: "gemini".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -146,7 +172,13 @@ fn answer_policy_is_simple_question() {
             "Хто написав Енеїду?",
             vec![
                 ChatMessage { role: "user".into(), content: "Розкажи про Go".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "Go — це мова програмування.".into(), answered_by: "gemini".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "Go — це мова програмування.".into(),
+                    answered_by: "gemini".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -156,8 +188,16 @@ fn answer_policy_is_simple_question() {
             "previous assistant text from local model",
             "А у високосний рік?",
             vec![
-                ChatMessage { role: "user".into(), content: "Скільки днів у лютому?".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "28 днів.".into(), answered_by: "local".into(), ..Default::default() },
+                ChatMessage {
+                    role: "user".into(), content: "Скільки днів у лютому?".into(), ..Default::default()
+                },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "28 днів.".into(),
+                    answered_by: "local".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -167,8 +207,20 @@ fn answer_policy_is_simple_question() {
             "widget message after local text still allows local",
             "Скільки днів у березні?",
             vec![
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "28 днів.".into(), answered_by: "local".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "widget".into(), widget_type: "weather".into(), content: "Погода".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "28 днів.".into(),
+                    answered_by: "local".into(),
+                    ..Default::default()
+                },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "widget".into(),
+                    widget_type: "weather".into(),
+                    content: "Погода".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -178,8 +230,19 @@ fn answer_policy_is_simple_question() {
             "widget message after primary text still stays with primary",
             "Продовжи",
             vec![
-                ChatMessage { role: "assistant".into(), kind: "text".into(), content: "Відповідь".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "widget".into(), widget_type: "timer".into(), content: "Таймер".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "text".into(),
+                    content: "Відповідь".into(),
+                    ..Default::default()
+                },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "widget".into(),
+                    widget_type: "timer".into(),
+                    content: "Таймер".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -190,7 +253,13 @@ fn answer_policy_is_simple_question() {
             "Яка столиця Польщі?",
             vec![
                 ChatMessage { role: "user".into(), content: "таймер 5 хв".into(), ..Default::default() },
-                ChatMessage { role: "assistant".into(), kind: "widget".into(), widget_type: "timer".into(), content: "Таймер".into(), ..Default::default() },
+                ChatMessage {
+                    role: "assistant".into(),
+                    kind: "widget".into(),
+                    widget_type: "timer".into(),
+                    content: "Таймер".into(),
+                    ..Default::default()
+                },
             ],
             false,
             vec![],
@@ -358,14 +427,8 @@ fn local_auth_and_warmup() {
 
 #[test]
 fn provider_client_calls_provider_trait_and_rotates_history() {
-    let fake = FakeProvider::new(
-        "local",
-        Ok(Response {
-            text: "Ось результат".into(),
-            tool_calls: vec![],
-            usage: None,
-        }),
-    );
+    let fake =
+        FakeProvider::new("local", Ok(Response { text: "Ось результат".into(), tool_calls: vec![], usage: None }));
     let fake_dyn: Arc<dyn Provider> = fake.clone();
     let cfg = CommandsConfig::builtin();
     let client = ProviderClient::local_builtin(Arc::new(move || fake_dyn.clone()))
@@ -374,15 +437,18 @@ fn provider_client_calls_provider_trait_and_rotates_history() {
 
     let history = vec![
         ChatMessage { role: "user".into(), content: "а".repeat(2_000), ..Default::default() },
-        ChatMessage { role: "assistant".into(), content: "б".repeat(2_000), answered_by: "local".into(), ..Default::default() },
+        ChatMessage {
+            role: "assistant".into(),
+            content: "б".repeat(2_000),
+            answered_by: "local".into(),
+            ..Default::default()
+        },
     ];
     let local_hist = local_simple_history(&history);
     assert_eq!(local_hist.len(), 1);
     assert_eq!(local_hist[0].role, "assistant");
 
-    let resp = client
-        .generate_with_history(&local_hist, "Привіт", &[], Language::Uk, &CancelToken::new())
-        .unwrap();
+    let resp = client.generate_with_history(&local_hist, "Привіт", &[], Language::Uk, &CancelToken::new()).unwrap();
     assert_eq!(resp.text_response, "Ось результат");
 
     let reqs = fake.requests.lock().unwrap();
@@ -401,11 +467,9 @@ fn provider_client_calls_provider_trait_and_rotates_history() {
         }),
     );
     let fake_tool_dyn: Arc<dyn Provider> = fake_tool.clone();
-    let cloud = ProviderClient::new(fake_tool_dyn, "gemini-flash-lite-latest")
-        .with_commands(CommandsConfig::builtin());
-    let tool_resp = cloud
-        .generate("Яка погода у Києві?", &["weather".into()], Language::Uk, &CancelToken::new())
-        .unwrap();
+    let cloud = ProviderClient::new(fake_tool_dyn, "gemini-flash-lite-latest").with_commands(CommandsConfig::builtin());
+    let tool_resp =
+        cloud.generate("Яка погода у Києві?", &["weather".into()], Language::Uk, &CancelToken::new()).unwrap();
     assert!(tool_resp.has_function_call);
     assert_eq!(tool_resp.function_name, "weather");
     assert_eq!(tool_resp.arguments["city"], "Kyiv");
@@ -464,18 +528,14 @@ fn tools_schema_and_structured_reply_validation_and_junk_fallback() {
     let injection = r#"{"kind":"command","command":"ping_server","arguments":{"target":"8.8.8.8; whoami","count":4}}"#;
     assert_eq!(
         validate_command_reply(injection, &cfg, Language::En),
-        ValidatedCommandReply::Text {
-            text: "Could not process the model response.".into(),
-            fallback_from_junk: true,
-        }
+        ValidatedCommandReply::Text { text: "Could not process the model response.".into(), fallback_from_junk: true }
     );
 
     let unwhitelisted = r#"{"kind":"command","command":"rm_rf","arguments":{}}"#;
     assert_eq!(
         validate_command_reply(unwhitelisted, &cfg, Language::Uk),
         ValidatedCommandReply::Text {
-            text: "Не вдалося обробити відповідь моделі.".into(),
-            fallback_from_junk: true,
+            text: "Не вдалося обробити відповідь моделі.".into(), fallback_from_junk: true
         }
     );
 
@@ -483,16 +543,10 @@ fn tools_schema_and_structured_reply_validation_and_junk_fallback() {
     assert_eq!(parse_command_reply("not json at all"), Err(CommandReplyError::InvalidJson));
     assert_eq!(
         validate_command_reply("{\"kind\":\"command\",\"command\":", &cfg, Language::En),
-        ValidatedCommandReply::Text {
-            text: "Could not process the model response.".into(),
-            fallback_from_junk: true,
-        }
+        ValidatedCommandReply::Text { text: "Could not process the model response.".into(), fallback_from_junk: true }
     );
     assert_eq!(
         validate_command_reply("Just a normal prose reply.", &cfg, Language::En),
-        ValidatedCommandReply::Text {
-            text: "Just a normal prose reply.".into(),
-            fallback_from_junk: true,
-        }
+        ValidatedCommandReply::Text { text: "Just a normal prose reply.".into(), fallback_from_junk: true }
     );
 }

@@ -2,18 +2,18 @@
 
 use echo_core::{
     bar_actions::{ActionItem, ActionKind},
-    bar_tooltip,
-    pill::{pill_state, PillView},
     bar_edit::{
         catalog,
         drag::{self, Held, Label, Plan, Track},
         edit::{EditMsg, EditState, Slot},
-        release::Release,
         group,
         place::{self, Content, Part, Placement, Unit},
+        release::Release,
     },
+    bar_tooltip,
     i18n::tr,
     music_player::{hides_idle, room},
+    pill::{pill_state, PillView},
     settings::{groupable, BarLayout},
     speedtest::face::WIDGET,
 };
@@ -381,7 +381,8 @@ fn content(data: &BarData, vertical: bool, length: f32) -> Content {
     Content {
         apps: data.apps.len(),
         pinned_apps: data.apps.iter().take_while(|a| a.pinned).count(),
-        battery: data.system.battery.is_some() || data.system.battery_state.is_some_and(|b| b.available && !b.has_battery),
+        battery: data.system.battery.is_some()
+            || data.system.battery_state.is_some_and(|b| b.available && !b.has_battery),
         ticker: data.readings.crypto.as_ref().map_or(0.0, echo_core::bar_faces::ticker_width),
         compact: vertical || length < 700.0,
         editing: data.edit.is_some(),
@@ -479,11 +480,19 @@ pub fn bar(ui: &mut Ui<Msg>, data: &BarData, vertical: bool, scroll: f64, pos: f
         let pinned_count = data.apps.iter().take_while(|a| a.pinned).count();
         let line_pos = if gap == 0 {
             pinned_rects.first().filter(|(i, _)| *i == 0).map(|(_, rect)| {
-                if vertical { rect.y - r.y - 1.5 } else { rect.x - r.x - 1.5 }
+                if vertical {
+                    rect.y - r.y - 1.5
+                } else {
+                    rect.x - r.x - 1.5
+                }
             })
         } else if gap == pinned_count {
             pinned_rects.last().filter(|(i, _)| *i + 1 == pinned_count).map(|(_, rect)| {
-                if vertical { rect.bottom() - r.y + 0.5 } else { rect.right() - r.x + 0.5 }
+                if vertical {
+                    rect.bottom() - r.y + 0.5
+                } else {
+                    rect.right() - r.x + 0.5
+                }
             })
         } else {
             let prev = pinned_rects.iter().find(|(i, _)| *i + 1 == gap).map(|(_, r)| r);
@@ -638,11 +647,7 @@ fn group_grips(ui: &mut Ui<Msg>, v: &EditView<'_>, groups: &[drag::Group], hover
             continue;
         }
         let along = v.axis.at((g.start + g.end - GRIP) / 2.0, GRIP);
-        let at = if vertical {
-            Rect::new(bar.x, along.y, depth, GRIP)
-        } else {
-            Rect::new(along.x, bar.y, GRIP, depth)
-        };
+        let at = if vertical { Rect::new(bar.x, along.y, depth, GRIP) } else { Rect::new(along.x, bar.y, GRIP, depth) };
         let over = hovered.is_some_and(|h| members.iter().any(|m| m == h));
         let id = ui.with_id(&("grip", &members[0]), |ui| ui.make_id("grip"));
         let action = Msg::Edit(EditMsg::SelectGroup(members));

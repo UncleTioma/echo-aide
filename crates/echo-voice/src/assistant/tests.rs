@@ -104,16 +104,15 @@ fn rig(stt: MockStt, installed: bool) -> Rig {
     let (sink, open, card) = (Sink::default(), Arc::<AtomicUsize>::default(), Arc::<Card>::default());
     let activity = RecordingActivity::default();
     let cues = Arc::<AtomicUsize>::default();
-    let io =
-        Fake {
-            sink: sink.clone(),
-            open: open.clone(),
-            stt,
-            installed,
-            card: card.clone(),
-            activity: activity.clone(),
-            cues: cues.clone(),
-        };
+    let io = Fake {
+        sink: sink.clone(),
+        open: open.clone(),
+        stt,
+        installed,
+        card: card.clone(),
+        activity: activity.clone(),
+        cues: cues.clone(),
+    };
     let (tx, woken) = mpsc::channel();
     let tx = Mutex::new(tx);
     let driver = VoiceDriver::new(

@@ -8,8 +8,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetShellWindow, GetWindowThreadProcessId, IsWindowVisible, SendMessageTimeoutW, ShowWindow, SMTO_ABORTIFHUNG,
-    SW_HIDE, SW_SHOWNA, WM_NULL,
+    FindWindowExW, GetShellWindow, GetWindowThreadProcessId, IsWindowVisible, SendMessageTimeoutW, ShowWindow,
+    SMTO_ABORTIFHUNG, SW_HIDE, SW_SHOWNA, WM_NULL,
 };
 
 const PROBE_TIMEOUT_MS: u32 = 1500;

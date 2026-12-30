@@ -8,12 +8,7 @@ use echo_brain::{
     http::{CancelToken, HttpClient, HttpConfig},
 };
 use echo_platform::uiloop::{post, Event};
-use std::{
-    path::Path,
-    sync::mpsc,
-    thread::JoinHandle,
-    time::Duration,
-};
+use std::{path::Path, sync::mpsc, thread::JoinHandle, time::Duration};
 
 use super::popups::weather::{emoji, Now};
 
@@ -152,7 +147,11 @@ fn format_weather(data: &WeatherData, stale: bool) -> Reading {
     let tooltip = if stale {
         echo_core::i18n::tr("Last known weather (offline)").to_owned()
     } else {
-        [data.city.as_str(), data.condition.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
+        [data.city.as_str(), data.condition.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
     };
     Reading {
         chip: format!(
@@ -276,9 +275,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let calls = Arc::new(AtomicUsize::new(0));
         let source = FakeWeather { calls: calls.clone(), seen: Default::default(), temp: 1.0, lost: 1 };
-        let worker =
-            WeatherWorker::start_with(&dir, "Lviv".into(), "celsius".into(), "en".into(), CancelToken::new(), || {}, source)
-                .unwrap();
+        let worker = WeatherWorker::start_with(
+            &dir,
+            "Lviv".into(),
+            "celsius".into(),
+            "en".into(),
+            CancelToken::new(),
+            || {},
+            source,
+        )
+        .unwrap();
         let next = || worker.rx.recv_timeout(Duration::from_secs(5)).unwrap();
         worker.refresh();
         assert_eq!(next(), News { reading: None, retry_in: Some(Duration::from_secs(30)) });

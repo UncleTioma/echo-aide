@@ -5,7 +5,6 @@ use crate::shell::{
     widgets::view as card,
 };
 use echo_core::{
-    widgets::{Card, Cmd},
     i18n::tr,
     pill_input::{
         answer::{Answer, Status, HEADER_H, PAD},
@@ -13,6 +12,7 @@ use echo_core::{
         Item, ItemKind, PillInput,
     },
     voice::{self, Phase},
+    widgets::{Card, Cmd},
 };
 use echo_ui::{FieldResponse, Markdown, Point, Rect, Role, Spec, TextOpts, Theme, Ui};
 
@@ -133,7 +133,13 @@ pub fn voice(ui: &mut Ui<'_, Msg>, view: &voice::View) {
         ui.fill(track, 2.0, t.hover);
         ui.fill(Rect::new(track.x, track.y, track.w * view.level, track.h), 2.0, t.accent);
     } else {
-        ui.draw_text(&view.text, Rect::new(rest, r.y, (end - rest).max(0.0), r.h), &t.font_caption, t.text_dim, one_line);
+        ui.draw_text(
+            &view.text,
+            Rect::new(rest, r.y, (end - rest).max(0.0), r.h),
+            &t.font_caption,
+            t.text_dim,
+            one_line,
+        );
     }
 }
 

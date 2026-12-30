@@ -1,6 +1,5 @@
 use super::types::{
-    ActionResult, ExecStatus, StepType, TerminalExecResult, WorkflowStep, WorkflowStepResult,
-    COMMAND_TIMEOUT_MS,
+    ActionResult, ExecStatus, StepType, TerminalExecResult, WorkflowStep, WorkflowStepResult, COMMAND_TIMEOUT_MS,
 };
 use crate::commands::slash::parse_whitelist_args;
 use crate::commands::Validated;
@@ -49,19 +48,9 @@ pub enum StepOutcome {
 }
 
 pub(super) enum PreparedStep {
-    Action {
-        action: StepAction,
-        raw_cmd: String,
-        default_ok_msg: String,
-    },
-    Confirm {
-        prompt: String,
-        is_command: bool,
-    },
-    Immediate {
-        result: WorkflowStepResult,
-        final_update: Option<ActionResult>,
-    },
+    Action { action: StepAction, raw_cmd: String, default_ok_msg: String },
+    Confirm { prompt: String, is_command: bool },
+    Immediate { result: WorkflowStepResult, final_update: Option<ActionResult> },
 }
 
 pub fn default_slash_action_result(action: &SlashAction) -> Option<ActionResult> {
@@ -75,12 +64,7 @@ pub fn default_slash_action_result(action: &SlashAction) -> Option<ActionResult>
         } else {
             format!("Calculator: {expression}")
         };
-        return Some(ActionResult::widget(
-            "calc",
-            "calculator",
-            serde_json::Value::Object(data),
-            msg,
-        ));
+        return Some(ActionResult::widget("calc", "calculator", serde_json::Value::Object(data), msg));
     }
     None
 }
@@ -168,11 +152,8 @@ pub(super) fn prepare_step(
         }
         StepType::Speak => {
             let phrase = step.target.trim().to_string();
-            let ok_msg = if lang == Language::Uk {
-                format!("Озвучено: {phrase}")
-            } else {
-                format!("Spoken: {phrase}")
-            };
+            let ok_msg =
+                if lang == Language::Uk { format!("Озвучено: {phrase}") } else { format!("Spoken: {phrase}") };
             PreparedStep::Action {
                 action: StepAction::Speak { phrase },
                 raw_cmd: step.target.clone(),
@@ -182,11 +163,8 @@ pub(super) fn prepare_step(
         StepType::SysAction => prepare_sys_action(lang, step, &base_res),
         StepType::Confirm => {
             let text = step.target.trim();
-            let prompt = if text.is_empty() {
-                pick(lang, "Continue?", "Продовжити?")
-            } else {
-                text.to_string()
-            };
+            let prompt =
+                if text.is_empty() { pick(lang, "Continue?", "Продовжити?") } else { text.to_string() };
             PreparedStep::Confirm { prompt, is_command: false }
         }
         StepType::Delay => {
@@ -251,10 +229,7 @@ fn prepare_app(lang: Language, step: &WorkflowStep, ctx: &RunContext<'_>) -> Pre
             format!("Launched app {}", step.target)
         };
         return PreparedStep::Action {
-            action: StepAction::Slash(SlashAction::LaunchApp {
-                slug: app.slug.clone(),
-                args: step.args.clone(),
-            }),
+            action: StepAction::Slash(SlashAction::LaunchApp { slug: app.slug.clone(), args: step.args.clone() }),
             raw_cmd: step.target.clone(),
             default_ok_msg: ok_msg,
         };
@@ -265,10 +240,7 @@ fn prepare_app(lang: Language, step: &WorkflowStep, ctx: &RunContext<'_>) -> Pre
         format!("Launched {}", step.target)
     };
     PreparedStep::Action {
-        action: StepAction::Slash(SlashAction::LaunchTarget {
-            target: step.target.clone(),
-            args: step.args.clone(),
-        }),
+        action: StepAction::Slash(SlashAction::LaunchTarget { target: step.target.clone(), args: step.args.clone() }),
         raw_cmd: step.target.clone(),
         default_ok_msg: ok_msg,
     }
@@ -295,11 +267,7 @@ fn prepare_url(lang: Language, step: &WorkflowStep) -> PreparedStep {
 
 fn prepare_project(lang: Language, step: &WorkflowStep, ctx: &RunContext<'_>) -> PreparedStep {
     if let Some(proj) = find_project(ctx.projects, &step.target) {
-        let ide = if step.args.trim().is_empty() {
-            None
-        } else {
-            Some(step.args.trim().to_string())
-        };
+        let ide = if step.args.trim().is_empty() { None } else { Some(step.args.trim().to_string()) };
         let ok_msg = if lang == Language::Uk {
             format!("Відкрито проєкт {}", proj.name)
         } else {
@@ -321,10 +289,7 @@ fn prepare_project(lang: Language, step: &WorkflowStep, ctx: &RunContext<'_>) ->
         format!("Opened {}", step.target)
     };
     PreparedStep::Action {
-        action: StepAction::OpenProjectPath {
-            path: step.target.clone(),
-            ide_or_args: step.args.clone(),
-        },
+        action: StepAction::OpenProjectPath { path: step.target.clone(), ide_or_args: step.args.clone() },
         raw_cmd: step.target.clone(),
         default_ok_msg: ok_msg,
     }
@@ -356,11 +321,7 @@ fn prepare_sys_action(
         };
         return PreparedStep::Immediate { result: base_res(false, msg), final_update: None };
     };
-    PreparedStep::Action {
-        action: StepAction::System(sys),
-        raw_cmd: step.target.clone(),
-        default_ok_msg: ok_msg,
-    }
+    PreparedStep::Action { action: StepAction::System(sys), raw_cmd: step.target.clone(), default_ok_msg: ok_msg }
 }
 
 fn prepare_echo_cmd(
@@ -370,11 +331,7 @@ fn prepare_echo_cmd(
     base_res: &dyn Fn(bool, String) -> WorkflowStepResult,
 ) -> PreparedStep {
     let trimmed = step.target.trim();
-    let cmd_str = if trimmed.starts_with('/') {
-        trimmed.to_string()
-    } else {
-        format!("/{trimmed}")
-    };
+    let cmd_str = if trimmed.starts_with('/') { trimmed.to_string() } else { format!("/{trimmed}") };
     match run_slash_cmd(&cmd_str, ctx) {
         Ok(SlashAction::Unknown { input }) => {
             let msg = if lang == Language::Uk {
@@ -400,11 +357,7 @@ fn prepare_echo_cmd(
             } else {
                 format!("Executed: {cmd_str}")
             };
-            PreparedStep::Action {
-                action: StepAction::Slash(slash_action),
-                raw_cmd: cmd_str,
-                default_ok_msg: ok_msg,
-            }
+            PreparedStep::Action { action: StepAction::Slash(slash_action), raw_cmd: cmd_str, default_ok_msg: ok_msg }
         }
         Err(err) => {
             let msg = err.to_string();
@@ -490,9 +443,7 @@ fn finish_echo_cmd(
                 res.message = msg;
                 return (res, Some(action_res));
             }
-            if action_res.kind == "terminal"
-                && action_res.terminal_result.as_ref().is_some_and(|t| !t.success)
-            {
+            if action_res.kind == "terminal" && action_res.terminal_result.as_ref().is_some_and(|t| !t.success) {
                 let msg = if action_res.message.trim().is_empty() {
                     if lang == Language::Uk {
                         format!("Команда {raw_cmd} завершилась з помилкою")
@@ -506,16 +457,10 @@ fn finish_echo_cmd(
                 res.message = msg.clone();
                 return (res, Some(ActionResult::error(raw_cmd, msg)));
             }
-            res.message = if action_res.message.is_empty() {
-                default_ok_msg.to_string()
-            } else {
-                action_res.message.clone()
-            };
-            let final_out = if action_res.kind == "widget" || action_res.kind == "text" {
-                Some(action_res)
-            } else {
-                None
-            };
+            res.message =
+                if action_res.message.is_empty() { default_ok_msg.to_string() } else { action_res.message.clone() };
+            let final_out =
+                if action_res.kind == "widget" || action_res.kind == "text" { Some(action_res) } else { None };
             (res, final_out)
         }
         StepOutcome::Ok(msg_opt) => {

@@ -41,7 +41,9 @@ impl HttpTransport {
         loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
                 Ok(value) => return Ok(value),
-                Err(mpsc::RecvTimeoutError::Timeout) if self.cancel.is_cancelled() => return Err(ModelError::Cancelled),
+                Err(mpsc::RecvTimeoutError::Timeout) if self.cancel.is_cancelled() => {
+                    return Err(ModelError::Cancelled)
+                }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     return Err(ModelError::Unavailable(tr("The built-in model is not running").into()))
@@ -173,7 +175,12 @@ mod tests {
 
     fn config(provider: &str, url: &str) -> LocalConfig {
         let endpoint = Endpoint { url: url.into(), model: "local-test".into(), unavailable_reason: None };
-        LocalConfig { provider: provider.into(), ollama: endpoint.clone(), lmstudio: endpoint, ..LocalConfig::default() }
+        LocalConfig {
+            provider: provider.into(),
+            ollama: endpoint.clone(),
+            lmstudio: endpoint,
+            ..LocalConfig::default()
+        }
     }
 
     fn run(config: &LocalConfig, cancel: CancelToken) -> Result<Vec<echo_core::privacy::Entity>, ModelError> {
@@ -192,7 +199,8 @@ mod tests {
     #[test]
     fn a_redirect_is_not_followed() {
         let (target, forwarded) = server(Some(("200 OK", String::new())));
-        let status: &'static str = Box::leak(format!("307 Temporary Redirect\r\nLocation: {target}/x").into_boxed_str());
+        let status: &'static str =
+            Box::leak(format!("307 Temporary Redirect\r\nLocation: {target}/x").into_boxed_str());
         let (url, _) = server(Some((status, String::new())));
         let error = run(&config("ollama", &url), CancelToken::new()).unwrap_err();
         assert!(error.to_string().contains("307"), "{error}");

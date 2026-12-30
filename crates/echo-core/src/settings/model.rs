@@ -132,7 +132,10 @@ impl Settings {
         choices!(news_language, ["app", "en", "uk"]);
         choices!(privacy_provider, ["auto", "ollama", "lmstudio", "local", "regex"]);
         choices!(ai_provider, ["gemini", "openai", "claude", "claude_code", "chatgpt", "ollama", "lmstudio", "local"]);
-        choices!(fallback_provider, ["gemini", "openai", "claude", "claude_code", "chatgpt", "ollama", "lmstudio", "local"]);
+        choices!(
+            fallback_provider,
+            ["gemini", "openai", "claude", "claude_code", "chatgpt", "ollama", "lmstudio", "local"]
+        );
         choices!(clipboard_pill, ["all", "files", "off"]);
         choices!(clipboard_history_keep, ["8h", "1d", "7d"]);
         choices!(speak_replies, ["always", "short", "never"]);

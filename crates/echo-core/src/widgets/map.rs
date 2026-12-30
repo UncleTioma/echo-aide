@@ -50,13 +50,7 @@ impl TileKey {
     }
 
     pub fn cache_rel_path(self) -> String {
-        format!(
-            "{}_{}_{}_{}.png",
-            self.layer.cache_prefix(),
-            self.z,
-            self.x,
-            self.y
-        )
+        format!("{}_{}_{}_{}.png", self.layer.cache_prefix(), self.z, self.x, self.y)
     }
 }
 
@@ -119,8 +113,7 @@ pub fn zoom_at(
         return ((lat, lon), zoom);
     }
     let (cx, cy) = lat_lon_to_world_px(lat, lon, zoom);
-    let (anchor_lat, anchor_lon) =
-        world_px_to_lat_lon(cx + anchor_dx_from_center, cy + anchor_dy_from_center, zoom);
+    let (anchor_lat, anchor_lon) = world_px_to_lat_lon(cx + anchor_dx_from_center, cy + anchor_dy_from_center, zoom);
     let (ax, ay) = lat_lon_to_world_px(anchor_lat, anchor_lon, new_zoom);
     let next_center = world_px_to_lat_lon(ax - anchor_dx_from_center, ay - anchor_dy_from_center, new_zoom);
     (next_center, new_zoom)
@@ -173,12 +166,7 @@ pub fn visible_tiles(
                 let sx = ((tx as f64) * TILE_SIZE - left_world) as f32;
                 let sy = ((ty as f64) * TILE_SIZE - top_world) as f32;
                 out.push(TilePlacement {
-                    key: TileKey {
-                        layer,
-                        z,
-                        x: wrapped_x,
-                        y: ty as u32,
-                    },
+                    key: TileKey { layer, z, x: wrapped_x, y: ty as u32 },
                     screen_x: sx,
                     screen_y: sy,
                     size: TILE_SIZE as f32,
@@ -194,9 +182,7 @@ pub fn tile_url(layer: TileLayer, z: u8, x: u32, y: u32) -> String {
         TileLayer::Base => "World_Dark_Gray_Base",
         TileLayer::Reference => "World_Dark_Gray_Reference",
     };
-    format!(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{service}/MapServer/tile/{z}/{y}/{x}"
-    )
+    format!("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{service}/MapServer/tile/{z}/{y}/{x}")
 }
 
 pub fn google_maps_url(lat: f64, lon: f64) -> String {
@@ -235,19 +221,12 @@ struct NominatimItem {
 }
 
 pub fn parse_nominatim(body: &[u8]) -> Result<Option<MapLocation>, String> {
-    let items: Vec<NominatimItem> =
-        serde_json::from_slice(body).map_err(|e| format!("geocode parse failed: {e}"))?;
+    let items: Vec<NominatimItem> = serde_json::from_slice(body).map_err(|e| format!("geocode parse failed: {e}"))?;
     let Some(first) = items.into_iter().next() else {
         return Ok(None);
     };
-    let lat: f64 = first
-        .lat
-        .parse()
-        .map_err(|_| "geocode returned invalid latitude".to_string())?;
-    let lon: f64 = first
-        .lon
-        .parse()
-        .map_err(|_| "geocode returned invalid longitude".to_string())?;
+    let lat: f64 = first.lat.parse().map_err(|_| "geocode returned invalid latitude".to_string())?;
+    let lon: f64 = first.lon.parse().map_err(|_| "geocode returned invalid longitude".to_string())?;
     if !lat.is_finite() || !lon.is_finite() {
         return Err("geocode returned non-finite coordinates".to_string());
     }
@@ -259,11 +238,7 @@ pub fn parse_nominatim(body: &[u8]) -> Result<Option<MapLocation>, String> {
 }
 
 pub fn short_place_name(display_name: &str) -> String {
-    let parts: Vec<&str> = display_name
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect();
+    let parts: Vec<&str> = display_name.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
     if parts.len() >= 2 {
         format!("{}, {}", parts[0], parts[parts.len() - 1])
     } else if let Some(only) = parts.first() {
@@ -347,14 +322,7 @@ impl MapState {
 
     pub fn zoom_step(&mut self, delta: i8, anchor_dx: f64, anchor_dy: f64) {
         let next = (self.zoom as i16 + i16::from(delta)).clamp(i16::from(MIN_ZOOM), i16::from(MAX_ZOOM)) as u8;
-        let ((lat, lon), z) = zoom_at(
-            self.center_lat,
-            self.center_lon,
-            self.zoom,
-            next,
-            anchor_dx,
-            anchor_dy,
-        );
+        let ((lat, lon), z) = zoom_at(self.center_lat, self.center_lon, self.zoom, next, anchor_dx, anchor_dy);
         self.center_lat = lat;
         self.center_lon = lon;
         self.zoom = z;
@@ -362,10 +330,7 @@ impl MapState {
 }
 
 pub fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -436,21 +401,9 @@ mod tests {
     #[test]
     fn cache_eviction_oldest_first_until_under_cap() {
         let files = vec![
-            CachedFileMeta {
-                name: "b.png".into(),
-                size: 40,
-                mtime_secs: 20,
-            },
-            CachedFileMeta {
-                name: "a.png".into(),
-                size: 50,
-                mtime_secs: 10,
-            },
-            CachedFileMeta {
-                name: "c.png".into(),
-                size: 30,
-                mtime_secs: 30,
-            },
+            CachedFileMeta { name: "b.png".into(), size: 40, mtime_secs: 20 },
+            CachedFileMeta { name: "a.png".into(), size: 50, mtime_secs: 10 },
+            CachedFileMeta { name: "c.png".into(), size: 30, mtime_secs: 30 },
         ];
         assert_eq!(plan_cache_eviction(files.clone(), 120), Vec::<String>::new());
         assert_eq!(plan_cache_eviction(files, 70), vec!["a.png"]);

@@ -3,7 +3,14 @@
 
 use super::style::{self, Palette};
 use super::{card, feed as feed_view, provider};
+use super::{drawer, history, models::ModelMenu, tabs::PanelMsg};
+use crate::shell::alias_form_view::AliasesPanel;
+use crate::shell::recordings::RecordingsPage;
+use crate::shell::row_icons::RowIcons;
+use crate::shell::settings_ui::SettingsPage;
 use echo_brain::providers::chatgpt::USAGE_URL;
+use echo_core::textbox::TextBox;
+use echo_core::widgets::{Cmd, Widget};
 use echo_core::{
     chat::{
         attach::PlaceholderRotator,
@@ -13,16 +20,7 @@ use echo_core::{
     },
     i18n::tr,
 };
-use echo_ui::{
-    Canvas, EditorResponse, EditorState, ImageId, Markdown, Point, Rect, Theme, Ui,
-};
-use echo_core::widgets::{Cmd, Widget};
-use super::{drawer, history, models::ModelMenu, tabs::PanelMsg};
-use crate::shell::alias_form_view::AliasesPanel;
-use crate::shell::recordings::RecordingsPage;
-use crate::shell::row_icons::RowIcons;
-use crate::shell::settings_ui::SettingsPage;
-use echo_core::textbox::TextBox;
+use echo_ui::{Canvas, EditorResponse, EditorState, ImageId, Markdown, Point, Rect, Theme, Ui};
 use std::collections::{HashMap, HashSet};
 
 /// The old window's size.
@@ -515,7 +513,11 @@ impl ChatView {
 
 /// Room under the bar for [`paint_plan`].
 fn plan_h(data: &ChatData<'_>) -> f32 {
-    if data.provider == "chatgpt" { 12.0 } else { 0.0 }
+    if data.provider == "chatgpt" {
+        12.0
+    } else {
+        0.0
+    }
 }
 
 /// Whose limits the chat uses, and where to see what is left of them.
@@ -535,7 +537,13 @@ fn paint_plan(ui: &mut Ui<'_, Msg>, row: Rect) {
 }
 
 /// The old web view's `title` bubble under the pointer, drawn over everything else.
-pub fn paint_tooltip(canvas: &mut dyn echo_ui::Canvas, theme: &Theme, at: echo_ui::Point, size: (f32, f32), text: &str) {
+pub fn paint_tooltip(
+    canvas: &mut dyn echo_ui::Canvas,
+    theme: &Theme,
+    at: echo_ui::Point,
+    size: (f32, f32),
+    text: &str,
+) {
     use crate::shell::popups::tooltip;
     let (w, h) = tooltip::size(canvas.measure_text(text, &echo_ui::TextStyle::new(12.0, 400)).x);
     let (x, y) = echo_core::bar_tooltip::place((at.x, at.y), (w, h), (0.0, 0.0, size.0, size.1), true, 1.0);
@@ -833,10 +841,7 @@ mod tests {
             .ops
             .iter()
             .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == ATTACHMENTS_PLACEHOLDER)));
-        assert!(ops_canvas
-            .ops
-            .iter()
-            .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == "12.5 KB")));
+        assert!(ops_canvas.ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == "12.5 KB")));
     }
 
     #[test]

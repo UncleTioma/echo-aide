@@ -14,7 +14,9 @@ pub use callwatch::WindowsMicrophoneRegistry;
 pub use callwatch::{
     call_app_name, CallWatchConfig, CallWatchHandle, CallWatchOptions, CallWatcher, MicrophoneRegistry, MicrophoneUse,
 };
-pub use library::{import_recordings, list_recent_recordings, summarize_recording, ImportReport, RecentRecording, RecordingEntry};
+pub use library::{
+    import_recordings, list_recent_recordings, summarize_recording, ImportReport, RecentRecording, RecordingEntry,
+};
 #[cfg(windows)]
 pub use player::WasapiPlaybackBackend;
 pub use player::{

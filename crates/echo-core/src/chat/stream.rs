@@ -24,7 +24,10 @@ pub enum Update {
     /// Replaces everything this answer has streamed so far.
     Replace(String),
     /// Who answered, and what the user should know about it.
-    Answered { by: String, notice: String },
+    Answered {
+        by: String,
+        notice: String,
+    },
     Done,
     Failed(String),
 }
@@ -196,7 +199,10 @@ mod tests {
         r.apply(7, Update::Answered { by: "ollama".into(), notice: "n".into() });
         r.apply(7, Update::Done);
         let m = r.into_message().unwrap();
-        assert_eq!((m.content.as_str(), m.answered_by.as_str(), m.fallback_notice.as_str()), ("kept final", "ollama", "n"));
+        assert_eq!(
+            (m.content.as_str(), m.answered_by.as_str(), m.fallback_notice.as_str()),
+            ("kept final", "ollama", "n")
+        );
     }
 
     #[test]

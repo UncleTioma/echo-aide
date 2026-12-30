@@ -89,7 +89,12 @@ fn label(
         p.clear();
         let white = Color::hex(0xf2f4f8, 1.0);
         if lines.len() == 1 {
-            let style = TextStyle { size: 16.0, align: echo_gfx::Align::Center, valign: echo_gfx::VAlign::Middle, ..TextStyle::default() };
+            let style = TextStyle {
+                size: 16.0,
+                align: echo_gfx::Align::Center,
+                valign: echo_gfx::VAlign::Middle,
+                ..TextStyle::default()
+            };
             return p.draw_text(lines[0], Rect::new(0.0, 0.0, size.0, size.1), &style, white);
         }
         for (i, line) in lines.iter().enumerate() {

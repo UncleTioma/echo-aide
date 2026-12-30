@@ -59,7 +59,11 @@ impl QuotaProvider for CodexQuotaProvider {
     fn fetch(&self, cancel: &CancelToken) -> Snapshot {
         let mut best = unavailable(
             "chatgpt",
-            pick(&self.env.lang, "Run a query in Codex to retrieve quota", "Виконайте запит у Codex для отримання квоти"),
+            pick(
+                &self.env.lang,
+                "Run a query in Codex to retrieve quota",
+                "Виконайте запит у Codex для отримання квоти",
+            ),
         );
         let sessions_dir = self.env.home_dir.join(".codex").join("sessions");
         let mut files: Vec<(PathBuf, SystemTime)> = Vec::new();
@@ -220,7 +224,8 @@ mod tests {
         assert_eq!(s.updated_at_unix, Some(TEST_NOW - 60));
 
         // Newer event timestamp wins over file order / later older line.
-        let new_body = format!("{}\n{}", codex_event("2026-11-17T12:00:00Z", 20), codex_event("2026-11-17T11:00:00Z", 80));
+        let new_body =
+            format!("{}\n{}", codex_event("2026-11-17T12:00:00Z", 20), codex_event("2026-11-17T11:00:00Z", 80));
         fs::write(sessions.join("new.jsonl"), new_body).unwrap();
         let s2 = CodexQuotaProvider::new(env).fetch(&CancelToken::new());
         assert_eq!(s2.windows[0].remaining_pct, 80.0);

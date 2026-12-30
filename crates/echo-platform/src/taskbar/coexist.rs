@@ -10,8 +10,8 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::Threading::{
-    CreateMutexW, OpenMutexW, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
-    SYNCHRONIZATION_SYNCHRONIZE,
+    CreateMutexW, OpenMutexW, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
+    PROCESS_QUERY_LIMITED_INFORMATION, SYNCHRONIZATION_SYNCHRONIZE,
 };
 
 const OLD_BAR_MUTEX: &str = "Local\\EchoAssistant-BarActive\0";
@@ -138,8 +138,8 @@ fn restore_old(dir: &Path, api: &dyn Api) -> Res<bool> {
         }
     }
     // Better a visible default taskbar than a hidden one.
-    let snap = parse_old_journal(&text)
-        .unwrap_or(Snapshot { abm_state: 0, main_visible: true, secondary_visible: vec![] });
+    let snap =
+        parse_old_journal(&text).unwrap_or(Snapshot { abm_state: 0, main_visible: true, secondary_visible: vec![] });
     api.restore(&snap)?;
     let _ = std::fs::remove_file(window);
     std::fs::remove_file(&journal).map_err(|e| format!("delete the old journal: {e}"))?;

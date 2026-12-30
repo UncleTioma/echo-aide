@@ -85,7 +85,10 @@ fn workflow_runs_one_at_a_time_and_other_actions_are_not_widgets() {
     let card = w.card(0);
     assert!(card.note.contains("Confirmation required"));
     assert_eq!(card.rows[0].label, "Proceed?");
-    assert_eq!(card.buttons, vec![("Continue".into(), Cmd::ConfirmWorkflow(true)), ("Cancel".into(), Cmd::ConfirmWorkflow(false))]);
+    assert_eq!(
+        card.buttons,
+        vec![("Continue".into(), Cmd::ConfirmWorkflow(true)), ("Cancel".into(), Cmd::ConfirmWorkflow(false))]
+    );
     assert_eq!(w.press(&Cmd::ConfirmWorkflow(false), 0), Some(Effect::ConfirmWorkflow(false)));
     w.apply(Update::WorkflowDone(Ok("ok".into())));
     assert_eq!(w.card(0).note, "a: ok");

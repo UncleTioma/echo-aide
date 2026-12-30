@@ -261,9 +261,7 @@ pub fn replay(ops: &[DrawOp], to: &mut dyn Canvas) {
             DrawOp::PushOpacity(o) => to.push_opacity(*o),
             DrawOp::PopOpacity => to.pop_opacity(),
             DrawOp::Blur { rect, sigma } => to.blur_behind(*rect, *sigma),
-            DrawOp::Math { text, origin, size, y_scale, color } => {
-                to.math_text(text, *origin, *size, *y_scale, *color)
-            }
+            DrawOp::Math { text, origin, size, y_scale, color } => to.math_text(text, *origin, *size, *y_scale, *color),
             DrawOp::Shadow { rect, radius, dy, blur, color } => {
                 to.shadow(*rect, *radius, &echo_ui::Shadow { dy: *dy, blur: *blur, color: *color })
             }

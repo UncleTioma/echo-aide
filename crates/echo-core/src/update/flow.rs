@@ -378,9 +378,15 @@ mod tests {
         let mut t = server();
         let mut m = check(&t, "1.1.0", URL).unwrap().unwrap();
         t.program = b"bad program".to_vec();
-        assert!(matches!(download_and_swap(&t, &Verifier(true), &m, &exe, &mut |_| {}), Err(UpdateError::ChecksumMismatch { .. })));
+        assert!(matches!(
+            download_and_swap(&t, &Verifier(true), &m, &exe, &mut |_| {}),
+            Err(UpdateError::ChecksumMismatch { .. })
+        ));
         t.program = b"new prog".to_vec();
-        assert!(matches!(download_and_swap(&t, &Verifier(true), &m, &exe, &mut |_| {}), Err(UpdateError::SizeMismatch { .. })));
+        assert!(matches!(
+            download_and_swap(&t, &Verifier(true), &m, &exe, &mut |_| {}),
+            Err(UpdateError::SizeMismatch { .. })
+        ));
         t.program = b"new program".to_vec();
         m.sha256.clear();
         assert!(download_and_swap(&t, &Verifier(true), &m, &exe, &mut |_| {}).is_err(), "no hash, no trust");

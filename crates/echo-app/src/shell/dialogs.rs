@@ -8,14 +8,14 @@ use super::canvas::PainterCanvas;
 use super::clip::choice::ChoicePage;
 use super::fetch::{Item, State, Status};
 use super::host::{Host, Page};
+use super::perf;
+use super::popups::update::Shown;
+use super::privacy::{Desk, PreviewPage};
 use super::recordings::calls::{Calls, OfferPage};
 use super::recordings::{EngineBackend, RecordingsPage, SummaryHub};
 use super::services;
-use super::perf;
-use super::privacy::{Desk, PreviewPage};
 use super::settings_ui::{light_context, Autostart, Effect, SettingsPage};
 use super::subscriptions::ClaudeCliUi;
-use super::popups::update::Shown;
 use super::update_window::UpdatePage;
 use super::wizard_ui::{Installer, WizardPage};
 use echo_brain::providers::{
@@ -35,8 +35,8 @@ use echo_platform::{
     uiloop::Dialog,
     warn,
 };
-use echo_voice::dictaphone::DictaphoneService;
 use echo_ui::{Input, Rect, Session, Theme};
+use echo_voice::dictaphone::DictaphoneService;
 
 struct RunKey;
 
@@ -102,8 +102,13 @@ pub fn settings_page(dir: &Path) -> SettingsPage {
         f.lap("microphones");
     }
     let context = light_context(dir, &settings, microphones);
-    let mut page =
-        SettingsPage::new(settings, Some(dir.to_path_buf()), Box::new(CredentialManagerStore), Box::new(RunKey), context);
+    let mut page = SettingsPage::new(
+        settings,
+        Some(dir.to_path_buf()),
+        Box::new(CredentialManagerStore),
+        Box::new(RunKey),
+        context,
+    );
     // The folder sizes follow from a worker.
     page.refresh_context();
     if let Some(f) = &mut frame {

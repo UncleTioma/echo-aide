@@ -18,7 +18,9 @@ use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::Storage::Packaging::Appx::GetPackageFamilyName;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{
+    GetCurrentProcessId, GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::{
     GetAwarenessFromDpiAwarenessContext, GetDpiForMonitor, GetWindowDpiAwarenessContext,
@@ -27,25 +29,26 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Shell::{SHAllocShared, SHFreeShared, SHLockShared, SHUnlockShared};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, ChangeWindowMessageFilterEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, FindWindowExW, GetDesktopWindow, GetMessageW, GetWindowLongPtrW, GetWindowThreadProcessId, IsHungAppWindow,
-    KillTimer, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SendMessageTimeoutW,
-    SendNotifyMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, TranslateMessage, ASFW_ANY, CREATESTRUCTW,
-    GWLP_USERDATA, HICON, HWND_BROADCAST, HWND_TOPMOST, MSG, MSGFLT_ALLOW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, WM_APP, WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY,
-    WM_SYSCOMMAND, WM_TIMER, WM_USER, WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, EVENT_OBJECT_REORDER, EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT,
+    DispatchMessageW, FindWindowExW, GetDesktopWindow, GetMessageW, GetWindowLongPtrW, GetWindowThreadProcessId,
+    IsHungAppWindow, KillTimer, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW,
+    SendMessageTimeoutW, SendNotifyMessageW, SetTimer, SetWindowLongPtrW, SetWindowPos, TranslateMessage, ASFW_ANY,
+    CREATESTRUCTW, EVENT_OBJECT_REORDER, EVENT_SYSTEM_FOREGROUND, GWLP_USERDATA, HICON, HWND_BROADCAST, HWND_TOPMOST,
+    MSG, MSGFLT_ALLOW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WM_APP,
+    WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY, WM_SYSCOMMAND, WM_TIMER, WM_USER,
+    WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use crate::icons::bitmap::from_hicon;
 use crate::icons::IconBitmap;
 
-use super::protocol::{
-    build_click_messages, pack_xy, parse_icon_rect_query, parse_notify_data, TrayClick, APPBAR_BLOCK, APPBAR_DATA_SIZE,
-    APPBAR_OWNER, COPYDATA_APPBAR, COPYDATA_ICON_POS, COPYDATA_NOTIFY, NIF_MESSAGE, NotifyOp,
-};
 use super::clicks::{self, Click, ClickMemory, IconId};
 use super::find;
 use super::missing::{Asker, Running};
 use super::popups;
+use super::protocol::{
+    build_click_messages, pack_xy, parse_icon_rect_query, parse_notify_data, NotifyOp, TrayClick, APPBAR_BLOCK,
+    APPBAR_DATA_SIZE, APPBAR_OWNER, COPYDATA_APPBAR, COPYDATA_ICON_POS, COPYDATA_NOTIFY, NIF_MESSAGE,
+};
 use super::snapshot::{OwnedHicon, Recorded, SnapshotCache};
 use super::state::{AnchorState, TrayBus, TrayEvent, TrayIcon, TrayPlatform, TrayState};
 use super::{TrayConfig, TrayError};

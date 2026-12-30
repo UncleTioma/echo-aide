@@ -76,12 +76,7 @@ pub fn show(title: &str, body: &str, on_activate: impl Fn() + Send + Sync + 'sta
     show_with_aumid(AUMID, title, body, on_activate).is_ok()
 }
 
-fn show_with_aumid(
-    aumid: &str,
-    title: &str,
-    body: &str,
-    on_activate: impl Fn() + Send + Sync + 'static,
-) -> Result<()> {
+fn show_with_aumid(aumid: &str, title: &str, body: &str, on_activate: impl Fn() + Send + Sync + 'static) -> Result<()> {
     crate::windows::ensure_com();
     let xml = build_toast_xml(title, body);
     let doc = XmlDocument::new()?;

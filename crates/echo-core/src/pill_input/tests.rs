@@ -101,7 +101,8 @@ fn tiers_beat_priority() {
 #[test]
 fn keyword_phonetic_initials_and_selectors() {
     assert_eq!(names("/стім"), ["/steam"]);
-    let mut list = vec![command("/vscode", "Launch", Category::Terminal), command("/office2", "Launch", Category::Terminal)];
+    let mut list =
+        vec![command("/vscode", "Launch", Category::Terminal), command("/office2", "Launch", Category::Terminal)];
     list[0].aliases = vec!["Visual Studio Code".into()];
     assert_eq!(match_commands("/vsc", &list), [0]);
     assert_eq!(match_commands("/studio", &list), [0]);

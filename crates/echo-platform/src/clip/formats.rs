@@ -8,7 +8,9 @@ use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
 
 use crate::icons::wic;
-use crate::screen::clipboard::{build_dib, decode_dib_via_wic, decode_utf16_z, encode_utf16_z, parse_dib, parse_dropfiles};
+use crate::screen::clipboard::{
+    build_dib, decode_dib_via_wic, decode_utf16_z, encode_utf16_z, parse_dib, parse_dropfiles,
+};
 use crate::windows::wide;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -325,8 +327,7 @@ pub(crate) mod tests {
     fn a_picture_goes_there_and_back() {
         let bgra: Vec<u8> = [0, 0, 255, 255].repeat(6);
         let dib = build_dib(3, 2, &bgra).unwrap();
-        let Read::Content(Content::Image { png, width, height, .. }) =
-            read(&Fake::with(vec![(Format::Dib.id(), dib)]))
+        let Read::Content(Content::Image { png, width, height, .. }) = read(&Fake::with(vec![(Format::Dib.id(), dib)]))
         else {
             panic!()
         };

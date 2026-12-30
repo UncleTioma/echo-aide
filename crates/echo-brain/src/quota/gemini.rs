@@ -102,7 +102,13 @@ impl GeminiQuotaTracker {
 
     /// Updates state on error if it represents a 429/quota failure.
     /// Returns `Some(new_state)` when the state transitioned or refreshed.
-    pub fn record_error(&self, status: Option<u16>, body: &str, err_text: &str, now_unix: i64) -> Option<GeminiQuotaState> {
+    pub fn record_error(
+        &self,
+        status: Option<u16>,
+        body: &str,
+        err_text: &str,
+        now_unix: i64,
+    ) -> Option<GeminiQuotaState> {
         let next = parse_gemini_quota_error(status, body, err_text, now_unix)?;
         let mut guard = self.state.lock().ok()?;
         if *guard == next {
@@ -139,9 +145,7 @@ fn scan_field(text: &str, key: &str) -> Option<String> {
     let pos = lower.find(&key_lower)?;
     let mut rest = &text[pos + key.len()..];
     rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || matches!(c, '"' | '\'' | ':' | '='));
-    let end = rest
-        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.'))
-        .unwrap_or(rest.len());
+    let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '.')).unwrap_or(rest.len());
     (!rest[..end].is_empty()).then(|| rest[..end].to_string())
 }
 
@@ -151,9 +155,8 @@ fn scan_token_field(text: &str, key: &str) -> Option<String> {
     let pos = lower.find(&key_lower)?;
     let mut rest = &text[pos + key.len()..];
     rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || matches!(c, '"' | '\'' | ':' | '='));
-    let end = rest
-        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-')))
-        .unwrap_or(rest.len());
+    let end =
+        rest.find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-'))).unwrap_or(rest.len());
     (!rest[..end].is_empty()).then(|| rest[..end].to_string())
 }
 
@@ -183,10 +186,7 @@ mod tests {
         let st = parse_gemini_quota_error(Some(429), body, "Quota exceeded", TEST_NOW).unwrap();
         assert!(st.limited);
         assert_eq!(st.retry_after_sec, 34);
-        assert_eq!(
-            st.metric.as_deref(),
-            Some("generativelanguage.googleapis.com/generate_content_free_tier_requests")
-        );
+        assert_eq!(st.metric.as_deref(), Some("generativelanguage.googleapis.com/generate_content_free_tier_requests"));
         assert!(st.is_free_tier_metric());
 
         let frac_err = r#"RESOURCE_EXHAUSTED: {"error":{"code":429,"details":[{"retryDelay":"1.5s","quotaMetric":"tokens_per_minute"}]}}"#;

@@ -429,7 +429,9 @@ impl Backend for EngineBackend {
             let res = match old_dir {
                 Some(dir) => service
                     .import_from(&dir)
-                    .map(|r| ImportCounts::from_counts(r.imported.len(), r.skipped_existing.len(), r.skipped_invalid.len()))
+                    .map(|r| {
+                        ImportCounts::from_counts(r.imported.len(), r.skipped_existing.len(), r.skipped_invalid.len())
+                    })
                     .map_err(|e| e.to_string()),
                 None => Ok(ImportCounts::default()),
             };
@@ -507,10 +509,8 @@ pub(crate) fn make_with(
     if anonymize && echo_core::privacy::cloud_provider(&settings.ai_provider) {
         // The whole transcript is masked and reviewed once; what follows is built from it.
         // One line per utterance, so no entity spans two of them.
-        let lines: Vec<String> = segments
-            .iter()
-            .map(|s| format_transcript_for_lang(&tm, std::slice::from_ref(s), lang))
-            .collect();
+        let lines: Vec<String> =
+            segments.iter().map(|s| format_transcript_for_lang(&tm, std::slice::from_ref(s), lang)).collect();
         let task = match kind {
             SummaryKind::Summary => tr("Summary"),
             SummaryKind::Spec => tr("Technical specification"),

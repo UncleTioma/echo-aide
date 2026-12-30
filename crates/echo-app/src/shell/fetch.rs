@@ -13,11 +13,11 @@ use super::services;
 use echo_brain::{
     download::HttpTransport,
     http::{CancelToken, HttpError},
-    providers::ollama::{OllamaProvider, PullProgress},
     llama::{
         find_llama_server, find_router_model, llama_archives, llama_version, ROUTER_MODEL_Q3, ROUTER_MODEL_Q4,
         ROUTER_MODEL_Q4_BYTES, ROUTER_MODEL_Q4_SHA256, ROUTER_MODEL_Q4_URL,
     },
+    providers::ollama::{OllamaProvider, PullProgress},
 };
 use echo_core::{
     download::{self, Asset, DownloadError, Phase, Transport},
@@ -39,9 +39,7 @@ pub(crate) fn get_bytes(url: &str, max_bytes: u64, cancel: &CancelToken) -> Resu
     }
     let mut out = Vec::new();
     let mut limited = resp.body.take(max_bytes.saturating_add(1));
-    limited
-        .read_to_end(&mut out)
-        .map_err(|e| format!("read error: {e}"))?;
+    limited.read_to_end(&mut out).map_err(|e| format!("read error: {e}"))?;
     if out.len() as u64 > max_bytes {
         return Err(format!("response exceeds {max_bytes} bytes"));
     }
@@ -115,11 +113,7 @@ pub struct StateDisplay {
 
 pub fn describe_state(state: &State) -> StateDisplay {
     let item = state.item.label();
-    let title = if state.count > 1 {
-        format!("{item} ({}/{})", state.index, state.count)
-    } else {
-        item.to_string()
-    };
+    let title = if state.count > 1 { format!("{item} ({}/{})", state.index, state.count) } else { item.to_string() };
     let ratio = (state.total > 0).then(|| (state.done as f32 / state.total as f32).clamp(0.0, 1.0));
     let detail = match &state.status {
         Status::Downloading if state.total > 0 => {
@@ -209,12 +203,7 @@ pub(crate) fn local_jobs(data: &Path, voice: Option<&Path>, has_gpu: bool) -> Ve
         for (i, arch) in archives.iter().enumerate() {
             out.push(Job {
                 item: if i == 0 { Item::LlamaServer } else { Item::LlamaRuntime },
-                asset: Asset {
-                    url: arch.url.into(),
-                    file: arch.file.into(),
-                    bytes: 0,
-                    sha256: arch.sha256,
-                },
+                asset: Asset { url: arch.url.into(), file: arch.file.into(), bytes: 0, sha256: arch.sha256 },
                 dir: dl_dir.clone(),
                 unpack: (i == last).then(|| Unpack::Llama {
                     archives: paths.clone(),
@@ -241,9 +230,7 @@ pub(crate) fn local_jobs(data: &Path, voice: Option<&Path>, has_gpu: bool) -> Ve
 }
 
 fn has_voice_file(data: &Path, voice: &Path, file: &str) -> bool {
-    [voice.join("models"), voice.to_path_buf(), data.join("models")]
-        .into_iter()
-        .any(|dir| dir.join(file).is_file())
+    [voice.join("models"), voice.to_path_buf(), data.join("models")].into_iter().any(|dir| dir.join(file).is_file())
 }
 
 pub(crate) fn tts_jobs(
@@ -260,12 +247,7 @@ pub(crate) fn tts_jobs(
         let arch = piper_archive();
         out.push(Job {
             item: Item::Piper,
-            asset: Asset {
-                url: arch.url.into(),
-                file: arch.file.into(),
-                bytes: arch.bytes,
-                sha256: arch.sha256,
-            },
+            asset: Asset { url: arch.url.into(), file: arch.file.into(), bytes: arch.bytes, sha256: arch.sha256 },
             dir: voice.join("downloads"),
             unpack: Some(Unpack::Piper { dest: voice.join("piper") }),
         });
@@ -346,8 +328,14 @@ fn unpack(step: &Unpack, archive: &Path, staging_root: &Path, cancel: &CancelTok
             if *gpu {
                 required.extend(["cudart64_12.dll", "cublas64_12.dll"]);
             }
-            download::publish_tool(&staging, dest, "llama-server.exe", &required, ("llama.version", llama_version(*gpu)))
-                .map_err(|e| e.to_string())?;
+            download::publish_tool(
+                &staging,
+                dest,
+                "llama-server.exe",
+                &required,
+                ("llama.version", llama_version(*gpu)),
+            )
+            .map_err(|e| e.to_string())?;
             let _ = fs::remove_dir_all(&staging);
             for zip in archives {
                 let _ = fs::remove_file(zip);
@@ -580,25 +568,31 @@ pub(crate) fn run_jobs(
         let (mut tries, mut redone) = (0, false);
         let result = loop {
             let (mut from, mut moved) = (None, false);
-            let result = download::download(&job.asset, &job.dir, transport, &|| cancel.is_cancelled(), &mut |phase, done, total| {
-                moved |= done > *from.get_or_insert(done);
-                let status = if phase == Phase::Verifying { Status::Verifying } else { Status::Downloading };
-                let fresh = state.lock().map_or(true, |s| s.status != status || (total > 0 && s.total == 0));
-                if fresh || done == total || shown.elapsed() >= Duration::from_millis(250) {
-                    shown = Instant::now();
-                    set(
-                        state,
-                        |s| {
-                            s.done = done;
-                            if total > 0 {
-                                s.total = total;
-                            }
-                            s.status = status;
-                        },
-                        &notify,
-                    );
-                }
-            });
+            let result = download::download(
+                &job.asset,
+                &job.dir,
+                transport,
+                &|| cancel.is_cancelled(),
+                &mut |phase, done, total| {
+                    moved |= done > *from.get_or_insert(done);
+                    let status = if phase == Phase::Verifying { Status::Verifying } else { Status::Downloading };
+                    let fresh = state.lock().map_or(true, |s| s.status != status || (total > 0 && s.total == 0));
+                    if fresh || done == total || shown.elapsed() >= Duration::from_millis(250) {
+                        shown = Instant::now();
+                        set(
+                            state,
+                            |s| {
+                                s.done = done;
+                                if total > 0 {
+                                    s.total = total;
+                                }
+                                s.status = status;
+                            },
+                            &notify,
+                        );
+                    }
+                },
+            );
             match result {
                 // A transfer that was cut off by us reports it as a network error.
                 Err(_) if cancel.is_cancelled() => break Err(DownloadError::Cancelled),
@@ -610,7 +604,15 @@ pub(crate) fn run_jobs(
                     if tries == 0 {
                         echo_platform::warn!("download {}: {e}; trying again", job.asset.file);
                     }
-                    set(state, |s| if s.status.is_active() { s.status = Status::Waiting }, &notify);
+                    set(
+                        state,
+                        |s| {
+                            if s.status.is_active() {
+                                s.status = Status::Waiting
+                            }
+                        },
+                        &notify,
+                    );
                     if !pause(tries) {
                         break Err(if cancel.is_cancelled() { DownloadError::Cancelled } else { e });
                     }
@@ -737,11 +739,10 @@ mod tests {
         let voice = data.join("voice");
 
         let all = tts_jobs(&data, &voice, "en_US-amy-medium", "", None);
-        assert_eq!(all.iter().map(|j| j.item).collect::<Vec<_>>(), vec![
-            Item::Piper,
-            Item::VoiceConfig,
-            Item::VoiceModel
-        ]);
+        assert_eq!(
+            all.iter().map(|j| j.item).collect::<Vec<_>>(),
+            vec![Item::Piper, Item::VoiceConfig, Item::VoiceModel]
+        );
         assert_eq!(all[1].asset.file, "en_US-kristin-medium.onnx.json");
         assert_eq!(all[2].asset.file, "en_US-kristin-medium.onnx");
         assert!(all[0].asset.sha256.is_empty());
@@ -867,10 +868,8 @@ mod tests {
             job.asset.bytes = bytes.len() as u64;
             job.asset.sha256 = Box::leak(echo_core::update::sha256::hash_hex(bytes).into_boxed_str());
         }
-        let transport = StubTransport {
-            answers: Mutex::new(answers.into_iter().map(Ok).collect()),
-            cancel_after_first_read: None,
-        };
+        let transport =
+            StubTransport { answers: Mutex::new(answers.into_iter().map(Ok).collect()), cancel_after_first_read: None };
         let state = Mutex::new(State {
             item: jobs[0].item,
             index: 1,
@@ -899,10 +898,8 @@ mod tests {
             unpack: None,
         };
         fs::write(part_path(&data.join("m.bin")), [0; 3]).unwrap();
-        let transport = StubTransport {
-            answers: Mutex::new(VecDeque::from([Ok(b"abc".to_vec())])),
-            cancel_after_first_read: None,
-        };
+        let transport =
+            StubTransport { answers: Mutex::new(VecDeque::from([Ok(b"abc".to_vec())])), cancel_after_first_read: None };
         let first = State { item: Item::Model, index: 1, count: 1, done: 0, total: 3, status: Status::Downloading };
         let state = Mutex::new(first);
         run_jobs(&[job], &data, &transport, &CancelToken::new(), &state, &|_| false, || {});
@@ -1020,12 +1017,8 @@ mod tests {
         assert_eq!(cancelled.title, "Built-in model (Qwen 1.5B)");
         assert_eq!(cancelled.detail, "Download cancelled");
 
-        let failed = describe_state(&State {
-            count: 1,
-            index: 1,
-            status: Status::Failed("hash check failed".into()),
-            ..s
-        });
+        let failed =
+            describe_state(&State { count: 1, index: 1, status: Status::Failed("hash check failed".into()), ..s });
         assert!(failed.detail.contains("hash check failed"));
     }
 }

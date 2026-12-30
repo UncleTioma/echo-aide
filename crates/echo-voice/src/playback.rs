@@ -11,9 +11,9 @@ use std::thread::JoinHandle;
 use windows::core::{Error, Result, PCWSTR};
 use windows::Win32::Foundation::{E_FAIL, HANDLE};
 use windows::Win32::Media::Audio::{
-    eConsole, eRender, PlaySoundW, IAudioClient, SND_MEMORY, SND_NODEFAULT, SND_SYNC, IAudioRenderClient, AUDCLNT_E_DEVICE_INVALIDATED, AUDCLNT_SHAREMODE_SHARED,
-    AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-    WAVEFORMATEX,
+    eConsole, eRender, IAudioClient, IAudioRenderClient, PlaySoundW, AUDCLNT_E_DEVICE_INVALIDATED,
+    AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, SND_MEMORY, SND_NODEFAULT, SND_SYNC, WAVEFORMATEX,
 };
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::Threading::{
@@ -34,9 +34,7 @@ pub fn play_cue() {
     }
     let _ = std::thread::Builder::new().name("echo-cue".into()).spawn(|| {
         // SAFETY: with SND_MEMORY the pointer is the WAV image itself; it is static.
-        let _ = unsafe {
-            PlaySoundW(PCWSTR(CUE_WAV.as_ptr().cast()), None, SND_MEMORY | SND_NODEFAULT | SND_SYNC)
-        };
+        let _ = unsafe { PlaySoundW(PCWSTR(CUE_WAV.as_ptr().cast()), None, SND_MEMORY | SND_NODEFAULT | SND_SYNC) };
     });
 }
 

@@ -898,12 +898,7 @@ impl Spotlight {
                 WindowEvent::Leave => {}
                 WindowEvent::Select(point) => {
                     let point = Point::new(point.x / self.scale, point.y / self.scale);
-                    if let Some(Msg::Pick(i)) = self
-                        .session
-                        .frame()
-                        .hit_test(point)
-                        .and_then(|h| h.action.as_ref())
-                    {
+                    if let Some(Msg::Pick(i)) = self.session.frame().hit_test(point).and_then(|h| h.action.as_ref()) {
                         self.state.selected = *i;
                         self.state.arrowed = true;
                         self.dirty = true;
@@ -953,8 +948,11 @@ impl Spotlight {
                                 }
                                 continue;
                             }
-                            Key::Tab if !self.state.menu && self.state.widget.is_none() && !k.mods.shift && !k.mods.ctrl => {
-                                if let Some(completed) = self.state.rows.get(self.state.selected).and_then(complete_row) {
+                            Key::Tab
+                                if !self.state.menu && self.state.widget.is_none() && !k.mods.shift && !k.mods.ctrl =>
+                            {
+                                if let Some(completed) = self.state.rows.get(self.state.selected).and_then(complete_row)
+                                {
                                     self.replace_query(&completed);
                                 }
                                 continue;
@@ -1133,7 +1131,8 @@ impl Spotlight {
             return Ok(());
         }
         let size = echo_gfx::metrics::surface_px(WIDTH, HEIGHT, self.scale);
-        let same = canvas.ops == self.ops && self.surface.as_ref().is_some_and(|s| s.size_px() == size && !s.is_stale(gfx));
+        let same =
+            canvas.ops == self.ops && self.surface.as_ref().is_some_and(|s| s.size_px() == size && !s.is_stale(gfx));
         // Screen readers hear of a new picture, and of the arrows even when nothing moved.
         if !same || self.told_arrowed != self.state.arrowed {
             self.told_arrowed = self.state.arrowed;
@@ -1212,8 +1211,8 @@ mod icon_tests {
     use echo_core::spotlight::RowIcon;
 
     const TYPES: [&str; 20] = [
-        "pdf", "docx", "xlsx", "pptx", "txt", "md", "png", "jpg", "svg", "mp3", "mp4", "mkv", "zip", "7z", "html", "json",
-        "iso", "msi", "bat", "none",
+        "pdf", "docx", "xlsx", "pptx", "txt", "md", "png", "jpg", "svg", "mp3", "mp4", "mkv", "zip", "7z", "html",
+        "json", "iso", "msi", "bat", "none",
     ];
 
     struct Rig(Gfx, Theme, Spotlight, std::path::PathBuf);
@@ -1275,10 +1274,12 @@ mod icon_tests {
         };
         let generation = rig.2.generation;
         let reply = |generation, rows, icons| super::super::spotlight_worker::Reply { generation, rows, icons };
-        let picture = |s: &Spotlight| s.ops.iter().find_map(|op| match op {
-            echo_ui::DrawOp::Image { rect, .. } => Some(*rect),
-            _ => None,
-        });
+        let picture = |s: &Spotlight| {
+            s.ops.iter().find_map(|op| match op {
+                echo_ui::DrawOp::Image { rect, .. } => Some(*rect),
+                _ => None,
+            })
+        };
         replies.send(reply(generation, Some(vec![row]), Vec::new())).unwrap();
         rig.2.update(&rig.0, &rig.1);
         rig.2.state.selected = 0;

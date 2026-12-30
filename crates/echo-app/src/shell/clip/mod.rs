@@ -9,8 +9,8 @@ pub mod render;
 mod text;
 pub mod view;
 
-use std::path::{Path, PathBuf};
 use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -30,8 +30,8 @@ use echo_platform::{
     clip::{
         drag::DragEnd,
         drop::{self, Over, ShelfTarget},
-        paste::{self, Outcome},
         listen::now_ms,
+        paste::{self, Outcome},
         service::{has_data, Dropped, To, Use},
         store::Dpapi,
         Reply, Service, Spot, Which,
@@ -216,7 +216,9 @@ impl Clip {
     pub fn toggle(&mut self, gfx: &Gfx, theme: &Theme, shelf: bool, anchor: Option<(Rect, Dock)>) {
         if let Some(popup) = &mut self.popup {
             match &self.service {
-                Some((service, _)) if shelf && popup.state.filter != Filter::Shelf => popup.show(Filter::Shelf, service),
+                Some((service, _)) if shelf && popup.state.filter != Filter::Shelf => {
+                    popup.show(Filter::Shelf, service)
+                }
                 _ => self.leave(),
             }
             return;
@@ -299,7 +301,9 @@ impl Clip {
 
     fn reply(&mut self, reply: Reply) {
         let service = self.service.as_ref().map(|(s, _)| s);
-        if let (Some(_), Some((service, dropped)), Reply::Copied { .. } | Reply::Shelved(_)) = (&self.popup, &self.service, &reply) {
+        if let (Some(_), Some((service, dropped)), Reply::Copied { .. } | Reply::Shelved(_)) =
+            (&self.popup, &self.service, &reply)
+        {
             service.check_files(dropped);
         }
         match (reply, &mut self.popup) {
@@ -359,9 +363,8 @@ impl Clip {
                 self.say(tr("The file was moved or deleted"));
             }
             (Reply::ShelfFull, _) => self.say(tr("The shelf is full. Remove something first")),
-            (Reply::ShelfDamaged, _) => {
-                self.say(tr("The shelf was damaged and starts empty. The old one is kept for 7 days in the Echo folder"))
-            }
+            (Reply::ShelfDamaged, _) => self
+                .say(tr("The shelf was damaged and starts empty. The old one is kept for 7 days in the Echo folder")),
             (Reply::ShelfLocked, _) => self.say(tr("The shelf cannot be read right now. Echo will try again")),
             (Reply::TooManyPins, _) => self.say(tr("Too many pinned entries. Unpin something first")),
             (Reply::DropFailed, _) => self.say(tr("This could not be put on the shelf")),
@@ -392,7 +395,8 @@ impl Clip {
         if WIPE.swap(false, Ordering::Relaxed) {
             self.wipe_history();
         }
-        let replies: Vec<Reply> = self.service.as_ref().map(|(s, _)| s.replies.try_iter().collect()).unwrap_or_default();
+        let replies: Vec<Reply> =
+            self.service.as_ref().map(|(s, _)| s.replies.try_iter().collect()).unwrap_or_default();
         for reply in replies {
             match &reply {
                 Reply::Thumb(which, id, bmp) => self.card_picture(*which, *id, false, bmp, data),
@@ -405,7 +409,11 @@ impl Clip {
             self.effects.extend(popup.update(gfx, theme, service, self.front, self.remove_after));
             if popup.closed && !popup.is_dragging() {
                 // The settings take the keyboard themselves.
-                if self.effects.contains(&Effect::Settings) { self.close() } else { self.leave() }
+                if self.effects.contains(&Effect::Settings) {
+                    self.close()
+                } else {
+                    self.leave()
+                }
             }
         }
         std::mem::take(&mut self.effects)
@@ -420,7 +428,14 @@ impl Clip {
 /// The part about the card on the pill.
 impl Clip {
     /// Pictures of the card come from the worker while the popup, which has its own, is closed or open.
-    fn card_picture(&mut self, which: Which, id: u64, large: bool, bmp: &echo_platform::icons::IconBitmap, data: &mut BarData) {
+    fn card_picture(
+        &mut self,
+        which: Which,
+        id: u64,
+        large: bool,
+        bmp: &echo_platform::icons::IconBitmap,
+        data: &mut BarData,
+    ) {
         let Some(card) = data.clip_card.as_mut().filter(|c| (c.which, c.entry.id) == (which, id)) else { return };
         self.next_image = self.next_image.wrapping_add(1).max(IMAGES);
         self.redraw = true;
@@ -448,7 +463,14 @@ impl Clip {
         let Some((service, _)) = &self.service else { return Arrival::Nothing };
         let Some(entry) = service.lists().get(new.which).get(new.id).cloned() else { return Arrival::Nothing };
         let what = What::of(entry.kind(), new.screenshot);
-        let arrival = self.cards.arrive(new.which == Which::Shelf, new.id, what, new.edited, Facts { show: self.show, ..facts }, now);
+        let arrival = self.cards.arrive(
+            new.which == Which::Shelf,
+            new.id,
+            what,
+            new.edited,
+            Facts { show: self.show, ..facts },
+            now,
+        );
         if arrival != Arrival::Nothing {
             if matches!(entry.kind(), Kind::Image | Kind::Files) {
                 service.thumb(new.which, new.id);

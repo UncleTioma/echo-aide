@@ -83,7 +83,9 @@ impl Drop for Pending {
 fn check_message(error: CheckError) -> String {
     match error {
         CheckError::BadKey => tr("The API key was not accepted").into(),
-        CheckError::Status(code) => tr_args("The service returned an error (HTTP {code})", &[("code", &code.to_string())]),
+        CheckError::Status(code) => {
+            tr_args("The service returned an error (HTTP {code})", &[("code", &code.to_string())])
+        }
         CheckError::Offline => tr("Could not connect. Check the internet connection").into(),
         CheckError::ServerDown => tr("The server is not answering at this address").into(),
         CheckError::NoModels => tr("The server has no downloaded models").into(),
@@ -641,10 +643,18 @@ impl WizardPage {
             });
             top += 38.0;
         }
-        let label = if name.is_empty() { tr("API key").to_string() } else { tr_args("{name} API key", &[("name", name)]) };
+        let label =
+            if name.is_empty() { tr("API key").to_string() } else { tr_args("{name} API key", &[("name", name)]) };
         let head = Rect::new(body.x, top, body.w, 16.0);
         lucide::draw(ui, Icon::Key, Rect::new(head.x, head.y + 2.0, 12.0, 12.0), 12.0, t.warn);
-        said(ui, &label, Rect { x: head.x + 18.0, w: head.w - 170.0, ..head }, t.font_label, t.text_dim, TextAlign::Start);
+        said(
+            ui,
+            &label,
+            Rect { x: head.x + 18.0, w: head.w - 170.0, ..head },
+            t.font_label,
+            t.text_dim,
+            TextAlign::Start,
+        );
         if !keys.is_empty() {
             let text = if self.flow.provider == "gemini" { tr("Get a free key") } else { tr("Get API key") };
             if link(ui, t, head, text) && self.dir.is_some() && !echo_platform::quiet::quiet() {
@@ -765,7 +775,8 @@ impl WizardPage {
         let (x, w) = (area.x + CARD_PAD, area.w - 2.0 * CARD_PAD);
         let mut y = area.y;
 
-        let hint = Para::new(ui, tr("Where to keep large files. Settings and chats stay in the Echo folder."), w, t.font_tiny);
+        let hint =
+            Para::new(ui, tr("Where to keep large files. Settings and chats stay in the Echo folder."), w, t.font_tiny);
         let card = Rect::new(area.x, y, area.w, 10.0 + 20.0 + hint.height() + 8.0 + t.control_h + 12.0);
         panel(ui, t, card);
         heading(ui, t, Icon::Folder, tr("Folder for models and components"), Rect::new(x, y + 10.0, w, 18.0), t.info);
@@ -820,7 +831,8 @@ impl WizardPage {
             }
             y = card.bottom() + GAP;
         } else {
-            let text = tr("This copy will not be installed: it is a trial, a developer build or has its own data folder.");
+            let text =
+                tr("This copy will not be installed: it is a trial, a developer build or has its own data folder.");
             let note = Para::new(ui, text, w, t.font_tiny);
             note.draw(ui, x, y, t.text_dim, TextAlign::Start);
             y += note.height() + GAP;

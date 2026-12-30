@@ -8,12 +8,12 @@ use super::{
 };
 use echo_core::{
     bar_projects::{self as card, FlowButton, ProjectsCard},
-    projects::{launcher::ProjectLauncher, IdeFound},
-    workflows::WorkflowService,
     bar_tools::{Calculator, IpCalculator, RadioChip, RecycleState},
     i18n::tr,
+    projects::{launcher::ProjectLauncher, IdeFound},
     textbox::TextBox,
     widgets::{Effect, NewsData, ProjectRow, Update, WorkflowConfirmPrompt},
+    workflows::WorkflowService,
 };
 use echo_ui::{Rect, Role, Spec, TextAlign, TextOpts, TextStyle, Ui};
 use std::{
@@ -29,12 +29,18 @@ pub enum ToolMsg {
     CalcKey(String),
     CalcExample(String),
     Copy(String),
-    IpCopy { key: &'static str, value: String },
+    IpCopy {
+        key: &'static str,
+        value: String,
+    },
     IpSetPreset(&'static str, u8),
     SplitPage(i8),
     IpSetPage(usize),
     /// Wheel over the projects card: notches towards the end, at `y` DIPs from its top.
-    ProjectsWheel { notches: f32, y: f32 },
+    ProjectsWheel {
+        notches: f32,
+        y: f32,
+    },
     ProjectOpen(usize),
     RecentOpen(usize),
     IdePicker,
@@ -98,7 +104,8 @@ impl Tools {
             self.read_recycle(false);
         }
         let needs = echo_core::bar_tools::BarQuickNeeds::placed(&data.layout);
-        if needs.any() && self.status_rx.is_none()
+        if needs.any()
+            && self.status_rx.is_none()
             && self.last_status.is_none_or(|t| t.elapsed() >= Duration::from_secs(30))
         {
             let (tx, rx) = mpsc::channel();
@@ -115,7 +122,10 @@ impl Tools {
         }
         if has("news") && self.last_news.is_none_or(|t| t.elapsed() >= Duration::from_secs(600)) {
             self.last_news = Some(Instant::now());
-            self.runner(dir).perform("bar-news", Effect::News { topic: echo_core::bar_tools::bar_news_topic(&data.layout).into(), force: false });
+            self.runner(dir).perform(
+                "bar-news",
+                Effect::News { topic: echo_core::bar_tools::bar_news_topic(&data.layout).into(), force: false },
+            );
         }
     }
     fn read_recycle(&mut self, open: bool) {
@@ -175,7 +185,8 @@ impl Tools {
         data.tools.projects_loading = true;
         let (tx, rx) = mpsc::channel();
         let dir = dir.to_path_buf();
-        let spawned = std::thread::Builder::new().name("echo-bar-projects".into()).spawn(move || read_projects(&dir, &tx));
+        let spawned =
+            std::thread::Builder::new().name("echo-bar-projects".into()).spawn(move || read_projects(&dir, &tx));
         if spawned.is_ok() {
             self.projects_rx = Some(rx);
         }
@@ -339,7 +350,9 @@ impl Tools {
                     // A browsed editor is listed by its file name, first.
                     let card = &mut data.tools.card;
                     if !card.ides.iter().any(|i| i.path.eq_ignore_ascii_case(&exe)) {
-                        let name = Path::new(&exe).file_stem().map_or_else(|| exe.clone(), |n| n.to_string_lossy().into_owned());
+                        let name = Path::new(&exe)
+                            .file_stem()
+                            .map_or_else(|| exe.clone(), |n| n.to_string_lossy().into_owned());
                         card.ides.insert(0, IdeFound { slug: exe.clone(), name, path: exe.clone() });
                     }
                     self.save_ide(dir, data, exe);
@@ -431,7 +444,9 @@ fn send(tx: &mpsc::Sender<ProjectsAnswer>, answer: ProjectsAnswer) {
 }
 
 fn rows(list: &[echo_core::projects::ProjectInfo]) -> Vec<ProjectRow> {
-    list.iter().map(|p| ProjectRow { name: p.name.clone(), path: p.path.clone(), kind: p.project_type.clone() }).collect()
+    list.iter()
+        .map(|p| ProjectRow { name: p.name.clone(), path: p.path.clone(), kind: p.project_type.clone() })
+        .collect()
 }
 
 fn read_projects(dir: &Path, tx: &mpsc::Sender<ProjectsAnswer>) {
@@ -674,11 +689,7 @@ fn news_chip(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     let mut spec = Spec::clickable(Role::Button, tr("News"), Msg::AskChat("/news".into()));
     spec.tooltip = Some(tip);
     let resp = ui.widget(id, r, spec);
-    let pill = if compact {
-        r
-    } else {
-        Rect::new(r.x, r.y + (r.h - 36.0).max(0.0) / 2.0, r.w, r.h.min(36.0))
-    };
+    let pill = if compact { r } else { Rect::new(r.x, r.y + (r.h - 36.0).max(0.0) / 2.0, r.w, r.h.min(36.0)) };
     if resp.hovered || resp.pressed {
         ui.fill(pill, 10.0, t.fill_hover);
     }
@@ -697,13 +708,7 @@ fn news_chip(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     };
     let emoji_style = TextStyle::new(20.0, 400);
     if compact {
-        ui.draw_text(
-            "\u{1f4f0}",
-            r,
-            &emoji_style,
-            t.text,
-            TextOpts { align: TextAlign::Center, ellipsis: false },
-        );
+        ui.draw_text("\u{1f4f0}", r, &emoji_style, t.text, TextOpts { align: TextAlign::Center, ellipsis: false });
         return;
     }
     let pad = 8.0;
@@ -761,16 +766,32 @@ pub fn sample(data: &mut BarData) {
         path: format!("D:\\Projects\\{name}"),
         kind: kind.into(),
     };
-    data.tools.projects = [("Website", "Node/TS"), ("Photo Sorter", "Rust"), ("Home Budget", "Python"), ("Recipe Book", "Go"), ("Notes", "Git")]
-        .map(|(name, kind)| project(name, kind))
-        .into();
-    let ide = |slug: &str, name: &str| IdeFound { slug: slug.into(), name: name.into(), path: format!("C:\\{slug}.exe") };
+    data.tools.projects = [
+        ("Website", "Node/TS"),
+        ("Photo Sorter", "Rust"),
+        ("Home Budget", "Python"),
+        ("Recipe Book", "Go"),
+        ("Notes", "Git"),
+    ]
+    .map(|(name, kind)| project(name, kind))
+    .into();
+    let ide =
+        |slug: &str, name: &str| IdeFound { slug: slug.into(), name: name.into(), path: format!("C:\\{slug}.exe") };
     data.tools.card = ProjectsCard {
         loaded: true,
         recent: data.tools.projects[..3].to_vec(),
-        ides: vec![ide("antigravity", "Antigravity"), ide("code", "Visual Studio Code"), ide("cursor", "Cursor"), ide("goland", "GoLand")],
+        ides: vec![
+            ide("antigravity", "Antigravity"),
+            ide("code", "Visual Studio Code"),
+            ide("cursor", "Cursor"),
+            ide("goland", "GoLand"),
+        ],
         preferred: "antigravity".into(),
-        flows: vec![FlowButton { alias: "dev".into(), name: "Start dev".into(), project_path: "D:\\Projects\\Website".into() }],
+        flows: vec![FlowButton {
+            alias: "dev".into(),
+            name: "Start dev".into(),
+            project_path: "D:\\Projects\\Website".into(),
+        }],
         ..Default::default()
     };
 }
@@ -934,9 +955,15 @@ mod tests {
             data.quick.state.dark = Some(false);
             let (tx, rx) = mpsc::channel();
             tools.status_rx = Some(rx);
-            tx.send(BarQuickState { needs: BarQuickNeeds { dark: true, ..Default::default() },
-                dark: Some(true), ..Default::default() }).unwrap();
-            if updated { tools.quick_updated(); }
+            tx.send(BarQuickState {
+                needs: BarQuickNeeds { dark: true, ..Default::default() },
+                dark: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+            if updated {
+                tools.quick_updated();
+            }
             assert_eq!(tools.receive(Path::new("."), &mut data), applied);
             assert_eq!(data.quick.state.dark, Some(applied));
             assert!(tools.status_rx.is_none());
@@ -1044,16 +1071,24 @@ mod tests {
                 DrawOp::FillRRect { color, .. } if *color == theme.fill_hover
             )));
 
-            let emoji = rest.ops.iter().find_map(|op| match op {
-                DrawOp::Text { text, rect, style, .. } if text == "\u{1f4f0}" => Some((*rect, *style)),
-                _ => None,
-            }).expect("emoji op");
-            let title = rest.ops.iter().find_map(|op| match op {
-                DrawOp::Text { text, rect, style, opts, .. } if text.starts_with("A very long") => {
-                    Some((*rect, *style, *opts))
-                }
-                _ => None,
-            }).expect("title op");
+            let emoji = rest
+                .ops
+                .iter()
+                .find_map(|op| match op {
+                    DrawOp::Text { text, rect, style, .. } if text == "\u{1f4f0}" => Some((*rect, *style)),
+                    _ => None,
+                })
+                .expect("emoji op");
+            let title = rest
+                .ops
+                .iter()
+                .find_map(|op| match op {
+                    DrawOp::Text { text, rect, style, opts, .. } if text.starts_with("A very long") => {
+                        Some((*rect, *style, *opts))
+                    }
+                    _ => None,
+                })
+                .expect("title op");
             assert_eq!(emoji.1.size, 20.0);
             assert_eq!(title.1.size, 14.0);
             assert_eq!(title.2.align, TextAlign::Start);

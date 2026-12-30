@@ -117,8 +117,7 @@ fn a_group_goes_to_another_screen_whole_and_spills_like_widgets() {
     assert_eq!(ids, ["cpu", "ram", "gpu"]);
     // Back onto a first screen too narrow for it: what does not fit goes on to the second.
     assert!(drop_group(&mut l, "cpu", Drop::Group { screen: 0, at: 0.5 }));
-    let content =
-        Content { battery: true, editing: true, ..Content::default() };
+    let content = Content { battery: true, editing: true, ..Content::default() };
     let p = place(&l, content, 170.0);
     let of = |id: &str| p.items.iter().find(|i| l.entries[i.unit.entry].id == id).unwrap().page;
     assert_eq!(of("clock"), 0);

@@ -30,21 +30,11 @@ use super::{chat::provider, widgets};
 
 #[derive(Debug)]
 pub enum ActionExec {
-    Widget {
-        widget: Box<Widget>,
-        effect: Option<Effect>,
-        settings_changed: bool,
-    },
+    Widget { widget: Box<Widget>, effect: Option<Effect>, settings_changed: bool },
     Performed,
     OpenSettings,
-    Record {
-        action: RecordAction,
-        arg: String,
-    },
-    ScreenCapture {
-        mode: ScreenMode,
-        words: String,
-    },
+    Record { action: RecordAction, arg: String },
+    ScreenCapture { mode: ScreenMode, words: String },
     HandOffChat(String),
     AskAi(String),
     Failed(String),
@@ -76,11 +66,7 @@ pub fn all_workflows(dir: &Path, aliases: &AliasStore) -> Vec<slash::WorkflowIte
 }
 
 pub fn split_catalog(catalog: &[CatalogEntry]) -> (Vec<slash::AppItem>, Vec<slash::ProjectItem>) {
-    let non_project: Vec<_> = catalog
-        .iter()
-        .filter(|e| !matches!(e.launch, Launch::Project { .. }))
-        .cloned()
-        .collect();
+    let non_project: Vec<_> = catalog.iter().filter(|e| !matches!(e.launch, Launch::Project { .. })).cloned().collect();
     (spotlight::apps(&non_project), spotlight::projects(catalog))
 }
 
@@ -130,10 +116,7 @@ fn json_arg(value: Option<&Value>) -> String {
 }
 
 fn first_arg(data: &Value, keys: &[&str]) -> String {
-    keys.iter()
-        .map(|k| json_arg(data.get(*k)))
-        .find(|v| !v.is_empty())
-        .unwrap_or_default()
+    keys.iter().map(|k| json_arg(data.get(*k))).find(|v| !v.is_empty()).unwrap_or_default()
 }
 
 /// The slash line that does what a widget command asks for.
@@ -157,9 +140,7 @@ fn tool_line(name: &str, data: &Value) -> String {
         "screen" | "capture" | "screenshot" => ("screen", vec![]),
         other => (other, vec![]),
     };
-    args.into_iter()
-        .filter(|v| !v.is_empty())
-        .fold(format!("/{command}"), |line, v| format!("{line} {v}"))
+    args.into_iter().filter(|v| !v.is_empty()).fold(format!("/{command}"), |line, v| format!("{line} {v}"))
 }
 
 /// An unconfirmed-safe widget command of the whitelist as the action that shows it.
@@ -217,19 +198,15 @@ pub fn execute_action(
 ) -> ActionExec {
     let (apps, _) = split_catalog(catalog);
     if let slash::Action::RunWorkflow { ref target } = action {
-        let has_service_flow = WorkflowService::in_data_dir(dir)
-            .get_workflows()
-            .into_iter()
-            .any(|w| w.alias.eq_ignore_ascii_case(target));
+        let has_service_flow =
+            WorkflowService::in_data_dir(dir).get_workflows().into_iter().any(|w| w.alias.eq_ignore_ascii_case(target));
         if !has_service_flow && perform_alias(target, catalog, aliases, admin) {
             return ActionExec::Performed;
         }
     }
 
     match slash::route_action(&action, surface) {
-        SurfaceRoute::Empty => {
-            ActionExec::Failed(tr("Empty command. Type / to view the list.").into())
-        }
+        SurfaceRoute::Empty => ActionExec::Failed(tr("Empty command. Type / to view the list.").into()),
         SurfaceRoute::Unknown => {
             let input = match action {
                 slash::Action::Unknown { input } => input,
@@ -576,11 +553,7 @@ fn fetch_news_text(dir: &Path, topic: &str) -> Result<String, String> {
         _ => lang_code(),
     };
     let articles = super::widgets::news_feed(dir, topic, lang, false)?.value;
-    let lines: Vec<String> = articles
-        .into_iter()
-        .take(6)
-        .map(|a| format!("• {} ({})", a.title, a.source))
-        .collect();
+    let lines: Vec<String> = articles.into_iter().take(6).map(|a| format!("• {} ({})", a.title, a.source)).collect();
     if lines.is_empty() {
         Err(tr("No news available").into())
     } else {

@@ -180,8 +180,11 @@ pub fn previews(ui: &mut Ui<Msg>, data: &BarData, index: usize, r: Rect) {
                     let br = Rect::new(start_x + btn_i as f32 * (btn_w + gap), by, btn_w, btn_h);
                     if enabled {
                         let bid = ui.make_id(key);
-                        let bstate =
-                            ui.widget(bid, br, Spec::clickable(Role::Button, label, Msg::Action(ActionMsg::Media(cmd))));
+                        let bstate = ui.widget(
+                            bid,
+                            br,
+                            Spec::clickable(Role::Button, label, Msg::Action(ActionMsg::Media(cmd))),
+                        );
                         if bstate.hovered || bstate.pressed {
                             ui.fill(br, t.radius_md, if bstate.pressed { t.surface_pressed } else { t.hover });
                         }

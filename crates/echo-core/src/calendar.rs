@@ -39,7 +39,17 @@ pub fn shift_month(year: u16, month: u16, delta: i32) -> (u16, u16) {
 
 pub fn month_name(month: u16) -> &'static str {
     const MONTHS: [&str; 12] = [
-        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
         "December",
     ];
     MONTHS.get(month.saturating_sub(1) as usize).copied().unwrap_or("Calendar")

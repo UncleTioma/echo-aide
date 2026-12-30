@@ -20,7 +20,8 @@ pub struct ClaudeQuotaProvider {
 impl QuotaProvider for ClaudeQuotaProvider {
     /// Without a reason it is not connected.
     fn fetch(&self, _: &CancelToken) -> Snapshot {
-        let Some((_, data)) = self.config.as_ref().zip(self.data.as_ref()).filter(|(config, _)| is_connected(config)) else {
+        let Some((_, data)) = self.config.as_ref().zip(self.data.as_ref()).filter(|(config, _)| is_connected(config))
+        else {
             return unavailable("claude", "");
         };
         let Some(limits) = Limits::load(data) else {

@@ -47,9 +47,20 @@ fn label(entry: &Entry, what: What, which: Which) -> String {
 impl BarCard {
     pub fn new(which: Which, entry: Entry, what: What) -> BarCard {
         // Pasting is for the window: here nobody chose where to.
-        let skip = |a: Act| matches!(a, Act::Paste | Act::PastePlain | Act::Edit) || a == Act::Shelve && which == Which::Shelf;
-        let acts = view::acts(&entry, false, which == Which::Shelf, false).into_iter().filter(|(a, _)| !skip(*a)).collect();
-        BarCard { which, label: label(&entry, what, which), landed: false, entry, thumb: None, large: None, acts, clock: None }
+        let skip =
+            |a: Act| matches!(a, Act::Paste | Act::PastePlain | Act::Edit) || a == Act::Shelve && which == Which::Shelf;
+        let acts =
+            view::acts(&entry, false, which == Which::Shelf, false).into_iter().filter(|(a, _)| !skip(*a)).collect();
+        BarCard {
+            which,
+            label: label(&entry, what, which),
+            landed: false,
+            entry,
+            thumb: None,
+            large: None,
+            acts,
+            clock: None,
+        }
     }
 
     pub fn place(&self) -> Place {
@@ -81,19 +92,32 @@ pub fn draw(ui: &mut Ui<Msg>, r: Rect, card: &BarCard, compact: bool) {
     let mark = if compact {
         Rect::new(r.x + (r.w - small) / 2.0, r.y + (r.h - small) / 2.0, small, small)
     } else {
-        Rect::new(r.x + 12.0, r.y + (r.h - small) / 2.0, if card.thumb.is_some() { small * 1.3 } else { small * 0.8 }, small)
+        Rect::new(
+            r.x + 12.0,
+            r.y + (r.h - small) / 2.0,
+            if card.thumb.is_some() { small * 1.3 } else { small * 0.8 },
+            small,
+        )
     };
     match (&card.thumb, card.entry.kind()) {
         (Some((id, image)), _) => {
             ui.clip(mark, 5.0, |ui| cover(ui, *id, image.size(), mark));
         }
-        (None, Kind::Color(c)) => ui.fill(Rect::new(mark.x, mark.center().y - 10.0, 20.0, 20.0), 10.0, echo_ui::Color::hex(c, 1.0)),
+        (None, Kind::Color(c)) => {
+            ui.fill(Rect::new(mark.x, mark.center().y - 10.0, 20.0, 20.0), 10.0, echo_ui::Color::hex(c, 1.0))
+        }
         _ => lucide::draw(ui, card.icon(), mark, 18.0, t.icon),
     }
     if !compact {
         let x = mark.right() + 8.0;
         let at = Rect::new(x, r.y, (r.right() - 10.0 - x).max(0.0), r.h);
-        ui.draw_text(&card.label, at, &TextStyle::new(12.0, 500), t.text, TextOpts { align: TextAlign::Start, ellipsis: true });
+        ui.draw_text(
+            &card.label,
+            at,
+            &TextStyle::new(12.0, 500),
+            t.text,
+            TextOpts { align: TextAlign::Start, ellipsis: true },
+        );
     }
 }
 
@@ -134,7 +158,13 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     ui.fill(shown_in, t.radius_md, t.fill);
     ui.clip(shown_in, t.radius_md, |ui| view::preview(ui, shown, &card.entry, shown_in));
     let at = Rect::new(area.x, area.bottom() - 20.0, area.w, 18.0);
-    ui.draw_text(&view::caption(&card.entry, card.clock.unwrap_or_else(now_ms)), at, &t.font_caption, t.text_dim, TextOpts { align: TextAlign::Start, ellipsis: true });
+    ui.draw_text(
+        &view::caption(&card.entry, card.clock.unwrap_or_else(now_ms)),
+        at,
+        &t.font_caption,
+        t.text_dim,
+        TextOpts { align: TextAlign::Start, ellipsis: true },
+    );
     let w = (r.w - 8.0) / 2.0;
     for (i, (act, name)) in card.acts.iter().enumerate() {
         let (col, line) = ((i % 2) as f32, (i / 2) as f32);

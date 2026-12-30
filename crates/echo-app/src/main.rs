@@ -7,9 +7,8 @@ mod shell;
 mod taskbar_control;
 
 use cli::{Command, Route};
-use taskbar_control::TaskbarControl;
-use echo_core::taskbar_state;
 use echo_core::paths;
+use echo_core::taskbar_state;
 use echo_core::update::flow::WATCH_FOR;
 use echo_platform::taskbar::{self, guard};
 use echo_platform::{claude_status, console, info, instance, log, msgwin, warn};
@@ -17,6 +16,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+use taskbar_control::TaskbarControl;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Tag of our `WM_COPYDATA` messages ("ECO1"); anything else is ignored.

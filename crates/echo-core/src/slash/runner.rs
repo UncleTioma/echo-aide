@@ -1,9 +1,8 @@
 use super::catalog::{canonicalize_command, named_app, resolve_app, AppItem, ProjectItem, WorkflowItem};
 use super::parse::{
-    args_after, parse_crypto_slash, parse_currency_slash, parse_input, parse_pass_length,
-    parse_quota_provider, parse_record_action, parse_stopwatch_op, parse_weather_args,
-    parse_windows_theme_mode, strip_prefix_ci, CryptoQuery, CurrencyQuery, QuotaProvider,
-    RecordAction, StopwatchOp, WeatherQuery, WindowsThemeMode,
+    args_after, parse_crypto_slash, parse_currency_slash, parse_input, parse_pass_length, parse_quota_provider,
+    parse_record_action, parse_stopwatch_op, parse_weather_args, parse_windows_theme_mode, strip_prefix_ci,
+    CryptoQuery, CurrencyQuery, QuotaProvider, RecordAction, StopwatchOp, WeatherQuery, WindowsThemeMode,
 };
 use crate::catalog::is_editor_slug;
 use crate::commands::slash::{parse_whitelist_args, split_app_args};
@@ -32,40 +31,94 @@ pub enum Action {
     Empty,
     OpenSettings,
     OpenTerminal,
-    OpenBrowser { url: Option<String> },
+    OpenBrowser {
+        url: Option<String>,
+    },
     OpenRecycleBin,
-    SetWindowsTheme { mode: WindowsThemeMode },
-    Record { action: RecordAction, arg: String },
-    ShowQuota { provider: QuotaProvider },
+    SetWindowsTheme {
+        mode: WindowsThemeMode,
+    },
+    Record {
+        action: RecordAction,
+        arg: String,
+    },
+    ShowQuota {
+        provider: QuotaProvider,
+    },
     ShowModel,
-    SwitchModel { target: String },
-    Weather { query: WeatherQuery },
-    Calc { expression: String, result: Option<CalcResult> },
-    Currency { query: CurrencyQuery },
-    Crypto { query: CryptoQuery },
+    SwitchModel {
+        target: String,
+    },
+    Weather {
+        query: WeatherQuery,
+    },
+    Calc {
+        expression: String,
+        result: Option<CalcResult>,
+    },
+    Currency {
+        query: CurrencyQuery,
+    },
+    Crypto {
+        query: CryptoQuery,
+    },
     StartTimer(ParsedTimer),
-    Stopwatch { op: StopwatchOp },
+    Stopwatch {
+        op: StopwatchOp,
+    },
     ShowStats,
     /// `confirmed`: also on a metered connection.
-    SpeedTest { confirmed: bool },
-    FindFiles { query: String },
+    SpeedTest {
+        confirmed: bool,
+    },
+    FindFiles {
+        query: String,
+    },
     ProjectLauncher,
-    OpenProject { name: String, path: String, ide: Option<String> },
-    GeneratePassword { length: usize },
-    IpCalc { query: String },
-    ShowNews { topic: String },
-    ScreenCapture { mode: ScreenMode },
+    OpenProject {
+        name: String,
+        path: String,
+        ide: Option<String>,
+    },
+    GeneratePassword {
+        length: usize,
+    },
+    IpCalc {
+        query: String,
+    },
+    ShowNews {
+        topic: String,
+    },
+    ScreenCapture {
+        mode: ScreenMode,
+    },
     /// The popup with the clipboard history, or its shelf.
-    Clipboard { shelf: bool },
-    Map { query: Option<String> },
+    Clipboard {
+        shelf: bool,
+    },
+    Map {
+        query: Option<String>,
+    },
     Sudoku,
     ListWorkflows,
-    RunWorkflow { target: String },
+    RunWorkflow {
+        target: String,
+    },
     Whitelisted(Validated),
-    LaunchApp { slug: String, args: String },
-    LaunchTarget { target: String, args: String },
-    AskAi { prompt: String },
-    Unknown { input: String },
+    LaunchApp {
+        slug: String,
+        args: String,
+    },
+    LaunchTarget {
+        target: String,
+        args: String,
+    },
+    AskAi {
+        prompt: String,
+    },
+    Unknown {
+        input: String,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,13 +150,7 @@ pub struct RunContext<'a> {
 
 impl Default for RunContext<'_> {
     fn default() -> Self {
-        Self {
-            config: None,
-            apps: &[],
-            projects: &[],
-            workflows: &[],
-            clock: LocalClock { unix_ms: 0, ms_of_day: 0 },
-        }
+        Self { config: None, apps: &[], projects: &[], workflows: &[], clock: LocalClock { unix_ms: 0, ms_of_day: 0 } }
     }
 }
 
@@ -123,9 +170,7 @@ fn find_workflow<'a>(workflows: &'a [WorkflowItem], query: &str) -> Option<&'a W
     if clean.is_empty() {
         return None;
     }
-    workflows
-        .iter()
-        .find(|w| w.alias.eq_ignore_ascii_case(clean) || w.name.eq_ignore_ascii_case(clean))
+    workflows.iter().find(|w| w.alias.eq_ignore_ascii_case(clean) || w.name.eq_ignore_ascii_case(clean))
 }
 
 fn match_browser(text: &str) -> Option<Option<String>> {
@@ -174,11 +219,7 @@ pub fn run(input: &str, ctx: &RunContext<'_>) -> Result<Action, SlashError> {
     match first.as_str() {
         "weather" => return Ok(Action::Weather { query: parse_weather_args(&rest) }),
         "model" => {
-            return if rest.is_empty() {
-                Ok(Action::ShowModel)
-            } else {
-                Ok(Action::SwitchModel { target: rest })
-            };
+            return if rest.is_empty() { Ok(Action::ShowModel) } else { Ok(Action::SwitchModel { target: rest }) };
         }
         "record" => {
             return Ok(Action::Record { action: parse_record_action(&rest), arg: rest });
@@ -199,18 +240,15 @@ pub fn run(input: &str, ctx: &RunContext<'_>) -> Result<Action, SlashError> {
         "wintheme" => {
             return match parse_windows_theme_mode(&rest) {
                 Some(mode) => Ok(Action::SetWindowsTheme { mode }),
-                None => Err(SlashError::Usage(
-                    tr("Usage: /wintheme [light|dark] (empty argument toggles)").to_string(),
-                )),
+                None => {
+                    Err(SlashError::Usage(tr("Usage: /wintheme [light|dark] (empty argument toggles)").to_string()))
+                }
             };
         }
         "settings" => return Ok(Action::OpenSettings),
         "calc" => {
             let calc = evaluate_calc(&rest);
-            let expression = calc
-                .as_ref()
-                .map(|(norm, _, _)| norm.clone())
-                .unwrap_or_else(|| rest.clone());
+            let expression = calc.as_ref().map(|(norm, _, _)| norm.clone()).unwrap_or_else(|| rest.clone());
             let result = calc.map(|(expression, formatted, value)| CalcResult { expression, formatted, value });
             return Ok(Action::Calc { expression, result });
         }
@@ -253,11 +291,7 @@ pub fn run(input: &str, ctx: &RunContext<'_>) -> Result<Action, SlashError> {
             return Ok(Action::GeneratePassword { length: parse_pass_length(&rest) });
         }
         "ip" | "ipcalc" | "mask" | "subnet" => {
-            let query = if rest.trim().is_empty() {
-                "192.168.1.1/24".to_string()
-            } else {
-                rest.trim().to_string()
-            };
+            let query = if rest.trim().is_empty() { "192.168.1.1/24".to_string() } else { rest.trim().to_string() };
             return Ok(Action::IpCalc { query });
         }
         "clipboard" | "clip" | "буфер" => return Ok(Action::Clipboard { shelf: false }),
@@ -276,9 +310,7 @@ pub fn run(input: &str, ctx: &RunContext<'_>) -> Result<Action, SlashError> {
         }
         "map" | "карта" | "мапа" => {
             let q = rest.trim();
-            return Ok(Action::Map {
-                query: if q.is_empty() { None } else { Some(q.to_string()) },
-            });
+            return Ok(Action::Map { query: if q.is_empty() { None } else { Some(q.to_string()) } });
         }
         "sudoku" | "судоку" => return Ok(Action::Sudoku),
         "ask" | "спитай" | "запитай" => return Ok(Action::AskAi { prompt: rest }),

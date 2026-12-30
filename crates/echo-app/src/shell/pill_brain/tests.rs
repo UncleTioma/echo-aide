@@ -2,13 +2,13 @@
 
 use super::*;
 use echo_brain::http::HttpError;
+use echo_brain::router::ActionResult;
 use echo_core::{
     catalog::{CatalogEntry, CatalogKind, Launch},
     commands::{Action as ConfigAction, ExecPlan, Validated},
     slash::SlashCommand,
     widgets::{TermStatus, Widget},
 };
-use echo_brain::router::ActionResult;
 use echo_core::{
     projects::{AliasKind, UserAlias},
     slash::ScreenMode,
@@ -146,7 +146,12 @@ fn a_primary_that_answers_has_no_notice_and_a_missing_key_is_named() {
 
 #[test]
 fn an_unavailable_detector_and_a_fallback_are_both_noted() {
-    let trail = Trail { answered_by: "ollama".into(), failure: "Gemini: rate limit".into(), warning: "masked".into(), ..Trail::default() };
+    let trail = Trail {
+        answered_by: "ollama".into(),
+        failure: "Gemini: rate limit".into(),
+        warning: "masked".into(),
+        ..Trail::default()
+    };
     let got = notice(&trail, "gemini", &Outcome::Text("x".into()));
     assert_eq!(got, format!("Answered by fallback {} · Gemini: rate limit · masked", provider::label("ollama")));
     assert_eq!(notice(&trail, "gemini", &Outcome::Failed("Gemini: rate limit".into())), "masked");
@@ -181,7 +186,11 @@ fn launches_are_returned_not_performed() {
 #[test]
 fn widget_and_whitelist_commands_run_locally_without_llm() {
     for (cmd, check) in [
-        ("/timer 5m Tea", Box::new(|a: &slash::Action| matches!(a, slash::Action::StartTimer(_))) as Box<dyn Fn(&slash::Action) -> bool>),
+        (
+            "/timer 5m Tea",
+            Box::new(|a: &slash::Action| matches!(a, slash::Action::StartTimer(_)))
+                as Box<dyn Fn(&slash::Action) -> bool>,
+        ),
         ("/stats", Box::new(|a| matches!(a, slash::Action::ShowStats))),
         ("/quota", Box::new(|a| matches!(a, slash::Action::ShowQuota { .. }))),
         ("/model", Box::new(|a| matches!(a, slash::Action::ShowModel))),
@@ -190,7 +199,10 @@ fn widget_and_whitelist_commands_run_locally_without_llm() {
         ("/ip 192.168.1.1/24", Box::new(|a| matches!(a, slash::Action::IpCalc { .. }))),
         ("/news it", Box::new(|a| matches!(a, slash::Action::ShowNews { .. }))),
         ("/screen", Box::new(|a| matches!(a, slash::Action::ScreenCapture { mode: slash::ScreenMode::Screen }))),
-        ("/ping 8.8.8.8", Box::new(|a| matches!(a, slash::Action::Whitelisted(v) if v.name == "ping" && !v.requires_confirm))),
+        (
+            "/ping 8.8.8.8",
+            Box::new(|a| matches!(a, slash::Action::Whitelisted(v) if v.name == "ping" && !v.requires_confirm)),
+        ),
     ] {
         let (outcome, _) = run(cmd, settings(), vec![]);
         match outcome {
@@ -262,14 +274,21 @@ fn pill_history_masks_private_entities_skips_errors_summarizes_widgets_and_trims
     s.privacy_anonymize = true;
     s.chat_history_limit = 10;
 
-    let widget_json = serde_json::to_string(&Widget::Calculator {
-        expression: "2+2".into(),
-        result: Some("4".into()),
-    })
-    .unwrap();
+    let widget_json =
+        serde_json::to_string(&Widget::Calculator { expression: "2+2".into(), result: Some("4".into()) }).unwrap();
     let mut history = vec![
-        ChatMessage { role: "user".into(), content: "old dropped message".into(), kind: "text".into(), ..Default::default() },
-        ChatMessage { role: "assistant".into(), content: "error ignored".into(), kind: "error".into(), ..Default::default() },
+        ChatMessage {
+            role: "user".into(),
+            content: "old dropped message".into(),
+            kind: "text".into(),
+            ..Default::default()
+        },
+        ChatMessage {
+            role: "assistant".into(),
+            content: "error ignored".into(),
+            kind: "error".into(),
+            ..Default::default()
+        },
     ];
     for i in 0..8 {
         history.push(ChatMessage {
@@ -292,7 +311,8 @@ fn pill_history_masks_private_entities_skips_errors_summarizes_widgets_and_trims
         ..Default::default()
     });
 
-    let (outcome, _, _) = run_noted_with_history("follow up with alice@example.com", false, &history, s, vec![("gemini", play)]);
+    let (outcome, _, _) =
+        run_noted_with_history("follow up with alice@example.com", false, &history, s, vec![("gemini", play)]);
     assert_eq!(outcome, Outcome::Text("Contacted alice@example.com after widget".into()));
     let payload = sent.lock().unwrap().join("\n");
     assert!(!payload.contains("alice@example.com"), "raw email leaked: {payload}");
@@ -319,21 +339,17 @@ fn requires_confirm_never_executes_directly_on_any_surface() {
     let exec_gated = slash::Action::Whitelisted(Validated {
         name: "danger".into(),
         action: ConfigAction::Exec {
-            plan: ExecPlan { program: "cmd.exe".into(), args: vec!["/c".into(), "echo".into(), "hi".into()], line_filter: None },
+            plan: ExecPlan {
+                program: "cmd.exe".into(),
+                args: vec!["/c".into(), "echo".into(), "hi".into()],
+                line_filter: None,
+            },
         },
         preview: "cmd.exe /c echo hi".into(),
         requires_confirm: true,
     });
     for surface in [Surface::Chat, Surface::Pill, Surface::Spotlight] {
-        let res = slash_exec::execute_action(
-            exec_gated.clone(),
-            "/danger",
-            surface,
-            &dir,
-            &catalog,
-            &aliases,
-            false,
-        );
+        let res = slash_exec::execute_action(exec_gated.clone(), "/danger", surface, &dir, &catalog, &aliases, false);
         match res {
             ActionExec::Widget { widget, effect, .. } => {
                 assert!(effect.is_none(), "confirm-gated exec must not start an effect on {surface:?}");
@@ -350,15 +366,8 @@ fn requires_confirm_never_executes_directly_on_any_surface() {
         requires_confirm: true,
     });
     for surface in [Surface::Chat, Surface::Pill, Surface::Spotlight] {
-        let res = slash_exec::execute_action(
-            widget_gated.clone(),
-            "/rdp 10.0.0.5",
-            surface,
-            &dir,
-            &catalog,
-            &aliases,
-            false,
-        );
+        let res =
+            slash_exec::execute_action(widget_gated.clone(), "/rdp 10.0.0.5", surface, &dir, &catalog, &aliases, false);
         assert!(matches!(res, ActionExec::Failed(_)), "gated widget must not run on {surface:?}");
     }
 
@@ -410,11 +419,7 @@ fn sample_catalog_line(cmd: &SlashCommand) -> String {
     let bare = cmd.name.trim_start_matches('/');
     let head = bare.split_whitespace().next().unwrap_or(bare);
     if cmd.name.contains(' ') {
-        return if cmd.example.trim().starts_with('/') {
-            cmd.example.trim().to_string()
-        } else {
-            cmd.name.clone()
-        };
+        return if cmd.example.trim().starts_with('/') { cmd.example.trim().to_string() } else { cmd.name.clone() };
     }
     match head {
         "ask" => "/ask why is the sky blue".into(),
@@ -505,7 +510,12 @@ fn catalog_commands_run_on_chat_pill_spotlight_and_voice_without_stub_errors() {
         (cmd.name, line)
     })
     .collect();
-    for extra in [("/ask", "/ask hello"), ("/export", "/export md"), ("/rdp", "/rdp 10.0.0.5"), ("/open_app", "/open_app notepad")] {
+    for extra in [
+        ("/ask", "/ask hello"),
+        ("/export", "/export md"),
+        ("/rdp", "/rdp 10.0.0.5"),
+        ("/open_app", "/open_app notepad"),
+    ] {
         if seen_names.insert(extra.0.to_string()) {
             lines.push((extra.0.to_string(), extra.1.to_string()));
         }
@@ -532,15 +542,7 @@ fn catalog_commands_run_on_chat_pill_spotlight_and_voice_without_stub_errors() {
             .unwrap_or_else(|e| panic!("slash_exec::run_line failed for {name} ({line}): {e}"));
         let expect_honest_chatgpt_unavailable = name == "/model chatgpt";
         for surface in [Surface::Chat, Surface::Pill, Surface::Spotlight] {
-            let exec = slash_exec::execute_action(
-                action.clone(),
-                line,
-                surface,
-                &dir,
-                &catalog,
-                &aliases,
-                false,
-            );
+            let exec = slash_exec::execute_action(action.clone(), line, surface, &dir, &catalog, &aliases, false);
             if let ActionExec::Failed(msg) = &exec {
                 assert!(!msg.contains("yet"), "stub error for {name} ({line}) on {surface:?}: {msg}");
                 if !expect_honest_chatgpt_unavailable || !msg.contains("ChatGPT OAuth") {
@@ -570,15 +572,7 @@ fn catalog_commands_run_on_chat_pill_spotlight_and_voice_without_stub_errors() {
         match v_out {
             Outcome::Failed(msg) => panic!("command {name} ({line}) failed on Voice: {msg}"),
             Outcome::Run(act) => {
-                let exec = slash_exec::execute_action(
-                    act,
-                    line,
-                    Surface::Pill,
-                    &dir,
-                    &catalog,
-                    &aliases,
-                    false,
-                );
+                let exec = slash_exec::execute_action(act, line, Surface::Pill, &dir, &catalog, &aliases, false);
                 if let ActionExec::Failed(msg) = &exec {
                     assert!(!msg.contains("yet"), "stub error on Voice for {name} ({line}): {msg}");
                     if !expect_honest_chatgpt_unavailable || !msg.contains("ChatGPT OAuth") {

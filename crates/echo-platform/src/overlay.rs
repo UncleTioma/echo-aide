@@ -17,27 +17,28 @@ use windows::Win32::UI::Input::Ime::{
     GCS_COMPSTR, GCS_CURSORPOS, GCS_RESULTSTR,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT, RegisterHotKey, ReleaseCapture, SetCapture, TrackMouseEvent, UnregisterHotKey, MOD_NOREPEAT, TME_LEAVE,
-    TRACKMOUSEEVENT, VK_ESCAPE,
+    GetKeyState, RegisterHotKey, ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, UnregisterHotKey, MOD_NOREPEAT,
+    TME_LEAVE, TRACKMOUSEEVENT, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_MENU, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, RegisterClassExW, RegisterWindowMessageW,
-    GetForegroundWindow, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WM_CHAR, WM_KEYDOWN,
-    SetLayeredWindowAttributes, SetPropW, SetWindowPos, ShowWindow, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA,
-    MA_NOACTIVATE, SC_MINIMIZE, SPI_SETWORKAREA, SWP_HIDEWINDOW, SWP_NOACTIVATE, SW_SHOWNOACTIVATE, WA_INACTIVE,
-    WINDOWPOS, WINDOW_EX_STYLE, WM_ACTIVATE, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_KILLFOCUS,
-    WM_LBUTTONDOWN, CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK, MSLLHOOKSTRUCT, WH_MOUSE_LL,
-    WM_CANCELMODE, WM_CAPTURECHANGED, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
-    WM_IME_STARTCOMPOSITION, GetPropW, RemovePropW, WM_SYSCOLORCHANGE, WM_SYSCOMMAND, WM_THEMECHANGED, WM_TIMECHANGE,
-    WM_WINDOWPOSCHANGING, WM_DESTROY, WM_GETOBJECT, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SET_WINDOW_POS_FLAGS, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WM_MOUSEHWHEEL,
+    CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetForegroundWindow, GetPropW,
+    GetWindowLongPtrW, RegisterClassExW, RegisterWindowMessageW, RemovePropW, SetLayeredWindowAttributes, SetPropW,
+    SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx, GWL_EXSTYLE, HHOOK,
+    HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, MSLLHOOKSTRUCT, SC_MINIMIZE, SET_WINDOW_POS_FLAGS,
+    SPI_SETWORKAREA, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE,
+    WA_INACTIVE, WH_MOUSE_LL, WINDOWPOS, WINDOW_EX_STYLE, WM_ACTIVATE, WM_CANCELMODE, WM_CAPTURECHANGED, WM_CHAR,
+    WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_GETOBJECT, WM_HOTKEY, WM_IME_COMPOSITION,
+    WM_IME_ENDCOMPOSITION, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_SYSCOMMAND, WM_THEMECHANGED, WM_TIMECHANGE,
+    WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 use crate::appbar;
 use crate::focus;
-use crate::windows::info;
 use crate::uiloop::{post, Event, MouseButton, MouseKind};
+use crate::windows::info;
 
 const CLASS: PCWSTR = w!("Echo.Overlay");
 
@@ -58,7 +59,10 @@ const INLINE_IME: PCWSTR = w!("EchoInlineIme");
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImeText {
     /// `cursor` counts UTF-16 units.
-    Update { text: String, cursor: usize },
+    Update {
+        text: String,
+        cursor: usize,
+    },
     Commit(String),
     Cancel,
 }
@@ -154,12 +158,7 @@ impl Overlay {
         unsafe { SetLayeredWindowAttributes(show, COLORREF(0), 255, LWA_ALPHA)? };
         // No redirection bitmap and not layered: nothing to see, but hit testing still works.
         let input = create_window(base, monitor)?;
-        let overlay = Overlay {
-            show,
-            input,
-            lease: Default::default(),
-            outside_hook: Cell::new(None),
-        };
+        let overlay = Overlay { show, input, lease: Default::default(), outside_hook: Cell::new(None) };
         overlay.set_input_region(&[]);
         for hwnd in [show, input] {
             // SAFETY: our own windows. The property tells the shell this is not a fullscreen app.

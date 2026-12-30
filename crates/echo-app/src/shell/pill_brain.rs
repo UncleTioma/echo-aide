@@ -251,7 +251,9 @@ fn run_query_with_meta(
     let factory = named(query.factory.clone(), interrupted.clone(), sink.clone());
     let steps = restored(sink, interrupted);
     // A question in a recording's chat is answered like one typed there.
-    if let Some(recording) = RecordingChat::of(query.history).filter(|_| !recording_qa::is_command(trimmed, query.voice)) {
+    if let Some(recording) =
+        RecordingChat::of(query.history).filter(|_| !recording_qa::is_command(trimmed, query.voice))
+    {
         let ask = recording_qa::Ask {
             factory: &factory,
             settings: query.settings,
@@ -418,10 +420,7 @@ fn remembered(widget: &Widget) -> String {
     }
 }
 
-fn chat_store<'a>(
-    store: &'a mut Option<ChatStore<DiskStorage>>,
-    dir: &Path,
-) -> Option<&'a mut ChatStore<DiskStorage>> {
+fn chat_store<'a>(store: &'a mut Option<ChatStore<DiskStorage>>, dir: &Path) -> Option<&'a mut ChatStore<DiskStorage>> {
     if store.is_none() {
         *store = DiskStorage::new(dir).ok().and_then(|s| ChatStore::open(s).ok());
     }
@@ -550,8 +549,7 @@ impl PillWorker {
                     Job::SyncSession(_) => {}
                     Job::Run(intent) => spotlight_worker::execute(intent, Operation::Open, catalog, &aliases, &dir),
                     Job::Ask { id, text, voice, cancel } => {
-                        if text.trim().starts_with('/')
-                            && echo_core::chat::export::parse_command(text.trim()).is_some()
+                        if text.trim().starts_with('/') && echo_core::chat::export::parse_command(text.trim()).is_some()
                         {
                             send(&replies, Reply::ChatCommand { id, line: text.trim().to_string() });
                             continue;

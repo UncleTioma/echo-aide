@@ -210,11 +210,7 @@ fn battery_chip(ui: &mut Ui<Msg>, data: &BarData, variant: &str, r: Rect, compac
     let label = status.tooltip();
     let resp = ui.widget(id, r, Spec::clickable(Role::Button, &label, Msg::Open(PanelKind::Battery)));
     let hot = resp.hovered || resp.pressed || open;
-    let chip = if compact {
-        r
-    } else {
-        Rect::new(r.x, r.y + (r.h - 36.0).max(0.0) / 2.0, r.w, r.h.min(36.0))
-    };
+    let chip = if compact { r } else { Rect::new(r.x, r.y + (r.h - 36.0).max(0.0) / 2.0, r.w, r.h.min(36.0)) };
     if resp.pressed {
         ui.fill(chip, 10.0, t.surface_pressed);
     } else if hot {
@@ -266,7 +262,8 @@ fn battery_chip(ui: &mut Ui<Msg>, data: &BarData, variant: &str, r: Rect, compac
 /// The clipboard button, or the shelf's with how much lies there.
 fn clip_button(ui: &mut Ui<Msg>, data: &BarData, shelf: bool, r: Rect) {
     let t = ui.theme();
-    let (name, icon) = if shelf { (tr("Shelf"), Icon::Shelf) } else { (i18n::tr_in("widget", "Clipboard"), Icon::Clipboard) };
+    let (name, icon) =
+        if shelf { (tr("Shelf"), Icon::Shelf) } else { (i18n::tr_in("widget", "Clipboard"), Icon::Clipboard) };
     let count = if shelf { data.clip.shelf } else { 0 };
     let name = if count > 0 { format!("{name}, {count}") } else { name.to_string() };
     button(ui, "clip", r, &name, Msg::Clipboard { shelf });
@@ -307,7 +304,9 @@ pub fn draw(ui: &mut Ui<Msg>, data: &BarData, id: &str, variant: &str, r: Rect, 
         }
         "currency" => {
             let ((code, price), query) = match &readings.rate {
-                Some((from, value, to)) => ((from.as_str(), format!("{value:.2} {to}")), format!("/currency 1 {from} {to}")),
+                Some((from, value, to)) => {
+                    ((from.as_str(), format!("{value:.2} {to}")), format!("/currency 1 {from} {to}"))
+                }
                 None => (("", "—".into()), "/currency".into()),
             };
             button(ui, "currency", r, &format!("{} {code} {price}", tr("Currency")), Msg::AskChat(query));
@@ -379,7 +378,8 @@ mod tests {
     /// The slot is sized before anything is measured: it must hold what DirectWrite draws.
     #[test]
     fn ticker_slot_holds_the_real_text() {
-        let coins = [("ETH", 1575.0, 0.2), ("BTC", 104_250.0, -12.35), ("WWM", 888_888_888.0, 888.8), ("DOGE", 0.000123, -0.0)];
+        let coins =
+            [("ETH", 1575.0, 0.2), ("BTC", 104_250.0, -12.35), ("WWM", 888_888_888.0, 888.8), ("DOGE", 0.000123, -0.0)];
         echo_gfx::render_png(8.0, 8.0, 1.0, None, |p| {
             for (coin, price, change) in coins {
                 let c = Crypto { coin: coin.into(), price, quote: "USD".into(), change };
