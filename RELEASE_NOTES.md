@@ -4,7 +4,7 @@
 
 The short version of each **Echo Aide** release. Echo shows it when it offers an update. Versions before 0.51 are in the [changelog](CHANGELOG.md).
 
-## [0.51.1] - unreleased
+## [0.51.1] - 2026-12-30
 
 - **Win+V works from the start.** For new users, and for those who come from Echo 0.50, the clipboard history is on. It stays on your PC, encrypted, for a day unless you pin something. Turn it off in **Settings > General**, and it stays off. If yours is off now, Echo offers it once and turns nothing on by itself.
 - **Real icons in the search.** Apps, files and folders are shown with their own icons.

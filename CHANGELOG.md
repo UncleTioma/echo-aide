@@ -21,7 +21,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
-## [0.51.1] - unreleased
+## [0.51.1] - 2026-12-30
 
 ### Clipboard history
 
