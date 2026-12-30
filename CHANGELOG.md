@@ -21,7 +21,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
-## [Unreleased]
+## [0.52.0] - 2026-12-30
 
 - **The search button opens Spotlight.** Clicking the magnifier on the bar now opens Spotlight, which finds apps, files, commands and settings, not files only.
 - **The password generator remembers.** The last four passwords are still there when you open it again, until Echo closes. They are never written to disk. The window no longer grows as you generate.
