@@ -37,6 +37,7 @@ pub mod keyboard_lease;
 pub mod keys;
 pub mod math;
 pub mod music_player;
+pub mod notifications;
 pub mod old_data;
 pub mod password_popup;
 pub mod paths;

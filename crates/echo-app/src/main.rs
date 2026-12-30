@@ -241,6 +241,12 @@ fn taskbar_recover(dir: &Path) {
         Ok(r) => info!("taskbar: restored from a leftover journal ({r:?})"),
         Err(e) => warn!("taskbar: cannot restore from a leftover journal: {e}"),
     }
+    if echo_platform::notifications::journal_exists(dir) {
+        match echo_platform::notifications::restore_from_journal(dir) {
+            Ok(n) => info!("notifications: restored {n} banner setting(s) from leftover journal"),
+            Err(e) => warn!("notifications: cannot restore leftover banner settings: {e}"),
+        }
+    }
 }
 
 /// Applies a command in the running copy; UI changes are queued for the main loop.

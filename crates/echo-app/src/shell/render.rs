@@ -287,6 +287,41 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     if !uk {
         data.system.layout = "EN".into();
     }
+    if view == "pill-win-notification" {
+        let items = sample_notifications(&mut data, uk);
+        let first = items.first().ok_or("no sample notifications")?;
+        let notif = echo_core::notifications::WindowsNotification {
+            id: first.item.id,
+            aumid: first.item.aumid.clone(),
+            app_name: first.item.app_name.clone(),
+            title: first.item.title.clone(),
+            body: first.item.body.clone(),
+            extra: 2,
+        };
+        let card_w = super::pill_notif::WIDTH as f32;
+        let card_h = super::pill_notif::height_for(&notif, |s, st| s.chars().count() as f32 * st.size * 0.55) as f32;
+        let pill_w = 236.0;
+        let pill_h = 44.0;
+        let gap = 8.0;
+        let margin = 12.0;
+        let (w, h) = (card_w + 2.0 * margin, card_h + gap + pill_h + 2.0 * margin);
+        let bg = theme.bar_bg;
+        let images = data.images.clone();
+        let logo = data.notifications.card_logo(&notif.aumid);
+        let bytes = echo_gfx::render_png(w, h, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+            let mut canvas = PainterCanvas::new(p).with_images(&images);
+            let mut session = Session::<Msg>::new();
+            let card_r = Rect::new(margin, margin, card_w, card_h);
+            let pill_r = Rect::new(margin + (card_w - pill_w) / 2.0, card_r.bottom() + gap, pill_w, pill_h);
+            session.paint(&mut canvas, &theme, scale, &Input::default(), &[], Rect::new(0.0, 0.0, w, h), |ui| {
+                super::pill_notif::draw(ui, card_r, &notif, logo);
+                view::draw_pill(ui, pill_r, &data, false);
+            });
+            canvas.error.map_or(Ok(()), Err)
+        })
+        .map_err(|e| e.to_string())?;
+        return std::fs::write(path, bytes).map_err(|e| e.to_string());
+    }
     // The newest copy: `pill-copy-shot` on the pill, `popup-copy-shot` its preview.
     let copy = view.strip_prefix("popup-copy-").or_else(|| view.strip_prefix("pill-copy-"));
     if let Some(name) = copy {
@@ -361,6 +396,21 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         return render_bar(path, &theme, scale, data, None, false);
     }
     if view == "bar" {
+        return render_bar(path, &theme, scale, data, None, false);
+    }
+    if view == "bar-notifications" {
+        if let Some(pos) = data.layout.entries.iter().position(|e| e.id == "echo") {
+            data.layout.entries.insert(
+                pos + 1,
+                echo_core::settings::BarEntry {
+                    id: "notifications".into(),
+                    r#type: "widget".into(),
+                    ..Default::default()
+                },
+            );
+        }
+        sample_notifications(&mut data, uk);
+        data.notifications.unread = 3;
         return render_bar(path, &theme, scale, data, None, false);
     }
     // The bar with the pointer resting on a button (its popup open) or on the weather.
@@ -548,6 +598,19 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         "volume" | "bar-volume" => Some(PanelKind::Volume),
         "keyboard" => Some(PanelKind::Keyboard),
         "network" => Some(PanelKind::Network),
+        "popup-notifications" => {
+            sample_notifications(&mut data, uk);
+            Some(PanelKind::Notifications)
+        }
+        "popup-notifications-empty" => {
+            data.notifications.enabled = true;
+            Some(PanelKind::Notifications)
+        }
+        "popup-notifications-denied" => {
+            data.notifications.enabled = true;
+            data.notifications.access_denied = true;
+            Some(PanelKind::Notifications)
+        }
         // `-idle`, `-metered`, `-running`, `-ping`, `-result`, `-vpn`, `-error`, `-history`.
         _ if view.starts_with("popup-network-") => {
             data.system.network = true;
@@ -782,6 +845,82 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
     std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+fn sample_notifications(data: &mut BarData, uk: bool) -> Vec<echo_core::notifications::StoredNotification> {
+    use echo_core::notifications::{AppNotification, StoredNotification};
+    let now_ms = 1_795_000_000_000i64;
+    data.notifications.enabled = true;
+    data.notifications.now_ms = now_ms;
+    let mut next_id = 100u32;
+    let mut reg_logo = |aumid: &str, glyph: Glyph| {
+        let id = echo_ui::ImageId(next_id);
+        next_id += 1;
+        data.images.insert(id, glyph.image());
+        data.notifications.logos.insert(aumid.to_string(), id);
+    };
+    reg_logo("Sample.Mail", Glyph::Mail);
+    reg_logo("Sample.Code", Glyph::Code);
+    reg_logo("Sample.Browser", Glyph::Globe);
+
+    let items = vec![
+        StoredNotification {
+            item: AppNotification {
+                id: 1,
+                aumid: "Sample.Mail".into(),
+                app_name: if uk { "Пошта".into() } else { "Mail".into() },
+                title: if uk {
+                    "Рахунок за березень готовий".into()
+                } else {
+                    "March statement is ready".into()
+                },
+                body: if uk {
+                    "Натисніть, щоб переглянути підсумок витрат за місяць і квитанцію.".into()
+                } else {
+                    "Click to open your monthly spending summary and downloadable PDF receipt.".into()
+                },
+                created_at_ms: now_ms - 120_000,
+            },
+            unread: true,
+        },
+        StoredNotification {
+            item: AppNotification {
+                id: 2,
+                aumid: "Sample.Code".into(),
+                app_name: "VS Code".into(),
+                title: if uk {
+                    "Збірка завершилася успішно".into()
+                } else {
+                    "Build finished cleanly".into()
+                },
+                body: if uk {
+                    "Усі 42 тести пройдено без помилок.".into()
+                } else {
+                    "All 42 checks passed with 0 warnings.".into()
+                },
+                created_at_ms: now_ms - 15 * 60_000,
+            },
+            unread: true,
+        },
+        StoredNotification {
+            item: AppNotification {
+                id: 3,
+                aumid: "Sample.Browser".into(),
+                app_name: if uk { "Браузер".into() } else { "Browser".into() },
+                title: if uk { "Оновлення безпеки".into() } else { "Security update".into() },
+                body: if uk {
+                    "Перезапустіть браузер, щоб застосувати виправлення.".into()
+                } else {
+                    "Restart to apply the latest security patch.".into()
+                },
+                created_at_ms: now_ms - 3 * 3_600_000,
+            },
+            unread: false,
+        },
+    ];
+    data.notifications.items = items.clone();
+    data.notifications.unread = items.iter().filter(|s| s.unread).count();
+    items
 }
 
 /// Drawn pictures for the made-up apps and files; a Windows tool shows its real icon.

@@ -73,6 +73,8 @@ windows = { workspace = true, features = [
     "Media_Control",
     "Storage_Streams",
     "UI_Notifications",
+    "UI_Notifications_Management",
+    "ApplicationModel",
     "Win32_System_Memory",
     "Win32_System_SystemServices",
     "Win32_System_Ole",

@@ -100,6 +100,8 @@ model!(Settings {
     clipboard_pill: String = "all".into(),
     clipboard_hotkey: String = "Win+V".into(),
     shelf_remove_after_drag: bool = false,
+    /// One-time migration: the notifications widget was inserted into a saved bar layout.
+    notifications_widget_added: bool = false,
 }, Settings::validate);
 
 impl Settings {

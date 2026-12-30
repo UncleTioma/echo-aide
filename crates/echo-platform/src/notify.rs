@@ -8,6 +8,8 @@ use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
 pub const AUMID: &str = crate::install::APP_AUMID;
 const MAX_KEPT_TOASTS: usize = 16;
+const NUDGE_TAG: &str = "echo-sync";
+const NUDGE_GROUP: &str = "echo-internal";
 
 thread_local! {
     static ACTIVE_TOASTS: RefCell<VecDeque<ToastNotification>> = const { RefCell::new(VecDeque::new()) };
@@ -41,6 +43,14 @@ pub fn build_toast_xml(title: &str, body: &str) -> String {
     escape_xml_text(body, &mut out);
     out.push_str(r#"</text></binding></visual>"#);
     out.push_str(r#"<audio src="ms-winsoundevent:Notification.Default" loop="false"/></toast>"#);
+    out
+}
+
+pub fn build_nudge_toast_xml() -> String {
+    let mut out = String::with_capacity(160);
+    out.push_str(r#"<toast duration="short"><visual><binding template="ToastGeneric"><text>"#);
+    escape_xml_text(echo_core::notifications::NUDGE_MARKER, &mut out);
+    out.push_str(r#"</text></binding></visual><audio silent="true"/></toast>"#);
     out
 }
 
@@ -98,6 +108,33 @@ fn show_with_aumid(aumid: &str, title: &str, body: &str, on_activate: impl Fn() 
     Ok(())
 }
 
+pub fn nudge_banner_cache() -> bool {
+    if crate::quiet::quiet() || !is_registered() {
+        return false;
+    }
+    nudge_banner_cache_with_aumid(AUMID).is_ok()
+}
+
+fn nudge_banner_cache_with_aumid(aumid: &str) -> Result<()> {
+    crate::windows::ensure_com();
+    let xml = build_nudge_toast_xml();
+    let doc = XmlDocument::new()?;
+    doc.LoadXml(&HSTRING::from(xml))?;
+    let toast = ToastNotification::CreateToastNotification(&doc)?;
+    toast.SetSuppressPopup(true)?;
+    let tag = HSTRING::from(NUDGE_TAG);
+    let group = HSTRING::from(NUDGE_GROUP);
+    toast.SetTag(&tag)?;
+    toast.SetGroup(&group)?;
+    let aumid_h = HSTRING::from(aumid);
+    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&aumid_h)?;
+    notifier.Show(&toast)?;
+    if let Ok(history) = ToastNotificationManager::History() {
+        let _ = history.RemoveGroupedTagWithId(&tag, &group, &aumid_h);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,5 +165,20 @@ mod tests {
         assert!(!is_registered_in(None, false));
         assert!(!is_registered_in(Some(&missing), false));
         assert!(!is_registered_in(Some(&missing), true));
+    }
+
+    #[test]
+    fn nudge_xml_is_silent_with_fixed_marker() {
+        let xml = build_nudge_toast_xml();
+        assert!(xml.starts_with(r#"<toast duration="short">"#));
+        assert!(xml.contains(r#"<binding template="ToastGeneric">"#));
+        assert!(xml.contains(&format!("<text>{}</text>", echo_core::notifications::NUDGE_MARKER)));
+        assert!(xml.contains(r#"<audio silent="true"/>"#));
+        assert!(xml.ends_with("</toast>"));
+    }
+
+    #[test]
+    fn nudge_is_blocked_in_test_mode() {
+        assert!(!nudge_banner_cache());
     }
 }

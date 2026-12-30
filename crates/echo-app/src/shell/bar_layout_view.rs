@@ -216,6 +216,14 @@ fn tooltip(data: &BarData, u: Unit) -> Option<String> {
     match u.part {
         Part::App(i) => return data.apps.get(i).map(|a| a.name.clone()),
         Part::Shortcut(i) => return data.actions.shortcuts.get(i).map(|s| s.0.name.clone()),
+        _ if e.id == "notifications" => {
+            let unread = data.notifications.unread;
+            return Some(if unread > 0 {
+                tr("Notifications ({n} unread)").replace("{n}", &unread.to_string())
+            } else {
+                tr("Notifications").into()
+            });
+        }
         _ if e.id == WIDGET => return Some(data.speed.face().text()),
         _ => {}
     }
@@ -253,6 +261,7 @@ fn opens(kind: PanelKind, id: &str) -> bool {
         PanelKind::Password => id == "password",
         PanelKind::Recorder => id == "recorder",
         PanelKind::Tray => id == "tray",
+        PanelKind::Notifications => id == "notifications",
         PanelKind::Volume => id == "volume",
         PanelKind::Music | PanelKind::Player => id == "music",
         PanelKind::SystemLoad => matches!(id, "cpu" | "ram" | "gpu" | "network" | "ping" | "hardware"),
@@ -303,6 +312,7 @@ fn face(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, verti
             actions_view::draw(ui, &data.actions, &action(ActionKind::Shortcut(i)), r, compact, vertical)
         }
         ("pinned", Part::App(i)) => app(ui, data, i, r),
+        ("notifications", _) => bell_face(ui, data, r),
         ("echo", _) => view::draw_pill(ui, r, data, compact),
         ("clock", _) => {
             hit(ui, "clock", r, tr("Calendar"), Msg::Open(PanelKind::Calendar));
@@ -337,6 +347,28 @@ fn face(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, verti
             }
             ui.glyph(w.glyph, r, t.icon);
         }
+    }
+}
+
+fn bell_face(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let t = ui.theme();
+    let unread = data.notifications.unread;
+    let label = if unread > 0 {
+        tr("Notifications ({n} unread)").replace("{n}", &unread.to_string())
+    } else {
+        tr("Notifications").into()
+    };
+    hit(ui, "notif-bell", r, &label, Msg::Open(PanelKind::Notifications));
+    let icon_color = if data.notifications.access_denied { t.warn } else { t.icon };
+    let bell_r = Rect::new(r.center().x - 12.0, r.center().y - 12.0, 24.0, 24.0);
+    ui.clip(bell_r, 0.0, |ui| lucide::draw(ui, Icon::Bell, bell_r, 20.0, icon_color));
+    if unread > 0 {
+        let text = if unread > 99 { "99+".into() } else { unread.to_string() };
+        let style = TextStyle::new(10.0, 700);
+        let w = (ui.measure(&text, &style).x + 7.0).max(15.0);
+        let dot = Rect::new(r.x + r.w / 2.0 + 3.0, r.y + r.h / 2.0 + 1.0, w, 15.0);
+        ui.fill(dot, 7.5, t.accent);
+        ui.draw_text(&text, dot, &style, t.on_accent, TextOpts { align: TextAlign::Center, ellipsis: false });
     }
 }
 
@@ -411,7 +443,8 @@ pub fn pill_spot(data: &BarData, vertical: bool, length: f32, page: usize) -> Op
     let (lead, tail) = insets(data.edit.is_some());
     let room = (length - lead - tail).max(0.0);
     let p = place::place(&data.layout, content(data, vertical, length), room);
-    let pills = || p.items.iter().filter(|i| data.layout.entries[i.unit.entry].id == "echo");
+    let pills =
+        || p.items.iter().filter(|i| data.layout.entries[i.unit.entry].id == "echo" && i.unit.part == Part::Whole);
     let item = pills().find(|i| i.page == page).or_else(|| pills().next())?;
     let max_scroll = if item.page + 1 == p.pages { p.last_scroll } else { 0.0 };
     Some(PillSpot { page: item.page, x: item.x, width: item.unit.width, room, max_scroll })

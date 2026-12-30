@@ -68,6 +68,8 @@ pub mod media;
 #[cfg(windows)]
 pub mod net_facts;
 #[cfg(windows)]
+pub mod notifications;
+#[cfg(windows)]
 pub mod proxy;
 pub mod recycle_bin;
 #[cfg(windows)]

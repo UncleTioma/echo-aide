@@ -23,6 +23,7 @@ macro_rules! features {
 
 /// The old list without `companion:screen`: there is no screen tab here.
 const FEATURES: &[Feature] = features![
+    "bar:notifications" 52 0 New 2,
     // 0.51, the first native version: what a user of 0.50 has not seen.
     "settings:general.bar_mode" 51 0 New 2,
     "settings:general.pill_volume" 51 0 New 2,

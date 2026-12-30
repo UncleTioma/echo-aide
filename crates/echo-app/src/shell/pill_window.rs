@@ -558,6 +558,24 @@ impl PillWindow {
         self.window.as_ref().map(|w| w.hwnd.0 as isize)
     }
 
+    pub fn obstacles_px(&self) -> Vec<PxRect> {
+        let (Some(w), Some(p)) = (&self.window, &self.placement) else {
+            return Vec::new();
+        };
+        [w.field.rect, w.panel.rect]
+            .into_iter()
+            .filter(|r| !r.is_empty())
+            .map(|r| {
+                PxRect::new(
+                    p.window.left + r.left,
+                    p.window.top + r.top,
+                    p.window.left + r.right,
+                    p.window.top + r.bottom,
+                )
+            })
+            .collect()
+    }
+
     /// True once after the window closed and freed its pictures; not when it opened again at once.
     pub fn take_released(&mut self) -> bool {
         std::mem::take(&mut self.released) && self.window.is_none()

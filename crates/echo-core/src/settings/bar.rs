@@ -151,6 +151,7 @@ pub fn known_widget(id: &str) -> bool {
             "hotspot"
                 | "airplane"
                 | "echo"
+                | "notifications"
                 | "start"
                 | "apps"
                 | "pinned"
@@ -236,6 +237,7 @@ fn default_entries() -> Vec<BarEntry> {
         entry("filesearch", None, ""),
         entry("aliases", None, "button"),
         entry("echo", None, ""),
+        entry("notifications", None, ""),
         entry("timer", None, "pomodoro"),
         entry("password", None, ""),
         entry("tray", Some(1.0), ""),
@@ -549,5 +551,56 @@ pub fn normalize_bar_layout(mut layout: BarLayout) -> BarLayout {
         blocks: Vec::new(),
         zones: None,
         extra: layout.extra,
+    }
+}
+
+/// Inserts the notifications bell widget right after `echo` once for existing saved layouts.
+pub fn ensure_notifications_widget(settings: &mut Settings) -> bool {
+    if settings.notifications_widget_added {
+        return false;
+    }
+    settings.notifications_widget_added = true;
+    if !settings.bar_layout.entries.iter().any(|e| e.id == "notifications") {
+        let at = settings.bar_layout.entries.iter().position(|e| e.id == "echo").map_or(0, |i| i + 1);
+        settings.bar_layout.entries.insert(at, entry("notifications", None, ""));
+        settings.bar_layout = normalize_bar_layout(std::mem::take(&mut settings.bar_layout));
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_layout_puts_notifications_right_after_echo() {
+        let d = BarLayout::default();
+        let echo = d.entries.iter().position(|e| e.id == "echo").unwrap();
+        assert_eq!(d.entries.get(echo + 1).map(|e| e.id.as_str()), Some("notifications"));
+    }
+
+    #[test]
+    fn existing_layout_gets_notifications_once_and_stays_removed_after_user_deletes_it() {
+        let mut s: Settings = serde_json::from_str(
+            r#"{"bar_layout":{"version":5,"entries":[{"id":"echo","type":"widget","at":0.5},{"id":"clock","type":"widget","at":1.0}]}}"#,
+        )
+        .unwrap();
+        assert!(!s.notifications_widget_added);
+        assert!(ensure_notifications_widget(&mut s));
+        assert!(s.notifications_widget_added);
+        let ids: Vec<_> = s.bar_layout.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, vec!["echo", "notifications", "clock"]);
+
+        // Re-running does nothing once migrated.
+        assert!(!ensure_notifications_widget(&mut s));
+
+        // Simulate saving, removing the widget in bar edit mode, and reloading.
+        s.bar_layout.entries.retain(|e| e.id != "notifications");
+        let saved = crate::settings::to_json(&s);
+        let (mut reloaded, warnings) = crate::settings::parse(&saved);
+        assert!(warnings.is_empty());
+        assert!(!ensure_notifications_widget(&mut reloaded));
+        let ids: Vec<_> = reloaded.bar_layout.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, vec!["echo", "clock"]);
     }
 }

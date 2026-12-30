@@ -13,7 +13,7 @@ fn all_79_go_fields_are_accounted_for() {
     let actual = serde_json::to_value(&imported.settings).unwrap();
     // Rust settings: Spotlight placement, microphone id, airplane memory, widget extras, pill volume, Claude Code model,
     // the anonymize switch of the recordings, clipboard history (5), shelf (1), the wanted speech download and the explanation of the ChatGPT plan.
-    assert_eq!(actual.as_object().unwrap().len(), 93);
+    assert_eq!(actual.as_object().unwrap().len(), 94);
     assert_eq!(actual["spotlight_compact"], false);
     assert_eq!(actual["weather_units"], "celsius");
     assert_eq!(actual["currency_pairs"], json!(["EUR/GBP"]));

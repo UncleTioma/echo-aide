@@ -256,6 +256,7 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::Tray => "Tray",
         PanelKind::Card => "Clipboard history",
         PanelKind::Update => "Echo update",
+        PanelKind::Notifications => "Notifications",
         _ => "Panel",
     })
 }
@@ -341,6 +342,7 @@ fn panel_frame(frame: &mut Frame<Msg>, data: &BarData, kind: PanelKind) {
             let rect = strip(frame.bounds);
             frame.a11y_nodes.push(node(NOTE, Role::Text, text, rect));
         }
+        PanelKind::Notifications => list(&mut frame.a11y_nodes, tr("Notifications")),
         _ => {}
     }
     finish(frame);
@@ -351,6 +353,7 @@ pub fn bar_tree(
     data: &BarData,
     bar: Option<(&Session<Msg>, Point)>,
     panel: Option<(&Session<Msg>, Point, PanelKind)>,
+    notif: Option<(&Session<Msg>, Point)>,
     keyboard: bool,
     size: (f32, f32),
 ) -> A11yTree {
@@ -373,6 +376,11 @@ pub fn bar_tree(
         }
         let role = if matches!(kind, PanelKind::BarMenu { .. }) { Role::Menu } else { Role::Group };
         parts.push(Part { frame: plain(&frame), at, group: Some((role, title(kind).into())) });
+    }
+    if let Some((session, at)) = notif {
+        let mut frame = session.frame().clone();
+        finish(&mut frame);
+        parts.push(Part { frame: plain(&frame), at, group: Some((Role::Group, tr("Notification").into())) });
     }
     merge(parts, size, focus, tr("Echo bar"))
 }

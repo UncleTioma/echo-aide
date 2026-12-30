@@ -29,6 +29,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 - **Adding events from the clock.** Press `+` in the calendar to fill in an event and open it in Google Calendar, Outlook, or as an `.ics` file to save.
 - **Install with Scoop.** This repository is now a Scoop bucket.
 - The properties of the program file now show its name and version.
+- **Notifications widget on the bar.** Placed by default right after the Echo pill (and added there once for existing bar layouts). Incoming Windows notifications pop out of the pill in a glass card and stay in the bell popup to read, open, or clear; Echo's own notices (such as finished timers) are counted in the bell list too without popping a card. While the widget is on the bar, Windows toast banners are hidden and restored when you remove the widget, exit, after a crash, or via `--restore`.
 
 ### Fixed
 

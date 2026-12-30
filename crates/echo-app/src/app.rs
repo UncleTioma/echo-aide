@@ -33,7 +33,7 @@ use echo_ui::{Scheduler, Theme, Topics};
 
 use crate::shell::bar_layout_view;
 use crate::shell::config::BarConfig;
-use crate::shell::screen::{Context, IslandKind, Screen, BAR_INPUT, CLOCK, DATA, LAYOUT, PANEL, PANEL_INPUT};
+use crate::shell::screen::{Context, IslandKind, Screen, BAR_INPUT, CLOCK, DATA, LAYOUT, NOTIF, PANEL, PANEL_INPUT};
 use crate::shell::{bar_sources::Sources, bar_tray::BarTray};
 use crate::shell::{dialogs::Dialogs, services, updater};
 use crate::shell::{
@@ -159,6 +159,12 @@ struct App {
     trim_due: bool,
     last_workflow_notice: Option<String>,
     volume_sound: echo_core::volume_sound::VolumeSound,
+    notif_worker: Option<echo_platform::notifications::NotificationWorker>,
+    notif_store: echo_core::notifications::NotificationStore,
+    notif_queue: echo_core::notifications::PillQueue,
+    notif_screen: Option<usize>,
+    notif_wiggled_id: Option<u32>,
+    notif_obstacles: Vec<echo_core::screen_side::Rect>,
 }
 
 fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notification {
@@ -167,10 +173,18 @@ fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notificati
 
 /// Settings are only read here; a broken file falls back to the defaults.
 fn load_config(dir: &Path, try_mode: bool) -> (BarConfig, settings::Settings) {
-    let settings = match std::fs::read_to_string(dir.join("settings.json")) {
-        Ok(json) => settings::parse(&json).0,
-        Err(_) => Default::default(),
+    let (mut settings, broken) = match settings_store::read(dir) {
+        Ok((s, w)) => (s, w.iter().any(settings::Warning::requires_broken_backup)),
+        Err(_) => (Default::default(), true),
     };
+    if !broken
+        && settings::ensure_notifications_widget(&mut settings)
+        && !try_mode
+        && !echo_platform::quiet::quiet()
+        && dir.join(settings_store::SETTINGS_FILE).exists()
+    {
+        let _ = settings_store::save(dir, &settings);
+    }
     (BarConfig::new(&settings.bar_layout, try_mode, |name| std::env::var(name).ok()), settings)
 }
 
@@ -386,6 +400,12 @@ impl App {
             trim_due: false,
             last_workflow_notice: None,
             volume_sound: Default::default(),
+            notif_worker: None,
+            notif_store: Default::default(),
+            notif_queue: Default::default(),
+            notif_screen: None,
+            notif_wiggled_id: None,
+            notif_obstacles: Vec::new(),
             popups: Default::default(),
             players: crate::shell::music_player::Players::new(dir, icon_px),
             tools: Default::default(),
@@ -393,6 +413,7 @@ impl App {
         app.follow_player();
         app.build_screens()?;
         app.sync_tray();
+        app.sync_notifications();
         app.icon = TrayIcon::new(tray_labels()).map_err(|e| warn!("tray icon: {e}")).ok();
         if !try_mode {
             let rolled_back = updater::start(&settings, dir);
@@ -480,6 +501,7 @@ impl App {
         self.bar_drops.clear();
         self.clip.close();
         self.screens.clear();
+        self.notif_screen = None;
         // The window that shows voice mode goes away with the screens.
         self.voice.cancel();
         if let Some(p) = &mut self.pill {
@@ -493,7 +515,7 @@ impl App {
             screen.show_page(self.data.layout.main_screen.max(0) as usize);
             screen.set_editing(self.data.edit.is_some());
             let index = self.screens.len();
-            for kind in [IslandKind::Bar, IslandKind::Panel] {
+            for kind in [IslandKind::Bar, IslandKind::Panel, IslandKind::Notif] {
                 self.scheduler.register((index, kind), kind.topics());
             }
             self.bar_drops.extend(self.clip.bar_drop(screen.id()));
@@ -1073,6 +1095,7 @@ impl App {
         self.clip.apply(&held_back(&self.settings, self.clip_held));
         self.sync_keys();
         self.sync_tray();
+        self.sync_notifications();
         self.scheduler.mark(DATA | LAYOUT | PANEL | CLOCK);
     }
 
@@ -1123,6 +1146,7 @@ impl App {
                     }
                     // The notification area goes back to Explorer before its taskbar shows.
                     self.sync_tray();
+                    self.sync_notifications();
                 }
                 Step::ShowChat => self.open_chat(None, false),
             }
@@ -1177,6 +1201,7 @@ impl App {
         }
         self.settings = settings;
         self.follow_player();
+        self.sync_notifications();
         self.scheduler.mark(DATA | LAYOUT);
     }
 
@@ -1682,7 +1707,17 @@ impl App {
                 }
                 self.scheduler.mark(PANEL);
             }
+            Msg::Open(PanelKind::Notifications) => {
+                self.notif_store.mark_all_read();
+                self.sync_notif_card();
+                self.data.notifications.scroll.scroll_to(0.0);
+                if let Some(worker) = &self.notif_worker {
+                    worker.refresh();
+                }
+                self.scheduler.mark(DATA | PANEL);
+            }
             Msg::Open(_) => {}
+            Msg::Notif(msg) => self.notif_message(index, msg),
             Msg::Card(msg) => self.card_message(index, msg),
             Msg::Clipboard { shelf } => self.show_clipboard(shelf, Some(index)),
             Msg::Spotlight => self.toggle_spotlight(Some(index), Instant::now()),
@@ -1777,6 +1812,160 @@ impl App {
             tray.stop(&mut self.data);
         }
     }
+
+    fn sync_notifications(&mut self) {
+        let wanted = !self.try_mode
+            && !echo_platform::quiet::quiet()
+            && self.mode.surfaces().bar
+            && self.data.layout.entries.iter().any(|e| e.id == "notifications");
+        self.data.notifications.enabled = wanted;
+        if wanted && self.notif_worker.is_none() {
+            self.notif_store = Default::default();
+            self.notif_queue = Default::default();
+            self.notif_screen = None;
+            self.notif_wiggled_id = None;
+            self.data.notifications.items.clear();
+            self.data.notifications.active = None;
+            self.data.notifications.unread = 0;
+            self.data.notifications.access_denied = false;
+            self.notif_worker = echo_platform::notifications::NotificationWorker::start(self.dir.clone(), || {
+                uiloop::post(Event::WorkerReady)
+            })
+            .map_err(|e| warn!("notifications worker: {e}"))
+            .ok();
+            self.scheduler.mark(NOTIF);
+        } else if !wanted {
+            if let Some(worker) = self.notif_worker.take() {
+                drop(worker);
+            }
+            self.notif_store = Default::default();
+            self.notif_queue = Default::default();
+            self.notif_screen = None;
+            self.notif_wiggled_id = None;
+            self.data.notifications.items.clear();
+            self.data.notifications.active = None;
+            self.data.notifications.unread = 0;
+            self.data.notifications.access_denied = false;
+            for screen in &mut self.screens {
+                if screen.tool_popup() == Some(PanelKind::Notifications) {
+                    screen.close_panel();
+                }
+            }
+            self.scheduler.mark(NOTIF);
+        }
+    }
+
+    fn sync_notif_card(&mut self) {
+        self.data.notifications.items = self.notif_store.items().to_vec();
+        self.data.notifications.unread = self.notif_store.unread_count();
+        self.data.notifications.now_ms = unix_now() * 1000;
+    }
+
+    fn receive_notifications(&mut self) {
+        let events: Vec<_> = match &self.notif_worker {
+            Some(worker) => worker.rx.try_iter().collect(),
+            None => return,
+        };
+        if events.is_empty() {
+            return;
+        }
+        let now = self.started.elapsed();
+        for ev in events {
+            self.data.notifications.access_denied = ev.access_denied;
+            if ev.access_denied {
+                continue;
+            }
+            for (aumid, bmp) in ev.logos {
+                if self.data.notifications.logos.contains_key(&aumid) {
+                    continue;
+                }
+                let id = echo_ui::ImageId(self.next_image);
+                self.next_image += 1;
+                self.data.images.insert(id, echo_gfx::Image::from_pbgra(bmp.width, bmp.height, bmp.bgra));
+                self.data.notifications.logos.insert(aumid, id);
+            }
+            let arrived = self.notif_store.sync(ev.items);
+            if let Some(cur) = self.notif_queue.current().map(|c| c.id) {
+                if self.notif_store.items().iter().all(|s| s.item.id != cur) {
+                    self.notif_queue.remove_id(cur, now);
+                }
+            }
+            let allow_pill = echo_core::notifications::should_pop_on_pill(echo_platform::notify::user_state())
+                && self.screens.iter().all(|s| !s.is_fullscreen());
+            if allow_pill && !arrived.is_empty() {
+                self.notif_queue.push(arrived, now);
+            }
+        }
+        self.sync_notif_card();
+        self.scheduler.mark(DATA | PANEL);
+    }
+
+    fn notif_message(&mut self, index: usize, msg: popups::NotifMsg) {
+        use popups::NotifMsg;
+        let now = self.started.elapsed();
+        match msg {
+            NotifMsg::Open(id) => {
+                let aumid = self
+                    .notif_store
+                    .remove(id)
+                    .map(|s| s.item.aumid)
+                    .or_else(|| self.notif_queue.current().filter(|c| c.id == id).map(|c| c.aumid.clone()));
+                self.notif_queue.remove_id(id, now);
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove(id);
+                }
+                if let Some(s) = self.screens.get_mut(index) {
+                    if s.tool_popup() == Some(PanelKind::Notifications) {
+                        s.close_panel();
+                    }
+                }
+                self.sync_notif_card();
+                if let Some(aumid) = aumid {
+                    if !echo_core::notifications::is_own_aumid(&aumid) {
+                        echo_platform::notifications::launch_app(&aumid);
+                    }
+                }
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::DismissPill => {
+                self.notif_queue.dismiss_current(now);
+                self.scheduler.mark(DATA | NOTIF);
+            }
+            NotifMsg::Remove(id) => {
+                self.notif_store.remove(id);
+                self.notif_queue.remove_id(id, now);
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove(id);
+                }
+                self.sync_notif_card();
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::ClearAll => {
+                let ids = self.notif_store.clear();
+                self.notif_queue.clear();
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove_many(ids);
+                }
+                self.sync_notif_card();
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::OpenSettings => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
+                if !self.try_mode && !echo_platform::quiet::quiet() {
+                    echo_platform::system_widgets::launch("ms-settings:privacy-notifications");
+                }
+                self.scheduler.mark(PANEL);
+            }
+            NotifMsg::Close => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
+                self.scheduler.mark(PANEL);
+            }
+        }
+    }
     fn configure_bar(&mut self) {
         let config = BarConfig::new(&self.data.layout, self.try_mode, |name| std::env::var(name).ok());
         if config != self.config {
@@ -1827,7 +2016,10 @@ impl App {
         }
         if edit::apply(&mut self.data.layout, state, &msg) {
             let layout = self.data.layout.clone();
-            match settings_store::update(&self.dir, |s| s.bar_layout = layout) {
+            match settings_store::update(&self.dir, |s| {
+                s.bar_layout = layout;
+                s.notifications_widget_added = true;
+            }) {
                 Ok(settings) => {
                     self.actions.apply(&settings, &mut self.data.actions, &mut self.data.images, self.icon_px);
                     if let Some(worker) = &self.worker {
@@ -1844,6 +2036,7 @@ impl App {
             }
             self.configure_bar();
             self.sync_tray();
+            self.sync_notifications();
             self.follow_player();
         }
         // Repaint only what a message can change.
@@ -2244,7 +2437,7 @@ impl App {
         match self.gfx.handle_device_loss() {
             Ok(true) => {
                 self.screens.iter_mut().for_each(|s| s.repaint_lost(&self.gfx));
-                self.scheduler.mark(DATA | LAYOUT | PANEL);
+                self.scheduler.mark(DATA | LAYOUT | PANEL | NOTIF);
             }
             Ok(false) => {}
             Err(e) => error!("graphics device could not be rebuilt: {e}"),
@@ -2502,6 +2695,7 @@ impl Handler for App {
             Event::WorkerReady => {
                 self.receive_update();
                 self.receive_apps();
+                self.receive_notifications();
                 self.receive_jump_list();
                 if let Some(update) = self.quick.as_ref().and_then(|w| w.rx.try_iter().last()) {
                     self.save_airplane(update.airplane_prior);
@@ -2776,7 +2970,10 @@ impl Handler for App {
         self.sync_news();
         let now = self.started.elapsed().as_millis() as u32;
         for screen in &mut self.screens {
-            let changed = screen.poll_reveal(now) | screen.poll_hover(now, &self.data) | screen.poll_motion();
+            let mut changed = screen.poll_reveal(now) | screen.poll_hover(now, &self.data) | screen.poll_motion();
+            if screen.poll_notif_close() {
+                changed |= NOTIF;
+            }
             self.scheduler.mark(changed);
         }
         self.follow_pill_focus();
@@ -2826,6 +3023,65 @@ impl Handler for App {
         if self.data.volume_motion.tick(self.data.now, shown, self.data.system.volume, reduced) {
             self.scheduler.mark(DATA);
         }
+        let pill_obs = self.pill.as_ref().map_or_else(Vec::new, |p| p.obstacles_px());
+        if self.notif_obstacles != pill_obs {
+            self.notif_obstacles = pill_obs.clone();
+            if self.notif_screen.is_some() || self.notif_queue.current().is_some() {
+                self.scheduler.mark(NOTIF);
+            }
+        }
+        let blocked_state = !echo_core::notifications::should_pop_on_pill(echo_platform::notify::user_state())
+            || self.screens.iter().any(Screen::is_fullscreen);
+        let target_screen = if blocked_state || !self.data.notifications.enabled {
+            None
+        } else {
+            let with_pill: Vec<usize> =
+                self.screens.iter().enumerate().filter_map(|(i, s)| s.has_pill(&self.data).then_some(i)).collect();
+            with_pill.iter().copied().find(|&i| self.screens[i].has_pointer()).or_else(|| with_pill.first().copied())
+        };
+        if self.data.notifications.enabled && !blocked_state {
+            let over_notif = target_screen.is_some_and(|i| self.screens[i].pointer_over_notif());
+            let candidate = self.notif_queue.view();
+            let popup_blocks = match (target_screen, candidate.as_ref()) {
+                (Some(i), Some(n)) => self.screens[i].notif_blocked(&self.data, n, &pill_obs, &self.gfx),
+                _ => false,
+            };
+            self.notif_queue.set_held(over_notif || popup_blocks, self.data.now);
+            self.notif_queue.advance_to(self.data.now);
+            let next = if popup_blocks { None } else { self.notif_queue.view() };
+            if let (Some(i), Some(n)) = (target_screen, next.as_ref()) {
+                if self.notif_wiggled_id != Some(n.id) {
+                    self.notif_wiggled_id = Some(n.id);
+                    self.screens[i].wiggle_bell();
+                    self.scheduler.mark(DATA);
+                }
+            }
+            if next.is_none() && self.notif_queue.current().is_none() {
+                self.notif_wiggled_id = None;
+            }
+            if self.data.notifications.active != next || self.notif_screen != target_screen {
+                self.data.notifications.active = next;
+                self.notif_screen = target_screen;
+                self.scheduler.mark(NOTIF);
+            }
+            if self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Notifications)) {
+                let now_ms = unix_now() * 1000;
+                if (now_ms - self.data.notifications.now_ms).abs() >= 30_000 {
+                    self.data.notifications.now_ms = now_ms;
+                    self.scheduler.mark(PANEL);
+                }
+            }
+        } else {
+            if blocked_state {
+                self.notif_queue.clear();
+            }
+            self.notif_wiggled_id = None;
+            if self.data.notifications.active.is_some() || self.notif_screen.is_some() {
+                self.data.notifications.active = None;
+                self.notif_screen = None;
+                self.scheduler.mark(NOTIF);
+            }
+        }
         let current_volume = self.data.system.volume.map(|v| (v, self.data.system.muted));
         if self.volume_sound.poll(self.data.now, self.sound_blocked(), current_volume) {
             echo_voice::playback::play_volume_sound();
@@ -2848,6 +3104,8 @@ impl Handler for App {
         let popup_scrolls = popup_scrolls
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Calendar))
                 && self.data.calendar.scroll.is_moving()
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Notifications))
+                && self.data.notifications.scroll.is_moving()
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update))
                 && self.data.update.is_scrolling();
         if (self.screens.iter().any(Screen::aliases_open) && self.data.actions.aliases_panel.is_scrolling())
@@ -2865,10 +3123,12 @@ impl Handler for App {
         }
         self.sync_visibility();
         let pending = self.scheduler.pending();
-        if pending.intersects(LAYOUT | PANEL) {
-            for screen in &mut self.screens {
+        if pending.intersects(LAYOUT | PANEL | NOTIF) {
+            for (i, screen) in self.screens.iter_mut().enumerate() {
                 screen.fit_panel(&self.data);
                 screen.arrange();
+                let item = (self.notif_screen == Some(i)).then_some(self.data.notifications.active.as_ref()).flatten();
+                screen.arrange_notif(&self.data, item, &pill_obs, &self.gfx);
             }
         }
         if pending != Topics::NONE {
@@ -2964,6 +3224,10 @@ impl Handler for App {
         // Frames only while the volume glides or fades.
         if self.data.volume_motion.moving() && self.screens.iter().any(Screen::shows_clock) {
             let d = Duration::from_millis(16);
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
+        if let Some(at) = self.notif_queue.next_change_at(self.data.now) {
+            let d = at.saturating_sub(self.data.now) + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         if let Some(d) = self.volume_sound.next_wake(self.data.now) {

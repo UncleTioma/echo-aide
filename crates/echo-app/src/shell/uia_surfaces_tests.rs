@@ -23,7 +23,7 @@ fn bar_of(data: &BarData, keyboard: bool) -> A11yTree {
     let session = painted((1100.0, 48.0), |ui| {
         view::bar(ui, data, false, 0.0, 0.0);
     });
-    bar_tree(data, Some((&session, Point::new(0.0, 700.0))), None, keyboard, (1100.0, 800.0))
+    bar_tree(data, Some((&session, Point::new(0.0, 700.0))), None, None, keyboard, (1100.0, 800.0))
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn quick_of(data: &BarData) -> A11yTree {
     let (w, h) = super::super::quick_view::size_dip(data);
     let size = (w as f32, h as f32);
     let session = painted(size, |ui| view::panel(ui, data, PanelKind::Quick));
-    bar_tree(data, None, Some((&session, Point::default(), PanelKind::Quick)), false, size)
+    bar_tree(data, None, Some((&session, Point::default(), PanelKind::Quick)), None, false, size)
 }
 
 #[test]
@@ -227,8 +227,37 @@ fn bar_tree_cost() {
     let mut nodes = 0;
     for _ in 0..RUNS {
         let bar = Some((&session, Point::default()));
-        nodes = std::hint::black_box(bar_tree(&data, bar, None, false, (1100.0, 800.0))).len();
+        nodes = std::hint::black_box(bar_tree(&data, bar, None, None, false, (1100.0, 800.0))).len();
     }
     let each = started.elapsed().as_secs_f64() * 1e6 / f64::from(RUNS);
     println!("bar_tree: {each:.1} us, {nodes} nodes");
+}
+
+#[test]
+fn notification_card_is_announced_with_its_content_and_close_button() {
+    let data = super::super::render::sample_data();
+    let notif = echo_core::notifications::WindowsNotification {
+        id: 7,
+        aumid: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App".into(),
+        app_name: "Notepad".into(),
+        title: "Saved".into(),
+        body: "notes.txt".into(),
+        extra: 2,
+    };
+    let size = (360.0, 76.0);
+    let session = painted(size, |ui| {
+        super::super::pill_notif::draw(ui, Rect::new(0.0, 0.0, size.0, size.1), &notif, None);
+    });
+    let tree = bar_tree(&data, None, None, Some((&session, Point::new(100.0, 620.0))), false, (1100.0, 800.0));
+    let group = named(&tree, "Notification");
+    assert_eq!(group.role, Role::Group);
+    let open = named(&tree, "Notepad. Saved. notes.txt");
+    assert_eq!(open.role, Role::Button);
+    assert!(open.supports_invoke());
+    assert!(open.rect.x >= 100.0 && open.rect.y >= 620.0);
+    assert_eq!(tree.nodes[open.parent.expect("parent")].name, "Notification");
+    let close = named(&tree, "Hide from pill");
+    assert_eq!(close.role, Role::Button);
+    assert!(close.supports_invoke());
+    assert_eq!(tree.focused, None);
 }

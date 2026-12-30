@@ -278,7 +278,7 @@ pub fn place(layout: &BarLayout, c: Content, length: f32) -> Placement {
         let total: f32 = list.iter().map(|g| g.width(layout)).sum::<f32>() + GAP * list.len().saturating_sub(1) as f32;
         let mut over = (total - length).max(0.0);
         for u in list.iter_mut().flat_map(|g| &mut g.units) {
-            if layout.entries[u.entry].id == "echo" && u.width > PILL_MIN {
+            if layout.entries[u.entry].id == "echo" && u.part == Part::Whole && u.width > PILL_MIN {
                 let cut = over.min(u.width - PILL_MIN);
                 u.width -= cut;
                 over -= cut;
@@ -339,4 +339,57 @@ pub fn fills(layout: &BarLayout, c: Content, room: f32) -> Vec<u32> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::{BarEntry, BarLayout};
+
+    #[test]
+    fn notifications_widget_sits_next_to_pill_as_its_own_island() {
+        let echo = BarEntry { id: "echo".into(), r#type: "widget".into(), at: Some(0.5), ..Default::default() };
+        let without =
+            place(&BarLayout { entries: vec![echo.clone()], ..Default::default() }, Content::default(), 1000.0);
+        assert_eq!(without.items.len(), 1);
+        assert_eq!(without.cards.len(), 1);
+
+        let with_widget = place(
+            &BarLayout {
+                entries: vec![
+                    echo,
+                    BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() },
+                ],
+                ..Default::default()
+            },
+            Content::default(),
+            1000.0,
+        );
+        assert_eq!(with_widget.items.len(), 2);
+        assert_eq!(with_widget.items[0].unit.part, Part::Whole);
+        assert_eq!(with_widget.items[1].unit.part, Part::Whole);
+        assert_eq!(with_widget.items[1].unit.width, ICON);
+        assert_eq!(with_widget.cards.len(), 2);
+        assert!(
+            (with_widget.items[1].x - (with_widget.items[0].x + with_widget.items[0].unit.width + GAP)).abs() < 0.01
+        );
+    }
+
+    #[test]
+    fn crowded_bar_narrows_pill_but_not_notifications_widget() {
+        let layout = BarLayout {
+            entries: vec![
+                BarEntry { id: "music".into(), r#type: "widget".into(), variant: "full".into(), ..Default::default() },
+                BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() },
+                BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let placed = place(&layout, Content { music: Room::Card, ..Default::default() }, 420.0);
+        let echo = placed.items.iter().find(|p| p.unit.entry == 1).expect("echo");
+        let notifications = placed.items.iter().find(|p| p.unit.entry == 2).expect("notifications");
+        assert!(echo.unit.width < PILL && echo.unit.width >= PILL_MIN);
+        assert_eq!(notifications.unit.part, Part::Whole);
+        assert_eq!(notifications.unit.width, ICON);
+    }
 }

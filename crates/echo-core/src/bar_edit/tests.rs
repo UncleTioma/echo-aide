@@ -342,3 +342,12 @@ fn the_idle_music_widget_shrinks_hides_and_stays_while_editing() {
     assert!(apply(&mut l, &mut state, &EditMsg::Undo));
     assert!(!hides_idle(&l));
 }
+
+#[test]
+fn notifications_widget_is_in_catalog_and_places_as_icon() {
+    let w = super::catalog::widget("notifications").expect("notifications widget in catalog");
+    assert_eq!(w.name, "Notifications");
+    let icon = BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() };
+    let password = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
+    assert_eq!(widget_width(&icon, CONTENT), widget_width(&password, CONTENT));
+}

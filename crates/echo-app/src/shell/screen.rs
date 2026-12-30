@@ -52,8 +52,10 @@ pub const CLOCK: Topics = Topics::bit(0);
 pub const PANEL: Topics = Topics::bit(1);
 pub const LAYOUT: Topics = Topics::bit(2);
 pub const DATA: Topics = Topics::bit(5);
+pub const NOTIF: Topics = Topics::bit(6);
 pub(crate) const BAR_INPUT: Topics = Topics::bit(3);
 pub(crate) const PANEL_INPUT: Topics = Topics::bit(4);
+pub(crate) const NOTIF_INPUT: Topics = Topics::bit(7);
 
 const THICKNESS_DIP: i32 = 64;
 const CARD_INSET_DIP: i32 = 0;
@@ -71,6 +73,7 @@ const LEAVE_POLL: Duration = Duration::from_millis(100);
 pub enum IslandKind {
     Bar,
     Panel,
+    Notif,
 }
 
 impl IslandKind {
@@ -78,6 +81,7 @@ impl IslandKind {
         match self {
             IslandKind::Bar => CLOCK | PANEL | LAYOUT | DATA | BAR_INPUT,
             IslandKind::Panel => PANEL | LAYOUT | DATA | CLOCK | PANEL_INPUT,
+            IslandKind::Notif => DATA | LAYOUT | NOTIF | NOTIF_INPUT,
         }
     }
 
@@ -85,6 +89,7 @@ impl IslandKind {
         match self {
             IslandKind::Bar => BAR_INPUT,
             IslandKind::Panel => PANEL_INPUT,
+            IslandKind::Notif => NOTIF_INPUT,
         }
     }
 }
@@ -138,7 +143,7 @@ impl Island {
         // The bar is one opaque strip, as the old one was.
         let (tint, radius) = match kind {
             IslandKind::Bar => (1.0, BAR_RADIUS),
-            IslandKind::Panel => (0.55, PANEL_RADIUS),
+            IslandKind::Panel | IslandKind::Notif => (0.55, PANEL_RADIUS),
         };
         let style = super::look::glass_style(theme, tint);
         let glass =
@@ -162,7 +167,7 @@ impl Island {
             sliding: false,
             layers: match kind {
                 IslandKind::Bar => Some(BarLayers::new(gfx)?),
-                IslandKind::Panel => None,
+                IslandKind::Panel | IslandKind::Notif => None,
             },
             vertical: false,
             scrolls: false,
@@ -228,6 +233,7 @@ impl Island {
         let mut frame = perf::Frame::start(match self.kind {
             IslandKind::Bar => "bar",
             IslandKind::Panel => "panel",
+            IslandKind::Notif => "notif",
         });
         // Widths come from DirectWrite: an estimate clips what is laid out by them.
         let mut canvas = MeasuredCanvas::new(cx.gfx);
@@ -280,15 +286,25 @@ impl Island {
             (spec, look, content)
         });
         // App and shortcut icons become layers of their own on the bar.
-        let (ops, icons) = match &self.layers {
+        let bell_rect = self.layers.as_ref().and_then(|_| {
+            self.session
+                .frame()
+                .hits
+                .iter()
+                .find(|h| h.action == Some(Msg::Open(PanelKind::Notifications)))
+                .map(|h| echo_ui::Rect::new(h.rect.center().x - 12.0, h.rect.center().y - 12.0, 24.0, 24.0))
+        });
+        let (ops, icons, bell) = match &self.layers {
             Some(_) => {
                 let data = &*cx.data;
-                motion_layers::split_icons(&canvas.ops, |id| {
+                let (ops, icons) = motion_layers::split_icons(&canvas.ops, |id| {
                     data.apps.iter().any(|a| a.icon == Some(id))
                         || data.actions.shortcuts.iter().any(|s| s.1 == Some(id))
-                })
+                });
+                let (ops, bell) = motion_layers::split_bell(&ops, bell_rect);
+                (ops, icons, bell)
             }
-            None => (canvas.ops, Vec::new()),
+            None => (canvas.ops, Vec::new(), None),
         };
         if resized {
             let surface = Surface::new(cx.gfx, w, h, scale)?;
@@ -313,7 +329,7 @@ impl Island {
             let motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
             let islands = motion_layers::islands(&self.drawn.ops, (w, h), self.vertical);
             let look = (motion, scale, self.vertical);
-            layers.sync(cx.gfx, &self.visual, surface, &islands, &icons, &cx.data.images, look)?;
+            layers.sync(cx.gfx, &self.visual, surface, &islands, &icons, bell, &cx.data.images, look)?;
         }
         if pages.is_none() {
             self.drop_pager()?;
@@ -416,7 +432,9 @@ pub struct Screen {
     // Drop order: app bar first (it names the input window), windows last.
     appbar: Option<AppBar>,
     bar: Island,
+    notif: super::pill_notif::NotifIsland,
     panel: Island,
+    wiggle_bell_due: bool,
     /// Whether screen readers are behind what is drawn.
     a11y: echo_core::a11y_gate::Gate,
     _target: WindowTarget,
@@ -540,8 +558,10 @@ impl Screen {
             echo_gfx::Appearance::new(|| echo_platform::uiloop::post(echo_platform::uiloop::Event::SystemChanged))?;
         echo_gfx::enable_host_backdrop(overlay.show_window())?;
         let mut bar = Island::new(gfx, IslandKind::Bar, target.root(), theme, scale)?;
+        let mut notif = super::pill_notif::NotifIsland::new(gfx, target.root(), theme, scale)?;
         let mut panel = Island::new(gfx, IslandKind::Panel, target.root(), theme, scale)?;
         bar.glass.set_transparency(appearance.transparency_enabled())?;
+        notif.set_transparency(appearance.transparency_enabled())?;
         panel.glass.set_transparency(appearance.transparency_enabled())?;
         let appbar = if config.register {
             match AppBar::start(overlay.input_window()) {
@@ -558,7 +578,9 @@ impl Screen {
         let screen = Screen {
             appbar,
             bar,
+            notif,
             panel,
+            wiggle_bell_due: false,
             a11y: Default::default(),
             _target: target,
             overlay,
@@ -803,7 +825,139 @@ impl Screen {
         let scale = self.scale();
         let at = Point::new((x - self.bar.rect.left) as f32 / scale, (y - self.bar.rect.top) as f32 / scale);
         let mut hits = self.bar.session.frame().hits.iter();
-        hits.any(|h| h.action == Some(Msg::Open(PanelKind::Echo)) && h.rect.contains(at))
+        hits.any(|h| matches!(h.action, Some(Msg::Open(PanelKind::Echo))) && h.rect.contains(at))
+    }
+
+    pub fn has_pill(&self, data: &BarData) -> bool {
+        let (_, card, _) = self.geometry();
+        let scale = self.scale();
+        let length = if self.bar.vertical { card.height() } else { card.width() } as f32 / scale;
+        super::bar_layout_view::pill_spot(data, self.bar.vertical, length, self.page).is_some()
+    }
+
+    pub fn has_pointer(&self) -> bool {
+        let origin = self.monitor.rect;
+        let area = Rect::new(0, 0, origin.width(), origin.height());
+        self.overlay.pointer().is_some_and(|(x, y)| area.contains(x, y))
+    }
+
+    pub fn pointer_over_notif(&self) -> bool {
+        self.notif.shown
+            && !self.notif.closing
+            && self.overlay.pointer().is_some_and(|(x, y)| self.notif.rect.contains(x, y))
+    }
+
+    pub fn wiggle_bell(&mut self) {
+        self.wiggle_bell_due = true;
+    }
+
+    fn notif_pill_rect(&self, data: &BarData, card: Rect) -> Option<Rect> {
+        let scale = self.scale();
+        if self.bar.shown {
+            if let Some(hit) =
+                self.bar.session.frame().hits.iter().find(|h| h.action == Some(Msg::Open(PanelKind::Echo)))
+            {
+                let px = |v: f32| (v * scale).round() as i32;
+                let (x, y) = (card.left + px(hit.rect.x), card.top + px(hit.rect.y));
+                return Some(Rect::new(x, y, x + px(hit.rect.w), y + px(hit.rect.h)));
+            }
+        }
+        let length = if self.bar.vertical { card.height() } else { card.width() } as f32 / scale;
+        let spot = super::bar_layout_view::pill_spot(data, self.bar.vertical, length, self.page)?;
+        let lead = super::bar_layout_view::insets(self.editing).0;
+        let pages = echo_core::bar_edit::place::screens(&data.layout.entries).len();
+        let scroll = if spot.page == self.page && spot.page + 1 == pages {
+            (self.scroll as f32).min(spot.max_scroll)
+        } else {
+            0.0
+        };
+        let along = lead + (spot.x - scroll).clamp(0.0, (spot.room - spot.width).max(0.0));
+        let px = |v: f32| (v * scale).round() as i32;
+        let cross_card = if self.bar.vertical { card.width() } else { card.height() } as f32 / scale;
+        let cross_face = if self.bar.vertical { 48.0 } else { 44.0 };
+        let inset = ((cross_card - cross_face) / 2.0).max(0.0);
+        let (off, cross_off, span, thick) = (px(along), px(inset), px(spot.width), px(cross_face));
+        Some(if self.bar.vertical {
+            Rect::new(card.left + cross_off, card.top + off, card.left + cross_off + thick, card.top + off + span)
+        } else {
+            Rect::new(card.left + off, card.top + cross_off, card.left + off + span, card.top + cross_off + thick)
+        })
+    }
+
+    fn notif_plan(
+        &self,
+        data: &BarData,
+        notif: &echo_core::notifications::WindowsNotification,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> Option<geometry::NotifPlan> {
+        let (area, card, _) = self.geometry();
+        let pill = self.notif_pill_rect(data, card)?;
+        let origin = self.monitor.rect;
+        let mut obstacles: Vec<Rect> = pill_obstacles.iter().map(|&r| local(r, origin)).collect();
+        if self.panel.shown && !self.panel.rect.is_empty() {
+            obstacles.push(self.panel.rect);
+        }
+        let dpi = self.monitor.dpi;
+        let (w_dip, h_dip) = super::pill_notif::size_dip(notif, gfx);
+        geometry::notif_card(
+            local(card, origin),
+            self.bar.shown,
+            local(pill, origin),
+            local(area, origin),
+            (px(w_dip, dpi), px(h_dip, dpi)),
+            self.config.dock,
+            px(PANEL_GAP_DIP, dpi),
+            super::pill_notif::RADIUS * self.scale(),
+            &obstacles,
+        )
+    }
+
+    pub fn notif_blocked(
+        &self,
+        data: &BarData,
+        notif: &echo_core::notifications::WindowsNotification,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> bool {
+        self.has_pill(data) && self.notif_plan(data, notif, pill_obstacles, gfx).is_none()
+    }
+
+    pub fn arrange_notif(
+        &mut self,
+        data: &BarData,
+        notif: Option<&echo_core::notifications::WindowsNotification>,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> bool {
+        let plan = notif.and_then(|n| self.notif_plan(data, n, pill_obstacles, gfx));
+        let active = if plan.is_some() { notif } else { None };
+        let changed = match self.notif.arrange(plan, active, self.scale()) {
+            Ok(changed) => changed,
+            Err(e) => {
+                warn!("cannot place notification card: {e}");
+                false
+            }
+        };
+        if changed {
+            self.update_region(data);
+        }
+        changed
+    }
+
+    pub fn poll_notif_close(&mut self) -> bool {
+        match self.notif.poll_close() {
+            Ok(done) => {
+                if done {
+                    self.released = true;
+                }
+                done
+            }
+            Err(e) => {
+                warn!("notification close poll: {e}");
+                false
+            }
+        }
     }
     /// Turns inline IME on while the pill is typed into; `caret` is in bar DIPs.
     pub fn set_inline_ime(&self, caret: Option<f32>) {
@@ -1265,7 +1419,9 @@ impl Screen {
             return false;
         }
         let (lx, ly) = (x - self.monitor.rect.left, y - self.monitor.rect.top);
-        if (self.panel.shown && self.panel.rect.contains(lx, ly)) || (self.bar.shown && self.bar.rect.contains(lx, ly))
+        if (self.panel.shown && self.panel.rect.contains(lx, ly))
+            || (self.notif.shown && !self.notif.closing && self.notif.rect.contains(lx, ly))
+            || (self.bar.shown && self.bar.rect.contains(lx, ly))
         {
             return false;
         }
@@ -1314,6 +1470,7 @@ impl Screen {
     pub fn appearance_changed(&mut self) {
         let on = self.appearance.transparency_enabled();
         let _ = self.bar.glass.set_transparency(on);
+        let _ = self.notif.set_transparency(on);
         let _ = self.panel.glass.set_transparency(on);
     }
     pub fn id(&self) -> isize {
@@ -1918,7 +2075,14 @@ impl Screen {
                     self.page = self.page.min(page_count - 1);
                 }
                 self.motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
-                result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in())
+                result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in()).and_then(|()| {
+                    if std::mem::take(&mut self.wiggle_bell_due) && self.bar.shown {
+                        if let Some(layers) = &self.bar.layers {
+                            layers.wiggle_bell(&self.bar.visual.Compositor()?, echo_gfx::motion_prefs().reduced)?;
+                        }
+                    }
+                    Ok(())
+                })
             }
             IslandKind::Panel => {
                 let kind = self.panel_kind;
@@ -1926,6 +2090,7 @@ impl Screen {
                 self.panel.pages = kind == PanelKind::Quick;
                 self.panel.paint(cx, scale, |ui, data| view::panel_mut(ui, data, kind))
             }
+            IslandKind::Notif => self.notif.paint(cx, cx.data.notifications.active.as_ref(), scale),
         }
     }
 
@@ -1967,6 +2132,9 @@ impl Screen {
         if let Some(Err(e)) = self.bar.layers.as_mut().map(|l| l.repaint_lost(gfx)) {
             warn!("cannot repaint the icons after a device loss: {e}");
         }
+        if let Err(e) = self.notif.on_devices_changed(gfx) {
+            warn!("cannot repaint the notification card after a device loss: {e}");
+        }
         for island in [&mut self.bar, &mut self.panel] {
             let _ = island.glass.on_devices_changed(gfx);
             // The next paint draws it all again.
@@ -1982,7 +2150,10 @@ impl Screen {
     pub fn update_region(&mut self, data: &BarData) {
         self.sync_previews(data);
         let whole = |i: &Island| i.shown.then_some(i.rect);
-        let rects = input_region(whole(&self.bar), whole(&self.panel), self.thread);
+        let mut rects = input_region(whole(&self.bar), whole(&self.panel), self.thread);
+        if self.notif.shown && !self.notif.closing && !self.notif.rect.is_empty() {
+            rects.push(self.notif.rect);
+        }
         if rects != self.region {
             self.overlay.set_input_region(&rects);
             self.region = rects;
@@ -1997,13 +2168,17 @@ impl Screen {
             || (self.aliases_open() && data.actions.aliases_panel.is_scrolling())
             || (self.tool_popup() == Some(PanelKind::Calendar) && data.calendar.scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::IpCalc) && data.tools.ip_ui.is_scrolling())
+            || (self.tool_popup() == Some(PanelKind::Notifications) && data.notifications.scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::Update) && data.update.is_scrolling())
     }
 
     /// Tells screen readers about the bar and its popup (both live in the input window). Called
     /// on every pass of the loop, so that the pass after a motion catches up.
     pub fn publish_a11y(&mut self, data: &BarData) {
-        if std::mem::take(&mut self.bar.repainted) | std::mem::take(&mut self.panel.repainted) {
+        if std::mem::take(&mut self.bar.repainted)
+            | std::mem::take(&mut self.panel.repainted)
+            | std::mem::take(&mut self.notif.repainted)
+        {
             self.a11y.drawn();
         }
         let moving = self.moving(data);
@@ -2018,8 +2193,11 @@ impl Screen {
         };
         let bar = part(&self.bar).map(|at| (&self.bar.session, at));
         let panel = part(&self.panel).map(|at| (&self.panel.session, at, self.panel_kind));
+        let notif = (self.notif.shown && !self.notif.closing && !self.notif.rect.is_empty()).then(|| {
+            (&self.notif.session, Point::new(self.notif.rect.left as f32 / scale, self.notif.rect.top as f32 / scale))
+        });
         let size = (self.monitor.rect.width() as f32 / scale, self.monitor.rect.height() as f32 / scale);
-        let tree = super::uia_surfaces::bar_tree(data, bar, panel, keyboard, size);
+        let tree = super::uia_surfaces::bar_tree(data, bar, panel, notif, keyboard, size);
         let how = super::uia::Behaviour { leave: true, focus_fields: true, ..Default::default() };
         super::uia::publish_tree(self.overlay.input_window(), tree, scale, how);
     }
@@ -2042,8 +2220,20 @@ impl Screen {
         }
         let scale = self.scale();
         let under = |i: &Island| pointer.filter(|&(x, y)| i.shown && i.rect.contains(x, y)).is_some();
+        let under_notif =
+            pointer.is_some_and(|(x, y)| self.notif.shown && !self.notif.closing && self.notif.rect.contains(x, y));
         // The pressed island keeps the pointer until release, as the capture does.
-        let target = self.captured.or_else(|| [&self.panel, &self.bar].into_iter().find(|i| under(i)).map(|i| i.kind));
+        let target = self.captured.or_else(|| {
+            if under(&self.panel) {
+                Some(IslandKind::Panel)
+            } else if under_notif {
+                Some(IslandKind::Notif)
+            } else if under(&self.bar) {
+                Some(IslandKind::Bar)
+            } else {
+                None
+            }
+        });
         match kind {
             MouseKind::Down(_) => self.captured = target,
             MouseKind::Up(_) => self.captured = None,
@@ -2169,7 +2359,9 @@ impl Screen {
                 }
             }
             MouseKind::Up(MouseButton::Middle) => {
-                if let Some(i) = button {
+                if target == Some(IslandKind::Notif) {
+                    self.actions.push(Msg::Notif(super::popups::NotifMsg::DismissPill));
+                } else if let Some(i) = button {
                     self.actions.push(Msg::MiddleClick(i));
                 }
             }
@@ -2197,6 +2389,9 @@ impl Screen {
         {
             self.close_panel();
             changed |= PANEL;
+        }
+        if kind == MouseKind::Up(MouseButton::Right) && target == Some(IslandKind::Notif) {
+            self.actions.push(Msg::Notif(super::popups::NotifMsg::DismissPill));
         }
         if kind == MouseKind::Up(MouseButton::Right) && target == Some(IslandKind::Bar) {
             let suppressed = std::mem::take(&mut self.suppress_menu_up);
@@ -2283,6 +2478,30 @@ impl Screen {
             }
             actions.extend(island.input(&input, &mut changed));
         }
+        if (self.notif.shown && !self.notif.closing) || self.notif.pointer_inside {
+            let is_target = target == Some(IslandKind::Notif);
+            if is_target || self.notif.pointer_inside {
+                let point = pointer.filter(|_| is_target).map(|(x, y)| {
+                    Point::new((x - self.notif.rect.left) as f32 / scale, (y - self.notif.rect.top) as f32 / scale)
+                });
+                self.notif.pointer_inside = point.is_some();
+                let mut input = Input::default().with_pointer(point).at_time(u64::from(now_ms));
+                let button = |b| match b {
+                    MouseButton::Left => Button::Left,
+                    MouseButton::Middle => Button::Middle,
+                    MouseButton::Right => Button::Right,
+                };
+                input = match kind {
+                    MouseKind::Down(b) if is_target => input.press(button(b)),
+                    MouseKind::Up(b) if is_target => input.release(button(b)),
+                    _ => input,
+                };
+                if self.held && !matches!(kind, MouseKind::Down(MouseButton::Left)) {
+                    input = input.hold(Button::Left);
+                }
+                actions.extend(self.notif.input(&input, &mut changed, NOTIF_INPUT));
+            }
+        }
         if let MouseKind::Wheel(d) = kind {
             if self.editing && self.panel_kind == PanelKind::Gallery && target == Some(IslandKind::Panel) {
                 self.actions.push(Msg::Edit(EditMsg::Scroll(-(d as f32) / 120.0)));
@@ -2305,7 +2524,7 @@ impl Screen {
             if dragged && matches!(action, Msg::Activate(_)) {
                 continue;
             }
-            if self.editing && !matches!(action, Msg::Edit(_)) {
+            if self.editing && !matches!(action, Msg::Edit(_) | Msg::Notif(_)) {
                 continue;
             }
             match action {
@@ -2352,6 +2571,16 @@ impl Screen {
                     changed |= PANEL;
                 }
                 Msg::Quota(_) | Msg::Speed(_) => self.actions.push(action),
+                Msg::Notif(super::popups::NotifMsg::Close) => {
+                    self.close_panel();
+                    changed |= PANEL;
+                }
+                Msg::Notif(_) => {
+                    if matches!(action, Msg::Notif(super::popups::NotifMsg::ClearAll)) {
+                        changed |= PANEL;
+                    }
+                    self.actions.push(action);
+                }
                 Msg::Open(kind) => {
                     self.radio_page = None;
                     self.panel_open = !self.panel_open || self.panel_kind != kind;
@@ -2473,7 +2702,8 @@ impl Screen {
             .min();
         let tip = tip.map(|at| Duration::from_millis(at.saturating_sub(u64::from(now_ms)).max(1)));
         let hide = self.visibility.left_ms(now_ms).map(|ms| Duration::from_millis(u64::from(ms.max(1))));
-        [hover, self.next_reveal_poll(now_ms), slide, edge, tip, hide].into_iter().flatten().min()
+        let notif_close = self.notif.close_wait();
+        [hover, self.next_reveal_poll(now_ms), slide, edge, tip, hide, notif_close].into_iter().flatten().min()
     }
 
     fn next_reveal_poll(&self, now_ms: u32) -> Option<Duration> {

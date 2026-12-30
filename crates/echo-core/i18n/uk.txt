@@ -2069,3 +2069,17 @@ Invalid start time	Некоректний час початку
 Invalid end time	Некоректний час завершення
 End time must differ from start	Час завершення має відрізнятися від початку
 Could not open the calendar	Не вдалося відкрити календар
+
+# Windows notifications
+Notification	Сповіщення
+Windows notifications history	Історія сповіщень Windows
+Windows blocked notification access for Echo	Windows заблокував Ехо доступ до сповіщень
+Open Windows settings	Відкрити налаштування Windows
+Notifications	Сповіщення
+Notifications ({n} unread)	Сповіщення ({n} непрочитаних)
+Clear all	Очистити все
+No notifications	Немає сповіщень
+Hide from pill	Прибрати з пілюлі
+Remove notification	Прибрати сповіщення
++{n} more	ще +{n}
+Just now	Щойно

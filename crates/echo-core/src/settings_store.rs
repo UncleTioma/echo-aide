@@ -40,12 +40,16 @@ pub fn save(dir: &Path, value: &Settings) -> io::Result<()> {
 
 /// Fresh load, one change, save: other writers of the file are not overwritten.
 pub fn update(dir: &Path, change: impl FnOnce(&mut Settings)) -> io::Result<Settings> {
+    let was_missing = !dir.join(SETTINGS_FILE).exists();
     let (mut value, warnings) = read(dir)?;
     let clipboard = value.clipboard_history_enabled;
     change(&mut value);
     // The switch was used, wherever that was; or what it said is lost: no more questions about it.
     if value.clipboard_history_enabled != clipboard || warnings.contains(&Warning::BrokenDocument) {
         value.clipboard_history_intro = intro::DONE.into();
+    }
+    if was_missing {
+        value.notifications_widget_added = true;
     }
     save(dir, &value)?;
     Ok(load(dir).0)

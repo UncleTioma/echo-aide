@@ -495,6 +495,25 @@ impl Glass {
         Ok(())
     }
 
+    pub fn bounce(&mut self, from_scale: f32, spring: Spring) -> Result<()> {
+        self.scalars.animate_from(S, from_scale, 1.0, spring)
+    }
+
+    pub fn fade(&self, from: Option<f32>, to: f32, secs: f64) -> Result<()> {
+        let a = self.compositor.CreateScalarKeyFrameAnimation()?;
+        if let Some(from) = from {
+            a.InsertKeyFrame(0.0, from)?;
+        }
+        a.InsertKeyFrame(1.0, to)?;
+        let secs = if secs <= 0.0 { 0.001 } else { secs };
+        a.SetDuration(TimeSpan { Duration: (secs * 1e7).round().max(1.0) as i64 })?;
+        self.root.StartAnimation(&HSTRING::from("Opacity"), &a)
+    }
+
+    pub fn reset_scale(&mut self) -> Result<()> {
+        self.scalars.put(S, 1.0)
+    }
+
     /// Window origin on its monitor in pixels; keeps the wallpaper lined up with the screen.
     pub fn set_screen_origin(&mut self, window_on_monitor: (f32, f32)) -> Result<()> {
         self.scalars.put(WX, window_on_monitor.0)?;

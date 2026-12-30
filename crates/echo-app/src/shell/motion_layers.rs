@@ -2,6 +2,8 @@
 //! surface and each app icon is a visual of its own, so DWM can slide, grow, squash and
 //! bounce them. The app only states targets; nothing here runs on a timer.
 
+use super::canvas::{replay, PainterCanvas};
+use super::scroll_layer::moved;
 use echo_core::screen_side::Dock;
 use echo_gfx::windows::core::{Interface, Result, HSTRING};
 use echo_gfx::windows::Foundation::TimeSpan;
@@ -72,6 +74,56 @@ pub fn split_icons(ops: &[DrawOp], wanted: impl Fn(ImageId) -> bool) -> (Vec<Dra
     (base, icons)
 }
 
+pub fn split_bell(ops: &[DrawOp], bell_rect: Option<Rect>) -> (Vec<DrawOp>, Option<(Rect, Vec<DrawOp>)>) {
+    let Some(target) = bell_rect else { return (ops.to_vec(), None) };
+    let mut clips: Vec<Rect> = Vec::new();
+    let mut base = Vec::with_capacity(ops.len());
+    let mut bell = None;
+    let mut capturing = 0usize;
+    let mut captured = Vec::new();
+    for op in ops {
+        if capturing > 0 {
+            match op {
+                DrawOp::PushClip { .. } => {
+                    capturing += 1;
+                    captured.push(moved(op, -target.x, -target.y));
+                }
+                DrawOp::PopClip => {
+                    capturing -= 1;
+                    if capturing == 0 {
+                        bell = Some((target, std::mem::take(&mut captured)));
+                    } else {
+                        captured.push(op.clone());
+                    }
+                }
+                _ => captured.push(moved(op, -target.x, -target.y)),
+            }
+            continue;
+        }
+        match op {
+            DrawOp::PushClip { rect, .. }
+                if bell.is_none()
+                    && (*rect == target
+                        || ((rect.x - target.x).abs() < 0.05
+                            && (rect.y - target.y).abs() < 0.05
+                            && (rect.w - target.w).abs() < 0.05
+                            && (rect.h - target.h).abs() < 0.05))
+                    && clips.iter().all(|c| uncut(rect, c)) =>
+            {
+                capturing = 1;
+                continue;
+            }
+            DrawOp::PushClip { rect, .. } => clips.push(*rect),
+            DrawOp::PopClip => {
+                clips.pop();
+            }
+            _ => {}
+        }
+        base.push(op.clone());
+    }
+    (base, bell)
+}
+
 struct Piece {
     rect: Rect,
     visual: SpriteVisual,
@@ -85,9 +137,17 @@ struct Icon {
     surface: Surface,
 }
 
+struct BellLayer {
+    rect: Rect,
+    ops: Vec<DrawOp>,
+    visual: SpriteVisual,
+    surface: Surface,
+}
+
 pub struct BarLayers {
     pieces: Vec<Piece>,
     icons: Vec<Icon>,
+    bell: Option<BellLayer>,
     /// `x`: pointer along the bar in pixels, `on`: 0..1 presence.
     pointer: CompositionPropertySet,
     hovering: bool,
@@ -137,6 +197,7 @@ impl BarLayers {
         Ok(BarLayers {
             pieces: Vec::new(),
             icons: Vec::new(),
+            bell: None,
             pointer,
             hovering: false,
             pressed: None,
@@ -154,14 +215,16 @@ impl BarLayers {
         surface: &Surface,
         rects: &[Rect],
         icons: &[(ImageId, Rect)],
+        bell: Option<(Rect, Vec<DrawOp>)>,
         images: &std::collections::HashMap<ImageId, Image>,
         (motion, scale, vertical): (BarMotion, f32, bool),
     ) -> Result<()> {
         let same_pieces = self.pieces.len() == rects.len() && self.pieces.iter().zip(rects).all(|(p, r)| p.rect == *r);
         let same_icons = self.icons.len() == icons.len()
             && self.icons.iter().zip(icons).all(|(i, (id, r))| i.id == *id && i.rect == *r);
+        let same_bell = self.bell.as_ref().map(|b| (&b.rect, &b.ops)) == bell.as_ref().map(|(r, o)| (r, o));
         let same_look = self.built == Some((motion, scale, vertical));
-        if same_pieces && same_icons && same_look {
+        if same_pieces && same_icons && same_bell && same_look {
             return Ok(());
         }
         self.built = Some((motion, scale, vertical));
@@ -172,6 +235,7 @@ impl BarLayers {
         self.bouncing = None;
         self.pieces.clear();
         self.icons.clear();
+        self.bell = None;
         for r in rects {
             let brush = surface.brush(gfx)?;
             brush.SetStretch(CompositionStretch::None)?;
@@ -219,7 +283,46 @@ impl BarLayers {
             }
             self.icons.push(Icon { id, rect: r, inner, surface: own });
         }
+        if let Some((r, bell_ops)) = bell {
+            if let Some(piece) = self.pieces.iter().find(|p| p.rect.contains(r.center())) {
+                let mut own = Surface::new(gfx, r.w, r.h, scale)?;
+                let ops = bell_ops.clone();
+                own.paint(gfx, move |p| {
+                    p.clear();
+                    let mut canvas = PainterCanvas::new(p);
+                    replay(&ops, &mut canvas);
+                    canvas.error.map_or(Ok(()), Err)
+                })?;
+                let size = Vector2 { X: r.w * scale, Y: r.h * scale };
+                let visual = gfx.compositor().CreateSpriteVisual()?;
+                visual.SetSize(size)?;
+                visual.SetBrush(&own.brush(gfx)?)?;
+                visual.SetOffset(Vector3 {
+                    X: (r.x - piece.rect.x) * scale,
+                    Y: (r.y - piece.rect.y) * scale,
+                    Z: 0.0,
+                })?;
+                visual.SetCenterPoint(Vector3 { X: size.X * 0.5, Y: size.Y * 0.2, Z: 0.0 })?;
+                piece.visual.Children()?.InsertAtTop(&visual)?;
+                self.bell = Some(BellLayer { rect: r, ops: bell_ops, visual, surface: own });
+            }
+        }
         Ok(())
+    }
+
+    pub fn wiggle_bell(&self, compositor: &Compositor, reduced: bool) -> Result<()> {
+        if reduced {
+            return Ok(());
+        }
+        let Some(bell) = &self.bell else { return Ok(()) };
+        let a = compositor.CreateScalarKeyFrameAnimation()?;
+        for (at, angle) in
+            [(0.0, 0.0), (0.10, 18.0), (0.24, -15.0), (0.40, 11.0), (0.56, -7.0), (0.72, 4.0), (0.86, -1.5), (1.0, 0.0)]
+        {
+            a.InsertKeyFrame(at, angle)?;
+        }
+        a.SetDuration(span(0.55))?;
+        bell.visual.cast::<Visual>()?.StartAnimation(&HSTRING::from("RotationAngleInDegrees"), &a)
     }
 
     /// Islands travel in from the screen edge; the ones near the pointer start first.
@@ -332,6 +435,11 @@ impl BarLayers {
                 icon.surface.repaint(gfx)?;
             }
         }
+        if let Some(bell) = &mut self.bell {
+            if bell.surface.is_stale(gfx) {
+                bell.surface.repaint(gfx)?;
+            }
+        }
         Ok(())
     }
 }
@@ -358,6 +466,42 @@ mod tests {
         let (base, icons) = split_icons(&[clip, image(4.0), image(40.0), DrawOp::PopClip], |_| true);
         assert_eq!((base.len(), icons.len()), (3, 1));
         assert_eq!(split_icons(&[image(0.0)], |_| false).1.len(), 0);
+    }
+
+    #[test]
+    fn bell_is_split_when_uncut_and_kept_when_clipped() {
+        let bell_r = Rect::new(100.0, 10.0, 24.0, 24.0);
+        let line = DrawOp::Line {
+            a: echo_ui::Point::new(104.0, 14.0),
+            b: echo_ui::Point::new(118.0, 14.0),
+            width: 2.0,
+            color: Color::rgba(1.0, 1.0, 1.0, 1.0),
+        };
+        let outer = DrawOp::PushClip { rect: Rect::new(0.0, 0.0, 200.0, 44.0), radius: 0.0 };
+        let inner = DrawOp::PushClip { rect: bell_r, radius: 0.0 };
+        let ops = [outer.clone(), inner.clone(), line.clone(), DrawOp::PopClip, DrawOp::PopClip];
+        let (base, extracted) = split_bell(&ops, Some(bell_r));
+        assert_eq!(base.len(), 2);
+        let (rect, bell_ops) = extracted.expect("extracted bell");
+        assert_eq!(rect, bell_r);
+        assert_eq!(bell_ops.len(), 1);
+        match &bell_ops[0] {
+            DrawOp::Line { a, b, .. } => {
+                assert_eq!((*a, *b), (echo_ui::Point::new(4.0, 4.0), echo_ui::Point::new(18.0, 4.0)))
+            }
+            other => panic!("unexpected op {other:?}"),
+        }
+
+        let cut = [
+            DrawOp::PushClip { rect: Rect::new(0.0, 0.0, 110.0, 44.0), radius: 0.0 },
+            inner,
+            line,
+            DrawOp::PopClip,
+            DrawOp::PopClip,
+        ];
+        let (base_cut, none) = split_bell(&cut, Some(bell_r));
+        assert_eq!(base_cut.len(), 5);
+        assert!(none.is_none());
     }
 
     #[test]

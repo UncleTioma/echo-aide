@@ -60,6 +60,8 @@ pub enum PanelKind {
     Card,
     /// What a new version brings, and its installation.
     Update,
+    /// Windows toast notifications from the bell beside the pill.
+    Notifications,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
@@ -124,6 +126,7 @@ pub enum Msg {
     /// Opens the update card.
     OpenUpdate,
     Update(popups::update::UpdateMsg),
+    Notif(popups::NotifMsg),
 }
 #[derive(Clone, Debug)]
 pub struct AppButton {
@@ -183,6 +186,7 @@ pub struct BarData {
     pub news: Option<(String, popups::update::Shown)>,
     /// The one about the clipboard history.
     pub clip_news: Option<String>,
+    pub notifications: popups::NotificationsCard,
 }
 
 impl BarData {
@@ -237,6 +241,7 @@ impl Default for BarData {
             update: Default::default(),
             news: None,
             clip_news: None,
+            notifications: Default::default(),
         }
     }
 }
@@ -575,7 +580,14 @@ fn bar_menu(ui: &mut Ui<Msg>, data: &BarData, of: MenuOf, update: bool, r: Rect)
 fn panel_chrome(ui: &mut Ui<Msg>, kind: PanelKind) -> Rect {
     let r = ui.remaining();
     let t = ui.theme();
-    ui.block(r, tr(if matches!(kind, PanelKind::BarMenu { .. }) { "Bar menu" } else { "Panel" }));
+    ui.block(
+        r,
+        tr(match kind {
+            PanelKind::BarMenu { .. } => "Bar menu",
+            PanelKind::Notifications => "Notifications",
+            _ => "Panel",
+        }),
+    );
     let styled_popup = matches!(kind, PanelKind::BarMenu { .. }) || popups::is_popup(kind);
     let quick = matches!(kind, PanelKind::Quick | PanelKind::Keyboard);
     let radius = if styled_popup {
@@ -651,6 +663,7 @@ fn panel_body(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind, r: Rect) {
         PanelKind::BarMenu(of, update) => bar_menu(ui, data, of, update, r),
         // Drawn by `panel_mut`, which can scroll it.
         PanelKind::Update => {}
+        PanelKind::Notifications => {}
         PanelKind::Card => super::clip::pill::panel(ui, data, r),
         PanelKind::Timer => popups::timer_panel(ui, data, r),
         PanelKind::Password => popups::password_panel(ui, data, r),
@@ -669,6 +682,10 @@ pub fn panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, kind: PanelKind) -> bool 
         PanelKind::IpCalc => popups::ipcalc_panel_mut(ui, data, r),
         PanelKind::Update => {
             popups::update::card(ui, &mut data.update, r, Msg::Update);
+            false
+        }
+        PanelKind::Notifications => {
+            popups::notifications_panel_mut(ui, data, r);
             false
         }
         PanelKind::Calculator => {
@@ -1005,5 +1022,24 @@ mod tests {
         assert!(ops
             .iter()
             .any(|op| matches!(op, DrawOp::Text { text, opts, .. } if text == "hello" && !opts.ellipsis)));
+    }
+
+    #[test]
+    fn notifications_bell_is_drawn_only_by_its_widget() {
+        let mut data = super::super::render::sample_data();
+        data.notifications.unread = 2;
+        data.layout.entries =
+            vec![echo_core::settings::BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() }];
+        let (without, _) = frame(&data, 1100.0);
+        assert!(!without.hits.iter().any(|h| h.action == Some(Msg::Open(PanelKind::Notifications))));
+
+        data.layout.entries.push(echo_core::settings::BarEntry {
+            id: "notifications".into(),
+            r#type: "widget".into(),
+            ..Default::default()
+        });
+        let (with, _) = frame(&data, 1100.0);
+        let bell = with.hits.iter().find(|h| h.action == Some(Msg::Open(PanelKind::Notifications))).unwrap();
+        assert_eq!(bell.name, "Notifications (2 unread)");
     }
 }

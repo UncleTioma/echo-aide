@@ -5,6 +5,7 @@ pub mod calendar;
 mod ipcalc;
 mod music;
 mod network;
+mod notifications;
 mod password;
 mod player;
 mod projects;
@@ -30,6 +31,7 @@ use echo_ui::{Color, Cursor, Key, Rect, Role, Spec, TextAlign, TextOpts, TextSty
 pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
 pub use music::music_panel;
 pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
+pub use notifications::{notifications_panel_mut, NotifMsg, NotificationsCard};
 pub use password::{password_panel, slider_msg, PasswordMsg};
 pub use player::{player_panel, player_panel_mut, PlayerCard, PlayerMsg};
 pub use recorder::{recorder_panel, recorder_panel_size};
@@ -62,6 +64,7 @@ pub fn is_popup(kind: PanelKind) -> bool {
             | PanelKind::Player
             | PanelKind::SystemLoad
             | PanelKind::Network
+            | PanelKind::Notifications
             | PanelKind::Quota(_)
             | PanelKind::Update
     )
@@ -76,6 +79,7 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
         PanelKind::Player => Some(player::size(data)),
         PanelKind::SystemLoad => Some(sysload::size(data)),
         PanelKind::Network => Some(network::size(&data.speed)),
+        PanelKind::Notifications => Some(notifications::size(data)),
         PanelKind::IpCalc => Some(ipcalc::size(data)),
         PanelKind::Projects => {
             let l = data.tools.card.layout(data.tools.projects.len(), data.tools.projects_error.is_some());

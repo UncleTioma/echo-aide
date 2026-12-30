@@ -173,6 +173,7 @@ fn calendar_add_button_only_when_connected_and_new_event_tabs_fields_and_uia() {
         &data,
         None,
         Some((&session, Default::default(), PanelKind::Calendar)),
+        None,
         true,
         (w as f32, h as f32),
     );
@@ -337,6 +338,7 @@ fn calendar_cancel_button_and_disconnect_clear_new_event_draft() {
         &data,
         None,
         Some((&session, Default::default(), PanelKind::Calendar)),
+        None,
         true,
         (w as f32, h as f32),
     );

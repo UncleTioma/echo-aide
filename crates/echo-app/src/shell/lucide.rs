@@ -78,6 +78,7 @@ pub enum Icon {
     ArrowUpRight,
     ArrowUpCircle,
     Power,
+    Bell,
     Clipboard,
     /// A tray for things put aside: the shelf.
     Shelf,
@@ -740,6 +741,11 @@ pub fn draw<M: Clone>(ui: &mut Ui<'_, M>, icon: Icon, r: Rect, size: f32, color:
         Icon::Power => {
             p.path(&[(12.0, 2.0), (12.0, 12.0)]);
             p.arc((12.0, 13.0), 9.0, -45.0, 270.0);
+        }
+        Icon::Bell => {
+            p.arc((12.0, 9.0), 6.0, -180.0, 180.0);
+            p.path(&[(6.0, 9.0), (6.0, 13.0), (4.0, 17.0), (20.0, 17.0), (18.0, 13.0), (18.0, 9.0)]);
+            p.arc((12.0, 17.5), 2.5, 15.0, 150.0);
         }
     }
 }

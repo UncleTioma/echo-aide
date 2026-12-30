@@ -52,6 +52,7 @@ pub mod data;
 mod math_render;
 pub mod page_layer;
 pub mod pill_brain;
+pub mod pill_notif;
 pub mod pill_reach;
 pub mod pill_render;
 pub mod pill_view;

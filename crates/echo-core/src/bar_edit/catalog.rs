@@ -48,6 +48,7 @@ pub const WIDGETS: &[Widget] = widgets![
     "quick_settings" 3 "Quick Settings" '\u{E713}' "Sound and network",
     "quick_toggles" 3 "Quick toggles" '\u{E762}' "Wi-Fi, Bluetooth, mobile hotspot, and airplane mode.",
     "tray" 3 "System Tray" '\u{E70E}' "Tray apps",
+    "notifications" 3 "Notifications" '\u{EA8F}' "Windows notifications history",
     "layout" 3 "Keyboard Layout" '\u{E765}' "Input language",
     "hardware" 3 "System Load" '\u{E950}' "CPU and memory",
     "cpu" 3 "CPU usage" '\u{E950}' "Processor usage",

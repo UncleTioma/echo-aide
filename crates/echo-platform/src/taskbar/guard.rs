@@ -45,6 +45,21 @@ fn mutex_name(dir: &Path, pid: u32) -> Vec<u16> {
 
 /// Called by the main process: starts the guard through the intermediate and waits until it is up.
 /// The taskbar must not be hidden when this fails.
+pub fn ensure_started(dir: &Path, main_pid: u32) -> Result<(), String> {
+    let name = mutex_name(dir, main_pid);
+    // SAFETY: `name` is NUL-terminated and outlives the call.
+    if let Ok(h) = unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(name.as_ptr())) } {
+        // SAFETY: closing the handle we just opened.
+        unsafe {
+            let _ = CloseHandle(h);
+        }
+        return Ok(());
+    }
+    start(dir, main_pid)
+}
+
+/// Called by the main process: starts the guard through the intermediate and waits until it is up.
+/// The taskbar must not be hidden when this fails.
 pub fn start(dir: &Path, main_pid: u32) -> Result<(), String> {
     let _ = LOG_PATH.set(dir.join(GUARD_LOG));
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
@@ -139,6 +154,9 @@ pub fn run_guard(main_pid: u32, dir: &Path) -> i32 {
     }
 
     let restored = restore_with_retries(dir);
+    if let Err(e) = crate::notifications::restore_from_journal(dir) {
+        guard_note(&format!("notification banners NOT restored ({e})"));
+    }
     let clean = dir.join(CLEAN_EXIT_FILE).exists();
     if should_restart(ran_for, exit_code, clean) {
         guard_note("abnormal exit after a long run: restarting Echo");
@@ -221,19 +239,38 @@ fn restart_main(dir: &Path) {
 /// For `--restore`: same logic with retries limited to a few seconds, returns a human report.
 pub fn restore_now(dir: &Path) -> (bool, String) {
     let api = api_from_env();
-    if !journal::exists(dir) {
-        return (true, "nothing to restore (no taskbar journal)".into());
-    }
-    let start = Instant::now();
-    loop {
-        match restore_from_journal(dir, api.as_ref()) {
-            Ok(r) => return (true, format!("taskbar restored ({r:?})")),
-            Err(e) => {
-                if start.elapsed() > Duration::from_secs(10) {
-                    return (false, format!("cannot restore: {e}; the journal is kept, try again"));
+    let mut notes = Vec::new();
+    let mut ok = true;
+    if journal::exists(dir) {
+        let start = Instant::now();
+        loop {
+            match restore_from_journal(dir, api.as_ref()) {
+                Ok(r) => {
+                    notes.push(format!("taskbar restored ({r:?})"));
+                    break;
                 }
-                std::thread::sleep(Duration::from_millis(300));
+                Err(e) => {
+                    if start.elapsed() > Duration::from_secs(10) {
+                        ok = false;
+                        notes.push(format!("cannot restore: {e}; the journal is kept, try again"));
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(300));
+                }
             }
         }
     }
+    if crate::notifications::journal_exists(dir) {
+        match crate::notifications::restore_from_journal(dir) {
+            Ok(n) => notes.push(format!("notification banners restored ({n})")),
+            Err(e) => {
+                ok = false;
+                notes.push(format!("cannot restore notification banners: {e}"));
+            }
+        }
+    }
+    if notes.is_empty() {
+        return (true, "nothing to restore (no taskbar or notification journal)".into());
+    }
+    (ok, notes.join("; "))
 }
