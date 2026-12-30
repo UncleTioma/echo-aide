@@ -8,6 +8,7 @@ use echo_core::{
     quick_net::{password_problem, Secret},
     quick_pager,
     textbox::TextBox,
+    volume_look,
 };
 use echo_ui::{
     Color, Cursor, Key, KeyPress, Rect, Response, Role, SliderSpec, Spec, TextAlign, TextOpts, TextStyle, Ui,
@@ -743,6 +744,15 @@ fn error_banner(ui: &mut Ui<Msg>, r: Rect, message: &str) {
     );
 }
 
+fn volume_icon(level: f32, muted: bool) -> (Icon, bool) {
+    let icon = if volume_look::silent(level, muted) {
+        Icon::VolumeOff
+    } else {
+        Icon::Speaker(volume_look::waves(volume_look::percent(level)))
+    };
+    (icon, muted)
+}
+
 fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     let q = &data.quick;
     let x = r.x + PAD;
@@ -789,11 +799,10 @@ fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         y += GAP;
         if let Some(volume) = data.system.volume {
             let name = tr("Volume");
-            let icon = if data.system.muted { Icon::VolumeOff } else { Icon::Volume };
             quick_slider(
                 ui,
                 Rect::new(x, y, w, SLIDER_H),
-                (icon, data.system.muted),
+                volume_icon(volume, data.system.muted),
                 name,
                 None,
                 volume * 100.0,
@@ -1809,5 +1818,15 @@ mod tests {
         });
         let acts: Vec<_> = session.frame().hits.iter().filter_map(|hit| hit.action.clone()).collect();
         assert_eq!(acts, vec![Msg::Layout(0x0422), Msg::Layout(0x0409)]);
+    }
+
+    #[test]
+    fn quick_volume_icon_shows_off_at_zero_and_dims_only_when_muted() {
+        assert_eq!(volume_icon(0.0, false), (Icon::VolumeOff, false));
+        assert_eq!(volume_icon(0.004, false), (Icon::VolumeOff, false));
+        assert_eq!(volume_icon(0.0, true), (Icon::VolumeOff, true));
+        assert_eq!(volume_icon(0.2, false), (Icon::Speaker(1), false));
+        assert_eq!(volume_icon(0.64, false), (Icon::Speaker(2), false));
+        assert_eq!(volume_icon(0.64, true), (Icon::VolumeOff, true));
     }
 }

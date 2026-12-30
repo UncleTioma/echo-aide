@@ -45,6 +45,27 @@ impl SettingsPage {
         noop: &A,
     ) {
         let w = band.w;
+        if self.runtime_missing || self.runtime_forced {
+            let btn_txt = tr("Get it from Microsoft");
+            let btn_w = (ui.measure(btn_txt, &style(12.0, 500)).x.ceil() + 26.0).max(96.0);
+            let runtime_desc = tr(
+                "Speech recognition, voices and the local AI on this PC need it. After installing it nothing has to be restarted",
+            );
+            let r_runtime = RowSpec::measure(
+                ui,
+                w,
+                tr("Microsoft Visual C++ library"),
+                runtime_desc,
+                Point::new(btn_w, 32.0),
+                false,
+            );
+            draw_group(ui, k, band, y, None, &[r_runtime.height], |ui, _, area| {
+                let c = r_runtime.draw_text(ui, k, area);
+                if primary_button(ui, k, c, btn_txt, btn_txt, noop) {
+                    self.open_url(echo_platform::vc_runtime::DOWNLOAD_URL);
+                }
+            });
+        }
         let speech_active = self.speech_state.as_ref().is_some_and(|s| s.status.is_active());
         if !self.context.stt_ready && !speech_active {
             let t1 = tr("The speech model is not downloaded yet");

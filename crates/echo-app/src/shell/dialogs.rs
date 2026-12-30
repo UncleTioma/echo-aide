@@ -195,7 +195,7 @@ impl Dialogs {
                 }
                 None => {
                     let nvidia = echo_voice::stt::choice::has_nvidia_gpu();
-                    let installer = crate::setup::installer(try_mode, !settings.setup_completed);
+                    let installer = crate::setup::installer(try_mode, settings.setup_completed);
                     let mut page =
                         WizardPage::new(settings, Some(self.dir.clone()), Box::new(CredentialManagerStore), nvidia);
                     page.check_online = true;
@@ -557,6 +557,10 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
         },
         None => (None, false),
     };
+    let (section_id, runtime_missing) = match section_id {
+        Some("voice-runtime") => (Some("voice"), true),
+        other => (other, false),
+    };
     let initial_section = match section_id {
         Some(id) => Section::from_id(id).ok_or_else(|| format!("unknown settings section '{id}'"))?,
         None => Section::General,
@@ -629,6 +633,7 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
         let mut page = SettingsPage::new(settings, None, Box::new(SampleSecrets), Box::new(NoAutostart), context);
         page.section = section;
         page.set_advanced(adv);
+        page.set_runtime_forced(runtime_missing);
         page.scroll = scroll;
         page.saved = true;
         if !models.is_empty() {

@@ -183,6 +183,10 @@ impl Voice {
         !matches!(self.driver.phase(), Phase::Idle | Phase::Failed)
     }
 
+    pub fn listening(&self) -> bool {
+        self.driver.phase() == Phase::Listening
+    }
+
     pub fn next_wait(&self) -> Option<Duration> {
         Some(self.driver.deadline()?.saturating_sub(self.started.elapsed()))
     }

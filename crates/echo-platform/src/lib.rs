@@ -82,6 +82,7 @@ pub mod tray;
 #[cfg(windows)]
 pub mod tray_icon;
 pub mod uia;
+pub mod vc_runtime;
 #[cfg(windows)]
 pub mod volume_keys;
 pub mod workstation;

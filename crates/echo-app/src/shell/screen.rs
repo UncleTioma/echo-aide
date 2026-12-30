@@ -2096,8 +2096,12 @@ impl Screen {
                 actions.extend(super::popups::slider_msg(&h.name, (point - h.rect.x - 7.0) / (h.rect.w - 14.0)));
             }
         }
-        if kind == MouseKind::Up(MouseButton::Left) && self.quick_open() {
-            self.actions.push(Msg::Quick(super::quick_view::QuickMsg::DragEnd));
+        if kind == MouseKind::Up(MouseButton::Left) {
+            if self.quick_open() {
+                self.actions.push(Msg::Quick(super::quick_view::QuickMsg::DragEnd));
+            } else if self.panel_open && self.panel_kind == PanelKind::Volume {
+                self.actions.push(Msg::VolumeDragEnd);
+            }
         }
         let line = match target {
             Some(IslandKind::Bar) if !self.editing => hit(&self.bar).map(|h| (h, self.bar.rect)),
@@ -2406,6 +2410,7 @@ impl Screen {
                 | Msg::Activate(_)
                 | Msg::Window(_)
                 | Msg::SetVolume(_)
+                | Msg::VolumeDragEnd
                 | Msg::ToggleMute
                 | Msg::VolumeStep(_)
                 | Msg::Action(_)

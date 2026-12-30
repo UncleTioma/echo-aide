@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{E_FAIL, HANDLE};
 use windows::Win32::Media::Audio::{
     eConsole, eRender, IAudioClient, IAudioRenderClient, PlaySoundW, AUDCLNT_E_DEVICE_INVALIDATED,
     AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, SND_MEMORY, SND_NODEFAULT, SND_SYNC, WAVEFORMATEX,
+    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, SND_ALIAS, SND_MEMORY, SND_NODEFAULT, SND_SYNC, SND_SYSTEM, WAVEFORMATEX,
 };
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::Threading::{
@@ -36,6 +36,31 @@ pub fn play_cue() {
         // SAFETY: with SND_MEMORY the pointer is the WAV image itself; it is static.
         let _ = unsafe { PlaySoundW(PCWSTR(CUE_WAV.as_ptr().cast()), None, SND_MEMORY | SND_NODEFAULT | SND_SYNC) };
     });
+}
+
+/// Plays the Default Beep of the user's sound scheme on a thread of its own; drops overlapping
+/// calls and stays silent when quiet.
+pub fn play_volume_sound() {
+    static PLAYING: AtomicBool = AtomicBool::new(false);
+    if echo_platform::quiet::quiet() || PLAYING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            PLAYING.store(false, Ordering::Release);
+        }
+    }
+    let spawned = std::thread::Builder::new().name("echo-volume-sound".into()).spawn(|| {
+        let _guard = Guard;
+        // SAFETY: `w!(".Default")` is a static null-terminated UTF-16 alias name for PlaySoundW.
+        let _ = unsafe {
+            PlaySoundW(windows::core::w!(".Default"), None, SND_ALIAS | SND_NODEFAULT | SND_SYNC | SND_SYSTEM)
+        };
+    });
+    if spawned.is_err() {
+        PLAYING.store(false, Ordering::Release);
+    }
 }
 
 /// Frames of interleaved 16-bit PCM, pulled by the render thread.

@@ -4,6 +4,7 @@ use echo_core::{
     bar_faces::{self, Gauge, Style, QUOTA_IDS},
     battery::{BatteryStatus, BatteryTier},
     i18n::{self, tr},
+    volume_look,
 };
 use echo_ui::{Color, Point, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, Ui};
 
@@ -359,7 +360,7 @@ pub fn draw(ui: &mut Ui<Msg>, data: &BarData, id: &str, variant: &str, r: Rect, 
             let value = data.system.volume.unwrap_or(0.0);
             let name = format!("{} {:.0}%", tr("Volume"), value * 100.0);
             button(ui, "volume", r, &name, Msg::Open(PanelKind::Volume));
-            let glyph = if data.system.muted { '\u{E74F}' } else { '\u{E767}' };
+            let glyph = if volume_look::silent(value, data.system.muted) { '\u{E74F}' } else { '\u{E767}' };
             ui.glyph(glyph, Rect::new(r.x + 4.0, r.y, 26.0, r.h), t.icon);
             let track = Rect::new(r.x + 34.0, r.y + r.h / 2.0 - 2.0, r.w - 44.0, 4.0);
             ui.fill(track, 2.0, t.border);

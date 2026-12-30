@@ -95,7 +95,7 @@ impl VolumeMotion {
 }
 
 fn speaker(muted: bool, percent: u8) -> Icon {
-    if muted {
+    if volume_look::silent(f32::from(percent) / 100.0, muted) {
         Icon::VolumeOff
     } else {
         Icon::Speaker(volume_look::waves(percent))
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(texts(&loud_ops), [("20%", Theme::dark().text)]);
         assert_eq!(
             (speaker(true, 20), speaker(false, 20), speaker(false, 0)),
-            (Icon::VolumeOff, Icon::Speaker(1), Icon::Speaker(0))
+            (Icon::VolumeOff, Icon::Speaker(1), Icon::VolumeOff)
         );
     }
 

@@ -41,6 +41,9 @@ pub struct WinProcessSpawner;
 
 impl ProcessSpawner for WinProcessSpawner {
     fn spawn(&self, spec: &SpawnSpec, log_sink: LogSink) -> Result<Box<dyn ChildProcess>, LlamaError> {
+        if echo_platform::vc_runtime::missing_for(&spec.binary) {
+            return Err(LlamaError::SpawnFailed(echo_platform::vc_runtime::message().into()));
+        }
         let job = Job::new().map_err(|e| LlamaError::SpawnFailed(format!("failed to create job object: {e}")))?;
         let mut cmd = Command::new(&spec.binary);
         cmd.args(&spec.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());

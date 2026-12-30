@@ -17,6 +17,15 @@ pub fn allowed(exe: &Path) -> bool {
     !own_data && !crate::quiet::quiet() && !is_build_output(exe)
 }
 
+/// Whether `exe` is allowed to install and no installed copy is in place yet.
+pub fn missing(exe: &Path) -> bool {
+    allowed(exe) && install::installed_exe_path_from_env().is_some_and(|installed| is_missing(exe, &installed))
+}
+
+fn is_missing(exe: &Path, installed: &Path) -> bool {
+    !same_path(exe, installed) && !installed.is_file()
+}
+
 /// Cargo keeps `.rustc_info.json` in its target folder: `target/<profile>/x.exe` or
 /// `target/<triple>/<profile>/x.exe`.
 fn is_build_output(exe: &Path) -> bool {
@@ -255,5 +264,18 @@ mod tests {
         assert!(!is_build_output(&pc.root.join("Downloads/echo-aide.exe")));
         assert!(!is_build_output(&pc.installed()));
         assert!(!allowed(&pc.installed()), "tests never install");
+    }
+
+    #[test]
+    fn installed_copy_is_detected() {
+        let pc = Pc::new();
+        let exe = pc.downloaded("0.51.0");
+        let installed = pc.installed();
+        assert!(is_missing(&exe, &installed));
+        assert!(!is_missing(&installed, &installed));
+
+        pc.put_installed("0.51.0");
+        assert!(!is_missing(&exe, &installed));
+        assert!(!is_missing(&installed, &installed));
     }
 }

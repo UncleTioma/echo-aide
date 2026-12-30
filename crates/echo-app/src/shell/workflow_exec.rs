@@ -92,7 +92,12 @@ fn say(dir: &Path, text: &str, stop: &dyn Fn() -> bool) -> Result<(), TtsError> 
     loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(TtsEvent::Started) => {}
-            Ok(TtsEvent::Failed(e)) => return Err(TtsError::Playback(e)),
+            Ok(TtsEvent::Failed(e)) => {
+                if e == echo_platform::vc_runtime::message() {
+                    return Err(TtsError::RuntimeMissing);
+                }
+                return Err(TtsError::Playback(e));
+            }
             Ok(TtsEvent::Finished | TtsEvent::Stopped) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
             Err(RecvTimeoutError::Timeout) => {
                 // Text without anything to say produces no event: give up after two idle waits.

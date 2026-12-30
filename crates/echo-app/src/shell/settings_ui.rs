@@ -21,6 +21,9 @@ pub use about::{light_context, machine_context};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{mpsc::Receiver, Arc};
+use std::time::{Duration, Instant};
+
+const RUNTIME_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 use super::downloads::{self, Downloads, Kind};
 use super::feature_marks as marks;
@@ -122,6 +125,9 @@ pub struct SettingsPage {
     pub(super) previewing_voice: bool,
     pub(super) voice_notice: String,
     pub(super) storage_notice: String,
+    pub(super) runtime_missing: bool,
+    pub(super) runtime_forced: bool,
+    runtime_checked_at: Option<Instant>,
     downloads: Arc<Downloads>,
     pub speech_state: Option<fetch::State>,
     local_fetch: Option<fetch::Fetch>,
@@ -186,6 +192,9 @@ impl SettingsPage {
             previewing_voice: false,
             voice_notice: String::new(),
             storage_notice: String::new(),
+            runtime_missing: false,
+            runtime_forced: false,
+            runtime_checked_at: None,
             downloads: downloads::app().clone(),
             speech_state: None,
             local_fetch: None,
@@ -210,6 +219,7 @@ impl SettingsPage {
             page.attach_downloads();
             page.claude_limits.config = echo_platform::claude_status::config_dir();
             page.look_at_claude_limits();
+            page.refresh_runtime_status();
         }
         page
     }
@@ -502,9 +512,31 @@ impl SettingsPage {
         self.flush();
         self.section = section;
         self.refresh_context();
+        if section == Section::Voice {
+            self.refresh_runtime_status();
+        }
         self.scroll = 0.0;
         self.capturing = None;
         self.hotkey_errors.clear();
+    }
+
+    pub fn set_runtime_forced(&mut self, forced: bool) {
+        self.runtime_forced = forced;
+    }
+
+    pub(super) fn refresh_runtime_status(&mut self) {
+        if self.dir.is_none() || self.runtime_forced {
+            return;
+        }
+        self.runtime_missing = echo_platform::vc_runtime::missing();
+        self.runtime_checked_at = Some(Instant::now());
+    }
+
+    pub fn runtime_wake(&self) -> Option<Duration> {
+        if self.dir.is_none() || self.runtime_forced || self.section != Section::Voice || !self.runtime_missing {
+            return None;
+        }
+        Some(self.runtime_checked_at.map_or(Duration::ZERO, |t| RUNTIME_POLL_INTERVAL.saturating_sub(t.elapsed())))
     }
 
     pub fn panel<A: Clone>(&mut self, ui: &mut Ui<'_, A>, rect: Rect, noop: A) -> bool {
@@ -939,6 +971,15 @@ impl Page for SettingsPage {
 
     fn poll(&mut self) -> bool {
         let mut changed = self.poll_limits();
+        if self.dir.is_some()
+            && !self.runtime_forced
+            && self.section == Section::Voice
+            && self.runtime_checked_at.is_none_or(|t| t.elapsed() >= RUNTIME_POLL_INTERVAL)
+        {
+            let prev = self.runtime_missing;
+            self.refresh_runtime_status();
+            changed |= self.runtime_missing != prev;
+        }
         if let Some(rx) = &self.context_rx {
             if let Ok(mut context) = rx.try_recv() {
                 self.context_rx = None;

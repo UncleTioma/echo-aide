@@ -62,11 +62,22 @@ pub enum TtsEvent {
 pub enum TtsError {
     PiperMissing(PathBuf),
     VoiceMissing(PathBuf),
+    RuntimeMissing,
     /// The dictaphone is recording.
     Recording,
     Cancelled,
     Synthesis(String),
     Playback(String),
+}
+
+#[cfg(windows)]
+fn runtime_missing_message() -> &'static str {
+    echo_platform::vc_runtime::message()
+}
+
+#[cfg(not(windows))]
+fn runtime_missing_message() -> &'static str {
+    echo_core::i18n::tr("The Microsoft Visual C++ library is missing. Get it in Settings > Voice")
 }
 
 impl fmt::Display for TtsError {
@@ -75,6 +86,7 @@ impl fmt::Display for TtsError {
         match self {
             Self::PiperMissing(p) => f.write_str(&path("Piper is not installed: {path}", p)),
             Self::VoiceMissing(p) => f.write_str(&path("Voice model not found: {path}", p)),
+            Self::RuntimeMissing => f.write_str(runtime_missing_message()),
             Self::Recording => f.write_str(tr("Speech is off while recording")),
             Self::Cancelled => f.write_str(tr("Speech was stopped")),
             Self::Synthesis(e) => f.write_str(&tr_args("Speech synthesis failed: {err}", &[("err", e)])),

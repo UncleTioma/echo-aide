@@ -227,6 +227,11 @@ impl ProcessRunner for SystemProcessRunner {
         let reg_id = spec.cancel.register(&waiter)?;
         let _cleanup = RunCleanup { token: spec.cancel, reg_id, waiter: Arc::clone(&waiter) };
 
+        #[cfg(windows)]
+        if echo_platform::vc_runtime::missing_for(spec.program) {
+            return Err(SttError::RuntimeMissing);
+        }
+
         let mut cmd = Command::new(spec.program);
         cmd.args(spec.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
@@ -294,10 +299,7 @@ impl ProcessRunner for SystemProcessRunner {
                 }
                 let exit_code = status.code().unwrap_or(1);
                 if !status.success() {
-                    return Err(SttError::ProcessFailed {
-                        message: format!("exit status {exit_code}"),
-                        stderr: String::from_utf8_lossy(&stderr).into_owned(),
-                    });
+                    return Err(error_for_exit(exit_code, &stderr));
                 }
                 return Ok(ProcessOutput { stdout, stderr, exit_code });
             }
@@ -324,6 +326,21 @@ impl ProcessRunner for SystemProcessRunner {
             let (next, _) = waiter.1.wait_timeout(guard, remaining).map_err(|_| SttError::Cancelled)?;
             guard = next;
         }
+    }
+}
+
+#[cfg(windows)]
+const STATUS_DLL_NOT_FOUND: i32 = 0xC000_0135_u32 as i32;
+#[cfg(not(windows))]
+const STATUS_DLL_NOT_FOUND: i32 = -1_073_741_515;
+
+fn error_for_exit(exit_code: i32, stderr: &[u8]) -> SttError {
+    if exit_code == STATUS_DLL_NOT_FOUND {
+        return SttError::RuntimeMissing;
+    }
+    SttError::ProcessFailed {
+        message: format!("exit status {exit_code}"),
+        stderr: String::from_utf8_lossy(stderr).into_owned(),
     }
 }
 
@@ -409,5 +426,14 @@ mod tests {
         dropper.join().unwrap();
         assert_eq!(err, SttError::Cancelled);
         assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn dll_not_found_exit_code_maps_to_runtime_missing() {
+        let err = error_for_exit(0xC000_0135_u32 as i32, b"ignored");
+        assert_eq!(err, SttError::RuntimeMissing);
+        #[cfg(windows)]
+        assert_eq!(err.to_string(), echo_platform::vc_runtime::message());
+        assert!(matches!(error_for_exit(1, b"boom"), SttError::ProcessFailed { .. }));
     }
 }

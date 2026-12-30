@@ -72,13 +72,17 @@ fn an_action_is_announced_only_with_always() {
 #[test]
 fn the_bar_pill_follows_the_phases() {
     let mut bar = PillInputs::default();
+    assert!(!show_on_bar(None, None, &mut bar));
     let view = |phase| View { phase, level: 0.5, text: "boom".into() };
     let listening = view(Phase::Listening);
     assert!(show_on_bar(Some(&listening), None, &mut bar));
     assert_eq!(bar.listening, Some(0.5));
     assert!(!show_on_bar(Some(&listening), Some(&listening), &mut bar));
+    let louder = View { level: 0.8, ..listening.clone() };
+    assert!(show_on_bar(Some(&louder), Some(&listening), &mut bar));
+    assert_eq!(bar.listening, Some(0.8));
     let thinking = view(Phase::Transcribing);
-    show_on_bar(Some(&thinking), Some(&listening), &mut bar);
+    show_on_bar(Some(&thinking), Some(&louder), &mut bar);
     assert!(bar.thinking && bar.listening.is_none());
     let speaking = view(Phase::Speaking);
     show_on_bar(Some(&speaking), Some(&thinking), &mut bar);
@@ -88,6 +92,7 @@ fn the_bar_pill_follows_the_phases() {
     assert_eq!(bar.error.as_deref(), Some("boom"));
     show_on_bar(None, Some(&failed), &mut bar);
     assert_eq!(bar, PillInputs::default());
+    assert!(!show_on_bar(None, None, &mut bar));
 }
 
 #[test]

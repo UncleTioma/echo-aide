@@ -243,4 +243,29 @@ mod tests {
         f2.next(true).unwrap();
         assert_eq!(f2.step, Step::Options);
     }
+
+    #[test]
+    fn finishing_with_setup_completed_keeps_existing_choices() {
+        let mut s = Settings {
+            setup_completed: true,
+            ai_provider: "claude".into(),
+            stt_engine: "parakeet".into(),
+            tts_voice: "uk_UA-lada-x_low".into(),
+            shell_mode: "assistant".into(),
+            ..Settings::default()
+        };
+        let mut f = Flow::new(&s, true);
+        assert_eq!(f.engine.as_deref(), Some("parakeet"));
+        assert_eq!(f.provider, "claude");
+        f.next(false).unwrap();
+        f.next(true).unwrap();
+        f.next(true).unwrap();
+        assert_eq!(f.step, Step::Done);
+        f.apply(&mut s);
+        assert!(s.setup_completed);
+        assert_eq!(s.stt_engine, "parakeet");
+        assert_eq!(s.ai_provider, "claude");
+        assert_eq!(s.tts_voice, "uk_UA-lada-x_low");
+        assert_eq!(s.shell_mode, "assistant");
+    }
 }

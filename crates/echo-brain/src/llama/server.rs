@@ -544,6 +544,10 @@ fn ensure_running_inner(inner: &Arc<ServerInner>, cancel: &CancelToken) -> Resul
 
         let mut child = match inner.spawner.spawn(&spec, inner.log_sink.clone()) {
             Ok(c) => c,
+            Err(e @ LlamaError::SpawnFailed(_)) => {
+                inner.state.lock().unwrap_or_else(|e| e.into_inner()).last_error = Some(e.to_string());
+                return Err(e);
+            }
             Err(e) => {
                 last_err = Some(e);
                 continue;
@@ -797,6 +801,7 @@ mod tests {
         CrashImmediately(i32),
         CrashOnChat,
         UnhealthyTimeout,
+        SpawnFailed(String),
     }
 
     struct FakeHarness {
@@ -866,6 +871,7 @@ mod tests {
                 self.behaviors.lock().unwrap().pop_front().unwrap_or(FakeBehavior::Healthy { require_auth: true });
 
             match behavior {
+                FakeBehavior::SpawnFailed(msg) => Err(LlamaError::SpawnFailed(msg)),
                 FakeBehavior::CrashImmediately(code) => Ok(Box::new(FakeChild {
                     pid: 1000 + id,
                     exit_code: Arc::new(Mutex::new(Some(code))),
@@ -1386,5 +1392,19 @@ mod tests {
         assert!(!reason.is_empty());
         let key = h.last_key.lock().unwrap().clone();
         assert!(!reason.contains(&key));
+    }
+
+    #[test]
+    fn spawn_failed_does_not_retry() {
+        let msg = "missing vc runtime".to_string();
+        let h = FakeHarness::new(vec![
+            FakeBehavior::SpawnFailed(msg.clone()),
+            FakeBehavior::Healthy { require_auth: true },
+        ]);
+        let server = LlamaServer::with_backend(test_config(), h.spawner(), Arc::new(NoopPortProcesses));
+        let err = server.start().unwrap_err();
+        assert_eq!(err, LlamaError::SpawnFailed(msg.clone()));
+        assert_eq!(h.spawns.load(Ordering::SeqCst), 1);
+        assert_eq!(server.unavailable_reason(), msg);
     }
 }

@@ -54,13 +54,32 @@ pub struct ChatHandoff {
 }
 
 /// Where the pill is, in screen pixels.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Anchor {
     pub pill: PxRect,
     pub card: PxRect,
     pub area: PxRect,
     pub dock: Dock,
     pub scale: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct VoiceWindowPlan {
+    inline: bool,
+    need_window: bool,
+    placement: Placement,
+}
+
+fn is_inline(anchor: Anchor) -> bool {
+    let vertical = matches!(anchor.dock, Dock::Left | Dock::Right);
+    anchor.card != anchor.pill && inline::fits(vertical, anchor.pill.width() as f32 / anchor.scale)
+}
+
+fn voice_window_plan(anchor: Anchor, has_panel: bool) -> VoiceWindowPlan {
+    let inline = is_inline(anchor);
+    let place = if inline { layout::place_inline } else { layout::place };
+    let placement = place(anchor.pill, anchor.card, anchor.area, anchor.dock, anchor.scale);
+    VoiceWindowPlan { inline, need_window: !inline || has_panel, placement }
 }
 
 /// Where one glass goes.
@@ -367,7 +386,9 @@ impl PillWindow {
 
     /// Shows the voice state over the pill without taking the focus; `None` gives the field back.
     pub fn set_voice(&mut self, gfx: &Gfx, theme: &Theme, anchor: Option<Anchor>, view: Option<voice::View>) {
-        if self.voice == view {
+        let anchor_changed = self.voice.is_some() && anchor.is_some() && self.anchor != anchor;
+        let panel_needed = self.voice.is_some() && self.live.is_some() && self.window.is_none();
+        if self.voice == view && !anchor_changed && !panel_needed {
             return;
         }
         self.voice = view;
@@ -392,23 +413,35 @@ impl PillWindow {
 
     fn show_voice(&mut self, gfx: &Gfx, theme: &Theme, anchor: Option<Anchor>) -> Result<()> {
         // Without a bar there is nowhere to show it; the reply is still spoken.
-        let moved = anchor
-            .filter(|_| self.voice.is_some())
-            .map(|a| (a, layout::place(a.pill, a.card, a.area, a.dock, a.scale)));
-        if let Some((anchor, placement)) = moved.filter(|(_, p)| self.window.is_none() || self.placement != Some(*p)) {
-            if self.window.is_none() {
-                self.window = Some(Window::new(gfx, theme, anchor.scale)?);
+        if let Some(anchor) = anchor.filter(|_| self.voice.is_some()) {
+            let plan = voice_window_plan(anchor, self.live.is_some() || !self.input.list().is_empty());
+            self.inline = plan.inline;
+            if !plan.need_window && !self.focused {
+                self.anchor = Some(anchor);
+                if self.window.is_some() {
+                    self.close();
+                }
+                return Ok(());
             }
-            (self.placement, self.anchor) = (Some(placement), Some(anchor));
-            self.paint(gfx, theme, Input::default())?;
-            let Some(hwnd) = self.window.as_ref().map(|w| w.hwnd) else { return Ok(()) };
-            let r = placement.window;
-            // SAFETY: our own window, shown without taking the focus from the user's program.
-            unsafe {
-                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE);
-                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            if self.window.is_none() || self.placement != Some(plan.placement) {
+                if self.window.is_none() {
+                    self.window = Some(Window::new(gfx, theme, anchor.scale)?);
+                }
+                (self.placement, self.anchor) = (Some(plan.placement), Some(anchor));
+                self.paint(gfx, theme, Input::default())?;
+                let Some(hwnd) = self.window.as_ref().map(|w| w.hwnd) else { return Ok(()) };
+                let r = plan.placement.window;
+                // SAFETY: our own window, shown without taking the focus from the user's program.
+                unsafe {
+                    let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                    let none = WS_EX_NOACTIVATE.0 as isize;
+                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, if self.inline { style | none } else { style & !none });
+                    let _ =
+                        SetWindowPos(hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE);
+                    let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                }
+                return Ok(());
             }
-            return Ok(());
         }
         self.paint(gfx, theme, Input::default())
     }
@@ -510,6 +543,11 @@ impl PillWindow {
         self.focused
     }
 
+    /// Voice mode is currently shown by or on the pill.
+    pub fn in_voice(&self) -> bool {
+        self.voice.is_some()
+    }
+
     /// The window of the field when that is not the bar itself.
     pub fn field_id(&self) -> Option<isize> {
         self.hwnd_id().filter(|_| self.focused && !self.inline)
@@ -540,6 +578,9 @@ impl PillWindow {
     /// A click on the pill: takes the field if needed and puts the caret under the pointer,
     /// `x` DIPs from where the text starts.
     pub fn click(&mut self, gfx: &Gfx, theme: &Theme, anchor: Anchor, x: f32) {
+        if self.voice.is_some() {
+            return;
+        }
         if inline::focus(self.focused, FocusEvent::Click) == inline::Change::Take {
             self.take_focus(gfx, theme, anchor);
         }
@@ -691,8 +732,7 @@ impl PillWindow {
         if self.window.is_none() {
             self.window = Some(Window::new(gfx, theme, anchor.scale)?);
         }
-        let vertical = matches!(anchor.dock, Dock::Left | Dock::Right);
-        self.inline = inline::fits(vertical, anchor.pill.width() as f32 / anchor.scale);
+        self.inline = is_inline(anchor);
         let place = if self.inline { layout::place_inline } else { layout::place };
         let placement = place(anchor.pill, anchor.card, anchor.area, anchor.dock, anchor.scale);
         self.placement = Some(placement);
@@ -746,7 +786,7 @@ impl PillWindow {
 
     /// That window lies over the pill. An inline field's panel is beside the bar.
     pub fn hides_pill(&self) -> bool {
-        self.window.is_some() && (!self.inline || self.voice.is_some())
+        self.window.is_some() && !self.inline
     }
 
     /// Hides everything and frees the surfaces; the unsent draft stays.
@@ -1088,8 +1128,8 @@ impl PillWindow {
         };
         let mut actions = Vec::new();
 
-        // The field window: voice mode, or typing beside a bar too narrow for it.
-        let show_field = self.voice.is_some() || (self.focused && !self.inline);
+        // The field window: voice mode (when not inline), or typing beside a bar too narrow for it.
+        let show_field = (self.voice.is_some() || self.focused) && !self.inline;
         let field_input = local(placement.field);
         let events = window.field.session.step(&field_input);
         actions.extend(clicks(&events));
@@ -1293,6 +1333,9 @@ impl PillWindow {
         if let Some(text) = copied {
             copy(&text);
         }
+        if !show_field && height == 0.0 && !self.focused {
+            self.close();
+        }
         Ok(())
     }
 }
@@ -1324,5 +1367,99 @@ fn copy_text(text: &str, secret: bool) {
         if let Err(e) = super::clip::copy_text(text, secret) {
             warn!("pill copy: {e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const AREA: PxRect = PxRect::new(0, 0, 1920, 1080);
+
+    fn bar_anchor(dock: Dock, pill_w: i32) -> Anchor {
+        let card = match dock {
+            Dock::Bottom => PxRect::new(0, 1016, 1920, 1080),
+            Dock::Top => PxRect::new(0, 0, 1920, 64),
+            Dock::Left => PxRect::new(0, 0, 64, 1080),
+            Dock::Right => PxRect::new(1856, 0, 1920, 1080),
+        };
+        let pill = match dock {
+            Dock::Bottom | Dock::Top => PxRect::new(200, card.top + 10, 200 + pill_w, card.top + 54),
+            Dock::Left | Dock::Right => PxRect::new(card.left + 8, 200, card.left + 56, 236),
+        };
+        Anchor { pill, card, area: AREA, dock, scale: 1.0 }
+    }
+
+    #[test]
+    fn inline_voice_uses_no_field_window_while_vertical_narrow_and_floating_do() {
+        for dock in [Dock::Bottom, Dock::Top] {
+            let anchor = bar_anchor(dock, 236);
+            let idle = voice_window_plan(anchor, false);
+            assert!(idle.inline && !idle.need_window);
+            assert_eq!(idle.placement, layout::place_inline(anchor.pill, anchor.card, AREA, dock, 1.0));
+
+            let answered = voice_window_plan(anchor, true);
+            assert!(answered.inline && answered.need_window);
+            assert_eq!(answered.placement, idle.placement);
+        }
+
+        for anchor in [
+            bar_anchor(Dock::Left, 48),
+            bar_anchor(Dock::Right, 48),
+            bar_anchor(Dock::Bottom, 44),
+            Anchor {
+                pill: PxRect::new(830, 1032, 1090, 1068),
+                card: PxRect::new(830, 1032, 1090, 1068),
+                area: AREA,
+                dock: Dock::Bottom,
+                scale: 1.0,
+            },
+        ] {
+            let plan = voice_window_plan(anchor, false);
+            assert!(!plan.inline && plan.need_window, "{anchor:?}");
+            assert_eq!(plan.placement, layout::place(anchor.pill, anchor.card, AREA, anchor.dock, 1.0));
+        }
+    }
+
+    #[test]
+    fn inline_voice_lifecycle_hides_no_pill_and_keeps_click_off_field() {
+        if std::env::var_os("ECHO_TEST").is_none() {
+            return;
+        }
+        struct TempDir(std::path::PathBuf);
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = TempDir(std::env::temp_dir().join(format!("echo-pill-voice-{}", std::process::id())));
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let gfx = Gfx::new().expect("gfx");
+        let theme = Theme::dark();
+        let mut pill = PillWindow::new(&dir.0).unwrap();
+        let horizontal = bar_anchor(Dock::Bottom, 236);
+        let vertical = bar_anchor(Dock::Left, 48);
+
+        let listening = voice::View { phase: voice::Phase::Listening, level: 0.4, text: String::new() };
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(listening.clone()));
+        assert!(!pill.covers_pill() && !pill.hides_pill() && pill.in_voice());
+
+        pill.click(&gfx, &theme, horizontal, 10.0);
+        assert!(!pill.input_open() && pill.in_voice());
+
+        pill.voice_ask(1, "hi".into());
+        let thinking = voice::View { phase: voice::Phase::Thinking, level: 0.0, text: "hi".into() };
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(thinking));
+        assert!(pill.covers_pill() && !pill.hides_pill());
+
+        pill.dismiss_voice();
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(listening.clone()));
+        assert!(!pill.covers_pill() && !pill.hides_pill());
+
+        pill.set_voice(&gfx, &theme, Some(vertical), Some(listening));
+        assert!(pill.covers_pill() && pill.hides_pill());
+
+        pill.set_voice(&gfx, &theme, Some(vertical), None);
+        assert!(!pill.covers_pill() && !pill.hides_pill() && !pill.in_voice());
     }
 }

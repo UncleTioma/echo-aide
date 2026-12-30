@@ -881,3 +881,25 @@ fn an_old_voice_is_listed_for_its_owner_only() {
     assert!(std::fs::read_dir(&other).unwrap().next().is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn vc_runtime_notice_is_shown_in_voice_only_when_forced_or_missing() {
+    let mut page = SettingsPage::new(
+        Settings::default(),
+        None,
+        Box::new(Keys::default()),
+        Box::new(NoAutostart),
+        Context { stt_ready: true, piper_ready: true, local_model_ready: true, ..Context::default() },
+    );
+    page.show(Section::Voice);
+    let mut d = Driver::new(page);
+    assert!(!d.shown().contains("Microsoft Visual C++ library"));
+    assert!(!d.shown().contains("Get it from Microsoft"));
+
+    d.page.set_runtime_forced(true);
+    d.settle();
+    let shown = d.shown();
+    assert!(shown.contains("Microsoft Visual C++ library"), "{shown}");
+    assert!(shown.contains("nothing has to be restarted"), "{shown}");
+    assert!(d.session.frame().hits.iter().any(|h| h.name == "Get it from Microsoft"));
+}

@@ -20,6 +20,11 @@ pub fn waves(percent: u8) -> u8 {
     }
 }
 
+/// Whether the system volume is off: muted, or rounding to 0 percent.
+pub fn silent(level: f32, muted: bool) -> bool {
+    muted || percent(level) == 0
+}
+
 /// `(width, height)` of the filled part of a round-ended track of `size`, vertically centred in it.
 /// From 1% up it is never narrower than its own height, so both ends stay round; below that
 /// (only on the way to or from silence) it is a dot that shrinks to nothing.
@@ -46,6 +51,15 @@ mod tests {
     #[test]
     fn waves_follow_the_level() {
         assert_eq!([0, 1, 20, 49, 50, 64, 100].map(waves), [0, 1, 1, 1, 2, 2, 2]);
+    }
+
+    #[test]
+    fn silent_when_muted_or_rounds_to_zero() {
+        assert!(silent(0.0, false));
+        assert!(silent(0.004, false));
+        assert!(!silent(0.005, false));
+        assert!(!silent(0.01, false));
+        assert!(silent(0.5, true));
     }
 
     #[test]

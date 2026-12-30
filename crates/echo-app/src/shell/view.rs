@@ -83,6 +83,7 @@ pub enum Msg {
     AppDrag(Option<usize>),
     Unpin(usize),
     SetVolume(u8),
+    VolumeDragEnd,
     ToggleMute,
     Layout(u64),
     VolumeStep(i32),
@@ -300,6 +301,10 @@ fn drafting(data: &BarData) -> bool {
     data.ask.focused || data.ask.preedit.is_some() || !data.ask.text.is_empty()
 }
 
+fn voice_shown(state: &PillView) -> bool {
+    matches!(state, PillView::Listening { .. } | PillView::Thinking | PillView::Speaking | PillView::Error { .. })
+}
+
 /// The pill has something that a new copy does not cover.
 pub fn pill_taken(data: &BarData) -> bool {
     drafting(data) || echo_core::clip::card::gives_way(pill_state(&data.pill, data.now).kind())
@@ -309,8 +314,9 @@ pub(super) fn draw_pill(ui: &mut Ui<Msg>, r: Rect, data: &BarData, compact: bool
     let t = ui.theme().clone();
     let radius = r.h.min(r.w) / 2.0;
     let state = pill_state(&data.pill, data.now);
+    let voice = voice_shown(&state);
     // The compact pill has no field, so no draft to keep in sight.
-    let draft = !compact && drafting(data);
+    let draft = !compact && !voice && drafting(data);
     if let Some(card) = data.clip_card.as_ref().filter(|c| c.landed && data.clip.over.is_none() && !pill_taken(data)) {
         return super::clip::pill::draw(ui, r, card, compact);
     }
@@ -326,10 +332,10 @@ pub(super) fn draw_pill(ui: &mut Ui<Msg>, r: Rect, data: &BarData, compact: bool
     // The sparkle and the microphone lie on top of the field, so they are registered after it.
     let name = if news { pill_status(data) } else { tr("Echo").into() };
     let mut hovered = area(ui, "echo-pill", r, &name, Msg::Open(PanelKind::Echo));
-    let (mut on_mic, focused) = (false, data.ask.focused && !compact);
+    let (mut on_mic, focused) = (false, data.ask.focused && !compact && !voice);
     if !compact {
         // All of a notice but the microphone opens what it is about.
-        if !news {
+        if !news && !voice {
             hovered |= area(ui, "echo-mark", mark, tr("Open assistant"), Msg::OpenChat);
         }
         if let Some(sign) = sign {
@@ -358,7 +364,7 @@ pub(super) fn draw_pill(ui: &mut Ui<Msg>, r: Rect, data: &BarData, compact: bool
     };
     ui.stroke(r, radius, 1.0, border);
     // How much of the volume display covers the ordinary pill.
-    let shown = if draft { 0.0 } else { data.volume_motion.opacity(data.now) as f32 };
+    let shown = if draft || voice { 0.0 } else { data.volume_motion.opacity(data.now) as f32 };
     if shown < 1.0 {
         let under =
             if volume { pill_state(&PillInputs { volume: None, ..data.pill.clone() }, data.now) } else { state };
@@ -462,6 +468,9 @@ fn pill_field(ui: &mut Ui<Msg>, at: Rect, data: &BarData, state: PillView) {
     let ellipsis = TextOpts { align: TextAlign::Start, ellipsis: true };
     // One px past the field so a caret after the last character is not cut.
     ui.clip(Rect::new(at.x, at.y, at.w + 1.5, at.h), 0.0, |ui| {
+        if voice_shown(&state) {
+            return ui.draw_text(&pill_label(state), at, &style, t.text, ellipsis);
+        }
         if !ask.selection.is_empty() && ask.focused {
             let (a, b) = (width(ui, ask.selection.start), width(ui, ask.selection.end));
             ui.fill(Rect::new(origin + a, top, b - a, line_h), 2.0, t.selection);
@@ -885,5 +894,61 @@ mod tests {
                 Event::Click { action: Some(Msg::BarMenu(got)), button: Button::Left, .. } if *got == action
             )));
         }
+    }
+    #[test]
+    fn voice_on_the_pill_beats_draft_and_restores_it_afterwards() {
+        let mut data = super::super::render::sample_data();
+        data.layout.entries =
+            vec![echo_core::settings::BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() }];
+        data.ask = FieldView::of(&TextBox::from_text("weather"), false, true);
+        let texts = |ops: &[DrawOp]| -> Vec<String> {
+            ops.iter()
+                .filter_map(|op| match op {
+                    DrawOp::Text { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let pill_only = |data: &BarData| {
+            let mut canvas = RecordingCanvas::new();
+            let mut session = Session::new();
+            session.paint(
+                &mut canvas,
+                &Theme::dark(),
+                1.0,
+                &Input::default(),
+                &[],
+                Rect::new(0.0, 0.0, 236.0, 44.0),
+                |ui| {
+                    let r = ui.remaining();
+                    draw_pill(ui, r, data, false);
+                },
+            );
+            (session.frame().clone(), canvas.ops)
+        };
+
+        data.pill.listening = Some(0.6);
+        let (f, ops) = pill_only(&data);
+        assert_eq!(texts(&ops), vec![tr("Listening")]);
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::FillRRect { rect, .. } if rect.h == 2.0 && rect.w > 0.0)));
+        assert!(f.hits.iter().any(|h| h.action == Some(Msg::PillVoice)));
+        assert!(!f.hits.iter().any(|h| h.action == Some(Msg::OpenChat)));
+
+        data.pill.listening = None;
+        data.pill.thinking = true;
+        assert_eq!(texts(&pill_only(&data).1), vec![tr("Thinking")]);
+
+        data.pill.thinking = false;
+        data.pill.speaking = true;
+        assert_eq!(texts(&pill_only(&data).1), vec![tr("Speaking")]);
+
+        data.pill.speaking = false;
+        data.pill.error = Some("No mic".into());
+        let (_, ops) = pill_only(&data);
+        assert_eq!(texts(&ops), vec!["No mic"]);
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { opts, .. } if opts.ellipsis)));
+
+        data.pill.error = None;
+        assert_eq!(texts(&pill_only(&data).1), vec!["weather"]);
     }
 }

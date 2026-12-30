@@ -16,6 +16,7 @@ use echo_core::{
     pill::{pill_state, PillView},
     settings::{groupable, BarLayout},
     speedtest::face::WIDGET,
+    volume_look,
 };
 use echo_ui::{Color, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, Ui};
 
@@ -160,7 +161,7 @@ fn network_glyph(data: &BarData) -> char {
 }
 
 fn volume_glyph(data: &BarData) -> char {
-    if data.system.muted {
+    if volume_look::silent(data.system.volume.unwrap_or(0.0), data.system.muted) {
         '\u{E74F}'
     } else {
         '\u{E767}'
@@ -180,7 +181,12 @@ fn quick_status(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     if compact {
         return network(ui, r);
     }
-    let volume = if data.system.muted { Icon::VolumeOff } else { Icon::Volume };
+    let level = data.system.volume.unwrap_or(0.0);
+    let volume = if volume_look::silent(level, data.system.muted) {
+        Icon::VolumeOff
+    } else {
+        Icon::Speaker(volume_look::waves(volume_look::percent(level)))
+    };
     let battery = data.system.battery.map(|v| match data.system.charging {
         true => Icon::BatteryCharging,
         false => Icon::Battery(v),

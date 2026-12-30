@@ -68,5 +68,6 @@ pub mod update;
 pub mod voice;
 pub mod volume_keys;
 pub mod volume_look;
+pub mod volume_sound;
 pub mod widgets;
 pub mod workflows;

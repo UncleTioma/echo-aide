@@ -33,10 +33,21 @@ static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 pub enum SttError {
     Cancelled,
     Timeout,
+    RuntimeMissing,
     NotInstalled { engine: String, cli: String, model: String },
     Io(String),
     ProcessFailed { message: String, stderr: String },
     InvalidAudio(String),
+}
+
+#[cfg(windows)]
+fn runtime_missing_message() -> &'static str {
+    echo_platform::vc_runtime::message()
+}
+
+#[cfg(not(windows))]
+fn runtime_missing_message() -> &'static str {
+    echo_core::i18n::tr("The Microsoft Visual C++ library is missing. Get it in Settings > Voice")
 }
 
 impl fmt::Display for SttError {
@@ -44,6 +55,7 @@ impl fmt::Display for SttError {
         match self {
             Self::Cancelled => write!(f, "speech recognition cancelled"),
             Self::Timeout => write!(f, "speech recognition timed out"),
+            Self::RuntimeMissing => f.write_str(runtime_missing_message()),
             Self::NotInstalled { engine, cli, model } => {
                 write!(f, "speech recognition model {engine} is not installed: requires {cli} and {model}")
             }

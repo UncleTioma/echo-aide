@@ -4,6 +4,14 @@
 
 The short version of each **Echo Aide** release. Echo shows it when it offers an update. Versions before 0.51 are in the [changelog](CHANGELOG.md).
 
+## [0.51.3] - 2026-12-30
+
+- **You see when the sound is off.** At 0% the speaker is crossed out on the bar, in quick settings and on the pill, not only when muted.
+- **The volume slider has a sound.** Let it go and you hear the new level, as in Windows. It follows your Windows sound scheme.
+- **The pill keeps its size while Echo listens.** It no longer covers the widgets beside it.
+- **Echo installs itself every time.** A downloaded Echo opens the setup window when it is not installed, also when settings of an earlier Echo are still there. They stay as you left them.
+- **Speech on a clean Windows.** Speech recognition, voices and the local AI need the Microsoft Visual C++ library. Where it is missing, Echo says so, and **Settings > Voice** has a button to get it from Microsoft.
+
 ## [0.51.2] - 2026-12-30
 
 - **Echo starts on every PC.** Versions 0.51.0 and 0.51.1 did not start where the Microsoft Visual C++ library was missing ("VCRUNTIME140.dll was not found"). Echo now has it inside.

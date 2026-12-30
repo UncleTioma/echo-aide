@@ -143,6 +143,7 @@ impl SttEngine for ParakeetCliStt {
                 }
                 Err(SttError::Cancelled) => return Err(SttError::Cancelled),
                 Err(SttError::Timeout) => return Err(SttError::Timeout),
+                Err(SttError::RuntimeMissing) => return Err(SttError::RuntimeMissing),
                 Err(_) => {
                     if cancel.is_cancelled() {
                         return Err(SttError::Cancelled);
@@ -424,5 +425,26 @@ mod tests {
                 assert!(!file.exists(), "temp WAV not removed: {}", file.display());
             }
         }
+    }
+
+    #[test]
+    fn primed_runtime_missing_stops_without_fallback() {
+        struct RuntimeMissingRunner {
+            calls: AtomicUsize,
+        }
+        impl ProcessRunner for RuntimeMissingRunner {
+            fn run(&self, _spec: &ProcessSpec<'_>) -> Result<ProcessOutput, SttError> {
+                self.calls.fetch_add(1, Ordering::Relaxed);
+                Err(SttError::RuntimeMissing)
+            }
+        }
+
+        let primer = primer_test_signal(0.0, 1.0, 0.0);
+        let short = primer_test_signal(1.0, 1.0, 1.0);
+        let runner = Arc::new(RuntimeMissingRunner { calls: AtomicUsize::new(0) });
+        let stt = ParakeetCliStt::with_runner("parakeet-cli.exe", "model.bin", false, Some(primer), runner.clone());
+        let err = stt.transcribe(&short, &CancelToken::new()).unwrap_err();
+        assert_eq!(err, SttError::RuntimeMissing);
+        assert_eq!(runner.calls.load(Ordering::Relaxed), 1);
     }
 }

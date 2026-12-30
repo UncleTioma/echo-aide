@@ -1031,6 +1031,9 @@ impl Chat {
         if let Some(d) = self.view.settings.as_ref().and_then(|p| p.limit_wake()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));
         }
+        if let Some(d) = self.view.settings.as_ref().and_then(|p| p.runtime_wake()) {
+            wake = Some(wake.map_or(d, |w| w.min(d)));
+        }
         // The player position, only while something plays.
         if let Some(d) = self.view.recordings_page.as_ref().and_then(|p| p.wake()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));

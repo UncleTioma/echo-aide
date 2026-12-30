@@ -2018,3 +2018,9 @@ Newest version	Найновіша версія
 checked at {time}	перевірено о {time}
 checked on {date} at {time}	перевірено {date} о {time}
 Not checked yet	Ще не перевірено
+
+# Microsoft Visual C++ runtime notice
+The Microsoft Visual C++ library is missing. Get it in Settings > Voice	Бракує бібліотеки Microsoft Visual C++. Візьміть її в Налаштування > Голос
+Microsoft Visual C++ library	Бібліотека Microsoft Visual C++
+Speech recognition, voices and the local AI on this PC need it. After installing it nothing has to be restarted	Вона потрібна розпізнаванню мовлення, голосам і локальному ШІ на цьому ПК. Після встановлення нічого перезапускати не треба
+Get it from Microsoft	Завантажити з Microsoft

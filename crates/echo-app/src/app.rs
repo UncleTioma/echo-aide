@@ -157,6 +157,7 @@ struct App {
     /// The drawing caches go at the end of the next update that has nothing moving.
     trim_due: bool,
     last_workflow_notice: Option<String>,
+    volume_sound: echo_core::volume_sound::VolumeSound,
 }
 
 fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notification {
@@ -378,6 +379,7 @@ impl App {
             first_frame_logged: false,
             trim_due: false,
             last_workflow_notice: None,
+            volume_sound: Default::default(),
             popups: Default::default(),
             players: crate::shell::music_player::Players::new(dir, icon_px),
             tools: Default::default(),
@@ -413,7 +415,7 @@ impl App {
                     warn!("recordings: cleanup: {e}");
                 }
             }
-            if !settings.setup_completed {
+            if !settings.setup_completed || crate::setup::needs_install(try_mode) {
                 uiloop::post(Event::OpenDialog(Dialog::Wizard));
             } else if mode.surfaces().chat_at_start {
                 uiloop::post(Event::ChatShow { anchor: None, toggle: false });
@@ -1310,8 +1312,9 @@ impl App {
             return self.open_dialog(Dialog::Clipboard);
         }
         self.close_menus();
-        self.voice.cancel();
-        self.sync_voice();
+        if self.voice.active() || self.pill.as_ref().is_some_and(|p| p.in_voice()) {
+            return;
+        }
         let text_left = self.data.ask_at.get().0;
         match (&mut self.pill, self.screens.iter().find_map(Screen::pill_anchor)) {
             (Some(pill), Some(anchor)) => pill.click(&self.gfx, &self.theme, anchor, x as f32 - text_left),
@@ -1438,15 +1441,15 @@ impl App {
                 let value = self.data.system.volume.unwrap_or(0.0) + delta as f32 / 100.0;
                 self.set_volume(value);
             }
-            Msg::SetVolume(value) => {
-                // Moving the slider unmutes, as the old popup did.
-                if self.data.system.muted {
-                    self.set_mute(false);
+            Msg::SetVolume(value) => self.slide_volume(value, echo_core::volume_sound::SliderInput::Drag),
+            Msg::VolumeDragEnd => {
+                if self.volume_sound.release(self.sound_blocked()) {
+                    echo_voice::playback::play_volume_sound();
                 }
-                self.set_volume(f32::from(value) / 100.0);
             }
             Msg::ToggleMute => {
                 self.set_mute(!self.data.system.muted);
+                self.volume_sound.cancel();
                 self.scheduler.mark(PANEL);
             }
             Msg::Activate(group) => {
@@ -1929,7 +1932,12 @@ impl App {
             QuickMsg::Open(view) => self.data.quick.open(view),
             QuickMsg::Page(page) => self.data.quick.go_to(page),
             QuickMsg::Wheel { delta, y, at } => self.data.quick.wheel(delta, y, at),
-            QuickMsg::DragEnd => self.data.quick.dragging = false,
+            QuickMsg::DragEnd => {
+                self.data.quick.dragging = false;
+                if self.volume_sound.release(self.sound_blocked()) {
+                    echo_voice::playback::play_volume_sound();
+                }
+            }
             QuickMsg::Password(ssid) => self.data.quick.ask_password(ssid),
             QuickMsg::ShowPassword => self.data.quick.show_password ^= true,
             QuickMsg::Join => {
@@ -1940,7 +1948,20 @@ impl App {
             QuickMsg::Drag(name, value) => {
                 (self.data.quick.focus, self.data.quick.dragging) = (Some(name.clone()), true);
                 if let Some(msg) = crate::shell::quick_view::slider_msg(&self.data.quick.state, &name, value) {
-                    self.action(index, msg);
+                    match msg {
+                        Msg::SetVolume(v) => self.slide_volume(v, echo_core::volume_sound::SliderInput::Drag),
+                        other => {
+                            self.volume_sound.changed(
+                                echo_core::volume_sound::SliderControl::Other,
+                                echo_core::volume_sound::SliderInput::Drag,
+                                None,
+                                None,
+                                false,
+                                self.started.elapsed(),
+                            );
+                            self.action(index, other);
+                        }
+                    }
                 }
             }
             QuickMsg::Settings(uri) => {
@@ -2059,7 +2080,10 @@ impl App {
         } else if key == echo_ui::Key::Escape && q.view != View::Password {
             self.screens[index].close_panel();
         } else if let Some(msg) = q.key(press, self.data.system.volume.map(|v| v * 100.0)) {
-            self.action(index, msg);
+            match msg {
+                Msg::SetVolume(v) => self.slide_volume(v, echo_core::volume_sound::SliderInput::Key),
+                other => self.action(index, other),
+            }
         }
         self.scheduler.mark(PANEL);
     }
@@ -2086,6 +2110,28 @@ impl App {
             }
         }
         self.scheduler.mark(PANEL);
+    }
+
+    fn sound_blocked(&self) -> bool {
+        self.voice.listening() || self.actions.recording_activity().is_active()
+    }
+
+    fn slide_volume(&mut self, value: u8, input: echo_core::volume_sound::SliderInput) {
+        let before = self.data.system.volume.map(|v| (v, self.data.system.muted));
+        // Moving the slider unmutes, as the old popup did.
+        if self.data.system.muted {
+            self.set_mute(false);
+        }
+        self.set_volume(f32::from(value) / 100.0);
+        let after = self.data.system.volume.map(|v| (v, self.data.system.muted));
+        self.volume_sound.changed(
+            echo_core::volume_sound::SliderControl::Volume,
+            input,
+            before,
+            after,
+            self.sound_blocked(),
+            self.started.elapsed(),
+        );
     }
 
     fn set_volume(&mut self, value: f32) {
@@ -2292,6 +2338,7 @@ impl Handler for App {
             }
             // Something else took the pointer: the button's release will not come.
             Event::CaptureLost => {
+                self.volume_sound.cancel_drag();
                 if self.screens.iter_mut().fold(false, |hit, s| s.cancel_drag() | hit) {
                     self.scheduler.mark(DATA | LAYOUT);
                 }
@@ -2720,6 +2767,10 @@ impl Handler for App {
         if self.data.volume_motion.tick(self.data.now, shown, self.data.system.volume, reduced) {
             self.scheduler.mark(DATA);
         }
+        let current_volume = self.data.system.volume.map(|v| (v, self.data.system.muted));
+        if self.volume_sound.poll(self.data.now, self.sound_blocked(), current_volume) {
+            echo_voice::playback::play_volume_sound();
+        }
         self.run_timers();
         if self.actions.settle_music(&mut self.data.actions, &mut self.data.images, Instant::now()) {
             self.sync_media_window();
@@ -2852,6 +2903,10 @@ impl Handler for App {
         // Frames only while the volume glides or fades.
         if self.data.volume_motion.moving() && self.screens.iter().any(Screen::shows_clock) {
             let d = Duration::from_millis(16);
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
+        if let Some(d) = self.volume_sound.next_wake(self.data.now) {
+            let d = d + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         if self.spinner_parts() != Topics::NONE {

@@ -119,6 +119,9 @@ mod win {
             if !cfg.model.is_file() {
                 return Err(TtsError::VoiceMissing(cfg.model));
             }
+            if echo_platform::vc_runtime::missing_for(&cfg.exe) {
+                return Err(TtsError::RuntimeMissing);
+            }
             let job = Job::new().map_err(|e| TtsError::Synthesis(e.to_string()))?;
             Ok(Self { cfg, sidecar: Sidecar { job, gate: Mutex::new(()) } })
         }
@@ -190,6 +193,23 @@ mod win {
             let Err(err) = PiperSynth::new(cfg) else { panic!("must fail") };
             assert!(matches!(err, TtsError::PiperMissing(_)), "{err}");
             assert!(err.to_string().contains(r"Z:\nowhere\piper.exe"));
+        }
+
+        #[test]
+        fn fake_exe_with_vc_dlls_constructs_when_model_exists() {
+            let dir = std::env::temp_dir().join(format!("echo-piper-new-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let exe = dir.join("piper.exe");
+            let model = dir.join("voice.onnx");
+            std::fs::write(&exe, b"").unwrap();
+            std::fs::write(&model, b"").unwrap();
+            for dll in ["MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll"] {
+                std::fs::write(dir.join(dll), b"").unwrap();
+            }
+            let cfg = PiperConfig::new(exe, model, 1.0);
+            assert!(PiperSynth::new(cfg).is_ok());
+            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }

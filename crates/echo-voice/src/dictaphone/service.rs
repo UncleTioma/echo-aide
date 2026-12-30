@@ -14,12 +14,12 @@ use crate::recorder::{
     CaptureSource, EmitFn, LiveItem, LiveState, Meta, NotifyFn, NowFn, RecorderConfig, RecorderError, RecorderEvent,
     RecorderService, RecordingActivity, Segment, Segmenter, SourceFactory, StartOptions, Status, Timestamp, Track,
 };
-use crate::stt::{BatchTranscriber, CancelToken};
+use crate::stt::{BatchTranscriber, CancelToken, SttError};
 
 use super::library::{
     import_recordings, list_recent_recordings, summarize_recording, ImportReport, RecentRecording, RecordingEntry,
 };
-use super::transcribe::{recognize_items, transcribe_recording, TranscribeCallbacks};
+use super::transcribe::{recognize_items, transcribe_recording, TranscribeCallbacks, TranscribeError};
 
 pub(crate) const LIVE_QUEUE_CAP: usize = 32;
 const LIVE_LAG_LIMIT_MS: i64 = 60_000;
@@ -813,10 +813,10 @@ fn enqueue_job(inner: &Arc<DictaphoneInner>, meta: Meta) {
         );
         if let Err(err) = res {
             if !i2.jobs_cancel.is_cancelled() {
-                let err_str = err.to_string();
+                let err_msg = format_transcription_error(&err);
                 if let Ok(failed) = i2.service.mutate(&job_id, |m| {
                     m.status = Status::Failed;
-                    m.error = tr_args("Transcription failed: {err}", &[("err", &err_str)]);
+                    m.error = err_msg.clone();
                     Ok(())
                 }) {
                     if let Some(cb) = &cfg.recorder.update_chat {
@@ -838,5 +838,27 @@ fn enqueue_job(inner: &Arc<DictaphoneInner>, meta: Meta) {
         let mut jobs = inner.jobs.lock().unwrap_or_else(|e| e.into_inner());
         jobs.active.remove(&id);
         jobs.finals.remove(&id);
+    }
+}
+
+fn format_transcription_error(err: &TranscribeError) -> String {
+    let err_str = err.to_string();
+    match err {
+        TranscribeError::Stt(SttError::RuntimeMissing) => err_str,
+        _ => tr_args("Transcription failed: {err}", &[("err", &err_str)]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_missing_error_is_not_wrapped() {
+        let rt = TranscribeError::Stt(SttError::RuntimeMissing);
+        assert_eq!(format_transcription_error(&rt), SttError::RuntimeMissing.to_string());
+        let other = TranscribeError::Stt(SttError::Timeout);
+        assert_ne!(format_transcription_error(&other), SttError::Timeout.to_string());
+        assert!(format_transcription_error(&other).contains(&SttError::Timeout.to_string()));
     }
 }

@@ -73,15 +73,23 @@ fn slot(cell: &Mutex<Option<PathBuf>>) -> std::sync::MutexGuard<'_, Option<PathB
     cell.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether this copy is not installed yet and nothing is in the install folder.
+pub fn needs_install(try_mode: bool) -> bool {
+    !try_mode && std::env::current_exe().is_ok_and(|exe| first_install::missing(&exe))
+}
+
 /// Installs the running program for the wizard.
 pub struct FirstInstall {
     first: bool,
 }
 
 /// `None` when this copy must not be installed, see [`first_install::allowed`].
-pub fn installer(try_mode: bool, first: bool) -> Option<FirstInstall> {
+pub fn installer(try_mode: bool, setup_completed: bool) -> Option<FirstInstall> {
     let exe = std::env::current_exe().ok()?;
-    (!try_mode && first_install::allowed(&exe)).then_some(FirstInstall { first })
+    if try_mode || !first_install::allowed(&exe) {
+        return None;
+    }
+    Some(FirstInstall { first: !setup_completed || first_install::missing(&exe) })
 }
 
 impl Installer for FirstInstall {
