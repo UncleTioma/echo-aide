@@ -23,8 +23,12 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+### Added
+
 - **Your calendar under the clock.** The clock's calendar shows your events from Google Calendar or any calendar with an iCal link, read-only. The link is kept in Windows Credential Manager.
 - **Adding events from the clock.** Press `+` in the calendar to fill in an event and open it in Google Calendar, Outlook, or as an `.ics` file to save.
+- **Install with Scoop.** This repository is now a Scoop bucket.
+- The properties of the program file now show its name and version.
 
 ## [0.52.0] - 2026-12-30
 

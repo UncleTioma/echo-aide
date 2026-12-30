@@ -29,6 +29,13 @@ You need Windows 11, 64-bit.
 
 Echo looks for new versions by itself and installs one only when you press **Update now**.
 
+With [Scoop](https://scoop.sh), which runs the same `--install` for you:
+
+```powershell
+scoop bucket add echo-aide https://github.com/UncleTioma/echo-aide
+scoop install echo-aide
+```
+
 ## First five minutes
 
 1. **Press `Alt+Space`** and type `145 * 12 / 4`, the name of an app, or a question. The same field does all three.
@@ -146,6 +153,17 @@ Echo has no server of its own that collects anything.
 **How do I remove it?** Windows Settings > Apps > Installed apps > Echo Aide, or **Settings > About** in Echo.
 
 **Something does not work?** Look at the [last part of the guide](docs/guide.md#when-something-does-not-work), then open an [issue](https://github.com/UncleTioma/echo-aide/issues).
+
+## Code signing policy
+
+Releases are not signed yet; this is the policy they will be signed under.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [UncleTioma](https://github.com/UncleTioma). Changes from anyone else are reviewed before they are merged.
+- Approvers: [UncleTioma](https://github.com/UncleTioma). Every signing request is approved by hand.
+- Only what GitHub Actions builds from this repository is signed.
+- Privacy policy: see [Privacy](#privacy). Echo also looks for new versions on GitHub by itself; you can switch that off in **Settings > About**.
 
 ## Development
 

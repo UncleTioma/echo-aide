@@ -86,5 +86,7 @@ jobs:
             echo "::error::A release for $TAG exists already. Delete the draft first."
             exit 1
           fi
+          # SignPath asks for this name on the download page too.
+          printf '\n\n[Code signing policy](https://github.com/%s#code-signing-policy)\n' "$GH_REPO" >> notes.md
           gh release create "$TAG" --draft --verify-tag --title "Echo ${TAG#v}" --notes-file notes.md \
             "echo-aide_$TAG.exe" latest.json SHA256SUMS

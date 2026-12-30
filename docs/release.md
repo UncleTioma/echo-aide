@@ -37,6 +37,8 @@
 6. На GitHub (вкладка Actions) збирається програма. Наприкінці в Releases з'являється чернетка з трьома файлами: `echo-aide_v0.52.0.exe`, `latest.json`, `SHA256SUMS`.
 7. Відкрийте чернетку, завантажте програму, перевірте. Натисніть Edit, залиште позначку «Set as the latest release» і натисніть Publish release. Те саме командою: `gh release edit v0.52.0 --draft=false --latest`.
 
+8. Після публікації оновіть версію й SHA-256 (з `SHA256SUMS`) у `bucket/echo-aide.json` та `packaging/winget/*.yaml`. Для winget перевірте `winget validate --manifest packaging/winget` і подайте ці три файли запитом у `microsoft/winget-pkgs`, тека `manifests/u/UncleTioma/EchoAide/<версія>`.
+
 До кроку 7 користувачі нічого не отримують.
 
 Якщо збірка на GitHub не вдалася через тимчасову помилку, запустіть її ще раз кнопкою Re-run. Якщо потрібна зміна в коді, приберіть тег (`git push origin :refs/tags/v0.52.0` і `git tag -d v0.52.0`), а після виправлення почніть з кроку 4. Тег опублікованої версії не чіпайте.

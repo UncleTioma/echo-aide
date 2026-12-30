@@ -29,6 +29,13 @@
 
 Нові версії Ехо шукає саме, а встановлює, лише коли ви натиснете **Оновити зараз**.
 
+Через [Scoop](https://scoop.sh), який сам виконає той самий `--install`:
+
+```powershell
+scoop bucket add echo-aide https://github.com/UncleTioma/echo-aide
+scoop install echo-aide
+```
+
 ## Перші п'ять хвилин
 
 1. **Натисніть `Alt+Space`** і введіть `145 * 12 / 4`, назву програми або запитання. Для всього цього те саме поле.
@@ -146,6 +153,17 @@
 **Як видалити?** Параметри Windows > Програми > Установлені програми > Echo Aide, або **Налаштування > Про програму** в самому Ехо.
 
 **Щось не працює?** Подивіться [останній розділ інструкції](docs/guide.uk.md#коли-щось-не-працює), а тоді створіть [issue](https://github.com/UncleTioma/echo-aide/issues).
+
+## Code signing policy
+
+Релізи ще не підписані; це правила, за якими їх підписуватимуть.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Автори коду й рецензенти: [UncleTioma](https://github.com/UncleTioma). Чужі зміни переглядаються перед злиттям.
+- Хто затверджує підпис: [UncleTioma](https://github.com/UncleTioma). Кожен запит на підпис затверджується вручну.
+- Підписується лише те, що GitHub Actions збирає з цього репозиторію.
+- Політика приватності: розділ [Приватність](#приватність). Крім того, Ехо саме перевіряє на GitHub, чи є нова версія; це можна вимкнути в **Налаштування > Про програму**.
 
 ## Для розробників
 
