@@ -46,8 +46,14 @@ jobs:
         shell: pwsh
         run: |
           $exe = Get-Item target/release/echo-aide.exe
-          $text = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes($exe.FullName))
-          if ($text -match '(?i)(vcruntime|msvcp)140[_\d]*\.dll') { throw "$($exe.Name) needs $($Matches[0])" }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin.exe not found" }
+          # The imports, not any text: Echo itself names these files to tell when they are missing.
+          $dlls = (& $dumpbin /nologo /dependents $exe.FullName) -match '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Trim() }
+          if ($LASTEXITCODE -ne 0 -or $dlls -notcontains 'KERNEL32.dll') { throw "Cannot read the imports of $($exe.Name)" }
+          $crt = $dlls -match '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt)'
+          if ($crt) { throw "$($exe.Name) needs $($crt -join ', ')" }
       - name: echo-aide.exe size (max 20 MB)
         shell: pwsh
         run: |
