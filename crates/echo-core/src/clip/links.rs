@@ -14,8 +14,21 @@ fn starts(text: &str, prefix: &str) -> bool {
 fn ends_address(c: char) -> bool {
     c.is_whitespace()
         || c.is_control()
-        || matches!(c, '<' | '>' | '"' | '`' | '|' | '\\' | '^' | '«' | '»' | '“' | '”' | '„')
+        || matches!(c, '<' | '>' | '"' | '`' | '\\' | '^' | '«' | '»' | '“' | '”' | '„')
         || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
+/// Where an address stops; `|` belongs to it only after `?` or `#`, so tables still split.
+fn address_end(text: &str) -> usize {
+    let mut query = false;
+    for (i, c) in text.char_indices() {
+        if matches!(c, '?' | '#') {
+            query = true;
+        } else if ends_address(c) || (c == '|' && !query) {
+            return i;
+        }
+    }
+    text.len()
 }
 
 /// Leaves out the punctuation of the sentence around the address.
@@ -31,7 +44,9 @@ fn trimmed(address: &str) -> &str {
                 true
             }
             Some(_) => false,
-            None => matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '’' | '‘' | '…' | '。' | '，' | '、'),
+            None => {
+                matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '|' | '\'' | '’' | '‘' | '…' | '。' | '，' | '、')
+            }
         };
         if !drop {
             break;
@@ -53,7 +68,7 @@ fn web_or_mailto(text: &str) -> Option<Result<usize, usize>> {
     if !www && scheme.is_none() {
         return None;
     }
-    let end = text.char_indices().find(|(_, c)| ends_address(*c)).map_or(text.len(), |(i, _)| i);
+    let end = address_end(text);
     let address = trimmed(&text[..end]);
     let rest = address.get(scheme.unwrap_or(4)..).unwrap_or_default();
     let named = rest.starts_with(|c: char| c.is_alphanumeric() || c == '[');
@@ -127,7 +142,7 @@ pub fn target(link: &str) -> String {
 
 /// Files, scripts and the addresses of other programs are never opened from a text.
 pub fn openable(address: &str) -> bool {
-    SCHEMES.iter().any(|s| starts(address, s)) && !address.contains(ends_address)
+    SCHEMES.iter().any(|s| starts(address, s)) && address_end(address) == address.len()
 }
 
 #[cfg(test)]
@@ -157,6 +172,13 @@ mod tests {
             ("e-mail:me@a.com", "me@a.com"),
             ("https://medium.com/@me/a", "https://medium.com/@me/a"),
             ("https://a.com/😀/b\u{202e}moc.live", "https://a.com/😀/b"),
+            (
+                "https://www.example.com/a.html?utm_campaign=1-[x]-[%D0%9C]&utm_content=cid|23400416115&gad_source=1&gclid=Cj-W_B",
+                "https://www.example.com/a.html?utm_campaign=1-[x]-[%D0%9C]&utm_content=cid|23400416115&gad_source=1&gclid=Cj-W_B",
+            ),
+            ("https://a.com|text", "https://a.com"),
+            ("https://a.com/x#a|b", "https://a.com/x#a|b"),
+            ("https://a.com/x?a=1|", "https://a.com/x?a=1"),
         ] {
             assert_eq!(links(text), [link], "{text}");
         }
@@ -194,8 +216,21 @@ mod tests {
         assert_eq!(target("www.a.com"), "https://www.a.com");
         assert_eq!(target("me@a.com"), "mailto:me@a.com");
         assert_eq!(target("HTTPS://a.com/ї"), "HTTPS://a.com/ї");
-        for bad in ["file:///c:/x.exe", "javascript:alert(1)", "calc.exe", "ms-settings:", "https://a.com\" --flag", ""]
-        {
+        assert!(openable(
+            "https://www.example.com/a.html?utm_campaign=1-[x]-[%D0%9C]&utm_content=cid|23400416115&gad_source=1&gclid=Cj-W_B"
+        ));
+        for bad in [
+            "file:///c:/x.exe",
+            "javascript:alert(1)",
+            "calc.exe",
+            "ms-settings:",
+            "https://a.com\" --flag",
+            "https://a.com/a b",
+            "https://a.com/a\x00",
+            "https://a.com/\u{202e}b",
+            "https://a.com|text",
+            "",
+        ] {
             assert!(!openable(bad), "{bad}");
         }
         let text = "www.a.com me@b.com http://c.com mailto:x@y.z";

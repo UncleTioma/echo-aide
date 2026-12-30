@@ -32,6 +32,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ### Fixed
 
+- Clipboard: long links with `|` in their parameters (advertising links) are no longer cut off in the middle.
 - The text cursor no longer drifts from the typed text in search and other fields.
 - Fields in the timer, calculator, weather and player popups now show the text cursor when empty, and clicking inside them moves it there.
 
