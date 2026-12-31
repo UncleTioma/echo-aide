@@ -2162,3 +2162,7 @@ File search	Пошук файлів
 IP calc	IP-кальк.
 Timer 5 min	Таймер 5 хв
 Timer: {time} remaining	Таймер: залишилось {time}
+Choose	Обрати
+Main pair	Основна пара
+Extra pair 1	Додаткова пара 1
+Extra pair 2	Додаткова пара 2

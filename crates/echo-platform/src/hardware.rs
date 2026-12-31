@@ -76,3 +76,37 @@ pub fn disks() -> Vec<(String, u64, u64)> {
     }
     out
 }
+
+/// One startup baseline; later reads happen only for a visible consumer.
+fn meter() -> &'static std::sync::Mutex<CpuMeter> {
+    static METER: std::sync::OnceLock<std::sync::Mutex<CpuMeter>> = std::sync::OnceLock::new();
+    METER.get_or_init(|| std::sync::Mutex::new(CpuMeter { times: times(), last: 0.0 }))
+}
+struct CpuMeter {
+    times: Option<(u64, u64)>,
+    last: f64,
+}
+pub fn baseline() {
+    let _ = meter();
+}
+
+/// No sleep: CPU uses cumulative counters and retains its last valid value.
+pub fn immediate() -> Sample {
+    let cpu = {
+        let mut meter = meter().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(now) = times() {
+            if let Some(before) = meter.times {
+                meter.last = echo_core::hub::cpu_percent(before, now).unwrap_or(meter.last);
+            }
+            meter.times = Some(now);
+        }
+        meter.last
+    };
+    let (used, total) = memory().unwrap_or_default();
+    Sample {
+        cpu,
+        ram_used_gb: used as f64 / GB,
+        ram_total_gb: total as f64 / GB,
+        disks: disks().into_iter().map(|(n, u, t)| (n, u as f64 / GB, t as f64 / GB)).collect(),
+    }
+}

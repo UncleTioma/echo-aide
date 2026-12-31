@@ -13,8 +13,8 @@ fn all_79_go_fields_are_accounted_for() {
     let actual = serde_json::to_value(&imported.settings).unwrap();
     // Rust settings: Spotlight placement, microphone id, airplane memory, widget extras, pill volume, Claude Code model,
     // the anonymize switch of the recordings, clipboard history (5), shelf (1), the wanted speech download and the explanation of the ChatGPT plan.
-    // Hub name and card layout are Rust-only settings; Go imports keep their defaults.
-    assert_eq!(actual.as_object().unwrap().len(), 96);
+    // Hub layout, rate selections and the explicit map location are Rust-only settings; Go imports keep their defaults.
+    assert_eq!(actual.as_object().unwrap().len(), 98);
     assert_eq!(actual["hub_name"], "");
     assert_eq!(actual["hub_cards_8a"], json!(Settings::default().hub_cards_8a));
     assert_eq!(actual["spotlight_compact"], false);

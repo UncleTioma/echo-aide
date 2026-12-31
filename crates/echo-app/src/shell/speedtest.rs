@@ -503,6 +503,11 @@ mod tests {
 
     #[test]
     fn the_last_results_are_read_once_after_a_restart() {
+        let mut layout = echo_core::settings::BarLayout::default();
+        layout.entries.clear();
+        assert!(!crate::shell::popups::SpeedCard::needs_history(&layout, false));
+        assert!(crate::shell::popups::SpeedCard::needs_history(&layout, true), "the hub alone must load history");
+
         let dir = dir("widget-restart");
         let first = Arc::new(SpeedTest::new(plain, Box::new(|_, _| good())));
         first.start(&dir, false, false);

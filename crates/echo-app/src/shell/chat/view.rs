@@ -68,6 +68,7 @@ pub enum Msg {
     OpenWidget(&'static str),
     Prompt(String),
     HubCustomize,
+    HubChooseRates,
     HubEdit(echo_core::hub::Edit),
     HubOpen(&'static str),
     RemoveAttachment(usize),

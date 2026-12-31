@@ -322,6 +322,8 @@ pub struct SkyData {
     #[serde(default)]
     pub utc_offset_seconds: Option<i32>,
     pub latitude: Option<f64>,
+    #[serde(default)]
+    pub longitude: Option<f64>,
     pub sunrise: String,
     pub sunset: String,
     pub code: Option<i32>,
@@ -488,5 +490,137 @@ mod tests {
         assert_eq!(crate::settings::parse(&crate::settings::to_json(&settings)).0, settings);
         assert!(crate::settings::parse(r#"{"hub_cards_8a":[]}"#).0.hub_cards_8a.is_empty());
         assert_eq!(crate::settings::parse(r#"{"hub_cards_8a":[false]}"#).0.hub_cards_8a, defaults());
+    }
+}
+
+/// CPU counters include idle in total; unchanged or reset counters have no new reading.
+pub fn cpu_percent(before: (u64, u64), now: (u64, u64)) -> Option<f64> {
+    let total = now.1.checked_sub(before.1).filter(|t| *t > 0)?;
+    let idle = now.0.checked_sub(before.0)?;
+    Some(100.0 * (1.0 - idle as f64 / total as f64).clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod data_tests {
+    #[test]
+    fn cpu_uses_startup_baseline_without_waiting() {
+        assert_eq!(super::cpu_percent((100, 200), (120, 300)), Some(80.0));
+        assert_eq!(super::cpu_percent((100, 200), (100, 200)), None);
+        assert_eq!(super::cpu_percent((100, 200), (10, 20)), None);
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RatesChoice {
+    /// Empty keeps the existing currency-widget default.
+    pub symbols: Vec<String>,
+    pub base: String,
+}
+impl RatesChoice {
+    pub fn selection(&self, main: &str, base: &str) -> Vec<String> {
+        if !self.symbols.is_empty() {
+            return self.symbols.clone();
+        }
+        let mut values = Vec::new();
+        for code in [main, "USD", "EUR", "PLN", "GBP", "CHF"] {
+            if code != base && !values.iter().any(|c| c == code) {
+                values.push(code.to_owned());
+            }
+            if values.len() == 3 {
+                break;
+            }
+        }
+        values
+    }
+    pub fn normalize(&mut self) {
+        let valid = |s: &str| (2..=12).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric());
+        self.base = self.base.trim().to_ascii_uppercase();
+        if !valid(&self.base) {
+            self.base.clear();
+        }
+        self.symbols =
+            self.symbols.iter().map(|s| s.trim().to_ascii_uppercase()).filter(|s| valid(s)).take(3).collect();
+        self.symbols.dedup();
+    }
+}
+
+/// An explicit map location wins over weather; no city means an actionable empty card.
+pub fn map_city<'a>(own: &'a str, weather: &'a str) -> &'a str {
+    if own.trim().is_empty() {
+        weather.trim()
+    } else {
+        own.trim()
+    }
+}
+
+#[cfg(test)]
+mod choice_tests {
+    use super::*;
+    #[test]
+    fn selections_survive_restart_and_default_remains_compatible() {
+        let (s, warnings) =
+            crate::settings::parse(r#"{"hub_rates":{"symbols":["btc","EUR","SOL","GBP"],"base":"uah"}}"#);
+        assert!(warnings.is_empty());
+        assert_eq!(s.hub_rates.symbols, ["BTC", "EUR", "SOL"]);
+        assert_eq!(s.hub_rates.base, "UAH");
+        assert_eq!(crate::settings::parse(&crate::settings::to_json(&s)).0, s);
+        assert_eq!(crate::settings::Settings::default().hub_rates, RatesChoice::default());
+    }
+    #[test]
+    fn map_follows_weather_unless_it_has_its_own_city() {
+        assert_eq!(map_city("", " Lviv "), "Lviv");
+        assert_eq!(map_city(" Odesa ", "Lviv"), "Odesa");
+        assert_eq!(map_city("", ""), "");
+    }
+}
+
+/// Share the existing quota labels and use percentages; never create sample readings.
+pub fn limits_rows(quotas: &[crate::quota_view::Quota; 3]) -> Vec<(String, String)> {
+    quotas
+        .iter()
+        .enumerate()
+        .filter(|(_, q)| q.available)
+        .flat_map(|(i, q)| {
+            q.windows.iter().enumerate().map(move |(j, w)| {
+                (
+                    format!("{} - {}", crate::quota_view::NAMES[i], crate::quota_view::window_label(i, w, j)),
+                    format!("{}%", crate::quota_view::used_percent(w.used())),
+                )
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod limits_tests {
+    use super::*;
+    #[test]
+    fn cached_limits_are_not_gated_by_bar_placement_and_missing_limits_have_a_reason() {
+        use crate::quota_view::{Quota, Window};
+        let mut quotas: [Quota; 3] = Default::default();
+        assert!(limits_rows(&quotas).is_empty());
+        assert!(!crate::quota_view::reason(0, &quotas[0]).is_empty());
+        quotas[1] = Quota {
+            available: true,
+            windows: vec![Window { id: "primary".into(), remaining: 62.0, ..Window::default() }],
+            ..Quota::default()
+        };
+        let rows = limits_rows(&quotas);
+        assert!(rows[0].0.contains("ChatGPT"));
+        assert_eq!(rows[0].1, "38%");
+    }
+    #[test]
+    fn explicit_map_location_survives_restart() {
+        let s = crate::settings::Settings {
+            map_location: Some(crate::widgets::map::MapLocation {
+                lat: 46.48,
+                lon: 30.72,
+                display_name: "Odesa".into(),
+            }),
+            ..Default::default()
+        };
+        let restored = crate::settings::parse(&crate::settings::to_json(&s)).0;
+        assert_eq!(restored.map_location, s.map_location);
     }
 }

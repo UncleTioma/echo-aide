@@ -721,3 +721,7 @@ pub(crate) fn file_index(dir: &std::path::Path) -> echo_platform::scan::files::F
         Vec::new(),
     )
 }
+
+#[path = "hub_data.rs"]
+mod hub_data;
+pub(crate) use hub_data::{hub_cached, hub_rates};

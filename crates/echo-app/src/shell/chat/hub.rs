@@ -19,6 +19,8 @@ mod art;
 mod drag;
 #[path = "hub_layout.rs"]
 mod layout;
+#[path = "hub_rates_choice.rs"]
+mod rates_choice;
 pub(super) use drag::Layer;
 use layout::palette;
 
@@ -49,6 +51,11 @@ pub struct Content {
 
 pub struct State {
     pub cards: Vec<Card>,
+    pub rates_choice: hub::RatesChoice,
+    pub rates_rx: Option<Receiver<(Settings, echo_core::widgets::Rates)>>,
+    pub rates_choosing: bool,
+    pub pending_rates: Option<hub::RatesChoice>,
+    pub rate_select: [echo_ui::SelectState; 4],
     pub(super) drag: Option<drag::Held>,
     pub(super) hits: HashMap<echo_ui::WidgetId, (String, Rect)>,
     pub(super) layers: Vec<Layer>,
@@ -68,6 +75,7 @@ pub struct State {
     pub max_scroll: f32,
     pub viewport: Rect,
     pub due: Option<Instant>,
+    pub system_due: Option<Instant>,
     pub open: Option<&'static str>,
     pub external: HashMap<&'static str, Content>,
     pub tools: Vec<&'static str>,
@@ -76,6 +84,11 @@ impl Default for State {
     fn default() -> Self {
         Self {
             cards: hub::defaults(),
+            rates_choice: hub::RatesChoice::default(),
+            rates_rx: None,
+            rates_choosing: false,
+            pending_rates: None,
+            rate_select: Default::default(),
             drag: None,
             hits: HashMap::new(),
             layers: Vec::new(),
@@ -95,6 +108,7 @@ impl Default for State {
             max_scroll: 0.0,
             viewport: Rect::default(),
             due: None,
+            system_due: None,
             open: None,
             external: HashMap::new(),
             tools: hub::TOOLS.to_vec(),
@@ -103,6 +117,13 @@ impl Default for State {
 }
 impl State {
     pub fn configure(&mut self, settings: &Settings) {
+        if self.cards != settings.hub_cards_8a {
+            self.due = None;
+        }
+        if self.rates_choice != settings.hub_rates {
+            self.due = None;
+        }
+        self.rates_choice = settings.hub_rates.clone();
         if self.cards != settings.hub_cards_8a {
             self.cancel_drag();
             self.cards = settings.hub_cards_8a.clone();
@@ -194,6 +215,17 @@ fn content(widget: Option<&Widget>, now: i64) -> Content {
         return Content::default();
     }
     if let Widget::Currency { state: Load::Ready(rates), .. } = widget {
+        if rates.amount == 1.0 && rates.headline.is_empty() {
+            return Content {
+                big: rates
+                    .items
+                    .iter()
+                    .find(|r| r.code == rates.from)
+                    .map_or_else(|| "—".into(), |r| echo_core::widgets::format_money(r.rate)),
+                note: format!("{} → {} · {}", rates.from, rates.to, rates.note),
+                rows: rates.rows.iter().skip(1).cloned().collect(),
+            };
+        }
         if let Some(rate) = rates.items.iter().find(|r| r.code.eq_ignore_ascii_case(&rates.from)) {
             return Content {
                 big: echo_core::widgets::format_money(rate.rate),
@@ -318,6 +350,7 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
                 sky: hub::SkyData {
                     utc_offset_seconds: Some(0),
                     latitude: Some(51.45),
+                    longitude: Some(-0.12),
                     sunrise: "2026-12-26T08:15".into(),
                     sunset: "2026-12-26T16:05".into(),
                     code: Some(2),
