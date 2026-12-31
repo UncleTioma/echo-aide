@@ -341,6 +341,11 @@ impl ChatView {
                 content_len: m.content.len(),
                 body_h: 0.0,
             });
+            // A tool answer replaces the streamed text under the same message id.
+            if !matches!(item.body, Body::Widget(_)) {
+                item.body = Body::Widget(Box::new(saved_widget(m)));
+                item.content_len = m.content.len();
+            }
             if let Body::Widget(saved) = &mut item.body {
                 if item.content_len != m.content.len() {
                     **saved = saved_widget(m);
@@ -608,6 +613,56 @@ mod tests {
     }
 
     #[test]
+    fn a_streamed_reply_becomes_a_live_currency_card_without_reopening() {
+        use crate::shell::{
+            chat::measure::visible_ops,
+            damage::{damage, Damage},
+        };
+        use echo_core::widgets::{Load, Rates, Update};
+        let theme = Theme::midnight();
+        let mut view = ChatView::default();
+        let mut messages = many(2);
+        messages[1].content.clear();
+        let mut widgets = HashMap::new();
+        let paint = |view: &mut ChatView, messages: &[ChatMessage], widgets: &HashMap<String, Widget>, streaming| {
+            let data = ChatData { widgets, ..data(messages, streaming) };
+            let mut canvas = RecordingCanvas::new();
+            view.prepare(&data, (WIDTH, HEIGHT), &theme, &mut canvas);
+            let mut session = Session::<Msg>::new();
+            session.run(&mut canvas, &theme, 1.0, &Input::default(), Rect::new(0.0, 0.0, WIDTH, HEIGHT), |ui| {
+                view.view(ui, &data);
+            });
+            visible_ops(canvas.ops)
+        };
+        let text = |ops: &[echo_ui::DrawOp], wanted: &str| {
+            ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == wanted))
+        };
+        paint(&mut view, &messages, &widgets, true);
+        let mut widget =
+            Widget::Currency { crypto: false, query: (1526.0, "USD".into(), "UAH".into()), state: Load::Loading };
+        messages[1].kind = "widget".into();
+        messages[1].content = serde_json::to_string(&widget).unwrap();
+        widgets.insert("1".into(), widget.clone());
+        let loading = paint(&mut view, &messages, &widgets, false);
+        assert!(text(&loading, tr("Loading…")));
+        let loading_height = view.feed.height(1);
+        widget.apply(Update::Rates(Ok(Rates {
+            headline: "1526.00 USD = 63329.00 UAH".into(),
+            rows: vec![("USD".into(), "41.50 UAH".into())],
+            ..Default::default()
+        })));
+        widgets.insert("1".into(), widget.clone());
+        messages[1].content = serde_json::to_string(&widget).unwrap();
+        let ready = paint(&mut view, &messages, &widgets, false);
+        assert!(text(&ready, tr("Currency")));
+        assert!(text(&ready, "63329.00"));
+        assert!(view.feed.height(1) > loading_height);
+        assert_ne!(damage(&loading, &ready), Damage::None);
+        let reopened = paint(&mut ChatView::default(), &messages, &HashMap::new(), false);
+        assert_eq!(ready, reopened);
+    }
+
+    #[test]
     fn a_thousand_messages_lay_out_only_the_visible_ones() {
         let messages = many(1000);
         let mut view = ChatView::default();
@@ -629,6 +684,31 @@ mod tests {
             view.view(ui, &data(&messages, false));
         });
         assert!(painted.ops.len() < 600, "{} draw ops", painted.ops.len());
+    }
+
+    #[test]
+    fn an_empty_finished_reply_explains_why_the_card_is_empty() {
+        let mut messages = many(2);
+        messages[1].content.clear();
+        let data = data(&messages, false);
+        let theme = Theme::dark();
+        let mut view = ChatView::default();
+        let mut canvas = RecordingCanvas::new();
+        view.prepare(&data, (WIDTH, HEIGHT), &theme, &mut canvas);
+        Session::<Msg>::new().run(
+            &mut canvas,
+            &theme,
+            1.0,
+            &Input::default(),
+            Rect::new(0.0, 0.0, WIDTH, HEIGHT),
+            |ui| {
+                view.view(ui, &data);
+            },
+        );
+        assert!(canvas
+            .ops
+            .iter()
+            .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == tr("No reply received."))));
     }
 
     #[test]
