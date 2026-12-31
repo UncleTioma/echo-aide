@@ -23,7 +23,7 @@ fn defaults_and_empty_object_agree() {
     assert_eq!(settings.weather_units, "celsius");
     assert_eq!(settings.currency_pairs, ["USD/UAH"]);
     assert_eq!(settings.crypto_coins, ["BTC", "ETH", "SOL"]);
-    assert_eq!(serde_json::to_value(settings).unwrap().as_object().unwrap().len(), 94);
+    assert_eq!(serde_json::to_value(settings).unwrap().as_object().unwrap().len(), 96);
 }
 
 #[test]

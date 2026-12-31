@@ -130,6 +130,8 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     let chat = match view {
         "chat" => Some(ChatShot::Conversation),
         "chat-empty" => Some(ChatShot::Empty),
+        "chat-hub" => Some(ChatShot::Hub(false)),
+        "chat-hub-edit" => Some(ChatShot::Hub(true)),
         "chat-noai" => Some(ChatShot::NoAi),
         "chat-plan" => Some(ChatShot::Plan),
         "chat-attach" => Some(ChatShot::Attach),
@@ -159,6 +161,9 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         _ => None,
     };
     if let Some(shot) = chat {
+        if matches!(shot, ChatShot::Hub(_)) && size.is_none() {
+            size = Some((1470.0, 1048.0));
+        }
         return render_chat_window(path, &theme, scale, shot, None, size, model);
     }
     if view == "chat-docs" {
@@ -1678,6 +1683,7 @@ fn render_chat_docs(path: &Path, theme: &Theme, scale: f32) -> Result<(), String
 /// What the chat render shows.
 #[derive(Clone, Copy, PartialEq)]
 enum ChatShot {
+    Hub(bool),
     Conversation,
     Widgets,
     News,
@@ -1797,7 +1803,8 @@ fn render_chat_window(
                 m.extra.insert(super::chat::conversation::PLAN_LIMIT_KEY.into(), true.into());
             }
         }
-        ChatShot::Empty
+        ChatShot::Hub(_)
+        | ChatShot::Empty
         | ChatShot::NoAi
         | ChatShot::Attach
         | ChatShot::ModelMenu
@@ -1828,6 +1835,9 @@ fn render_chat_window(
     }
     if matches!(shot, ChatShot::Empty | ChatShot::NoAi) {
         view.placeholder.advance();
+    }
+    if let ChatShot::Hub(editing) = shot {
+        super::chat::hub::sample(&mut view, &mut live, editing);
     }
     let data = ChatData {
         messages: messages.iter().collect(),

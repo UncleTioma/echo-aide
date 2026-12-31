@@ -70,6 +70,7 @@ pub struct Actions {
     dir: PathBuf,
     timers: TimerState,
     media: Option<MediaWorker>,
+    hub_media_owned: bool,
     music: Option<MusicClock>,
     /// Since when the track's session is gone; its card stays for a moment.
     absence: Absence,
@@ -158,6 +159,7 @@ impl Actions {
             dir: dir.to_owned(),
             timers,
             media,
+            hub_media_owned: false,
             music: None,
             absence: Absence::default(),
             seeking: None,
@@ -221,6 +223,9 @@ impl Actions {
         data.items = core::action_items(&settings.bar_layout);
         data.motion = motion_prefs(settings);
         let music = data.items.iter().any(|i| i.kind == core::ActionKind::Music);
+        if music {
+            self.hub_media_owned = false;
+        }
         if music && self.media.is_none() {
             self.media = MediaWorker::start(|| post(Event::WorkerReady)).map_err(|e| warn!("media worker: {e}")).ok();
         } else if !music {
@@ -259,7 +264,22 @@ impl Actions {
             .collect();
     }
 
+    /// A hub-only subscription ends when its card leaves the screen.
+    pub fn hub_media(&mut self, visible: bool, data: &mut ActionsData) {
+        if visible && self.media.is_none() {
+            self.ensure_media();
+            self.hub_media_owned = self.media.is_some();
+        } else if !visible && self.hub_media_owned {
+            self.media = None;
+            self.music = None;
+            self.absence.end();
+            data.music = None;
+            self.hub_media_owned = false;
+        }
+    }
+
     pub fn ensure_media(&mut self) {
+        self.hub_media_owned = false;
         if self.media.is_none() {
             self.media = MediaWorker::start(|| post(Event::WorkerReady)).map_err(|e| warn!("media worker: {e}")).ok();
         }

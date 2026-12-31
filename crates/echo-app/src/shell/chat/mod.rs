@@ -11,6 +11,7 @@ pub mod drawer;
 mod feed;
 mod feeds;
 mod history;
+pub(crate) mod hub;
 mod icons;
 pub(crate) mod measure;
 pub(in crate::shell) mod models;

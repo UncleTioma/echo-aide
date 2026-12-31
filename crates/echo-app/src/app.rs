@@ -3160,9 +3160,34 @@ impl Handler for App {
         if self.dialogs.update(&self.gfx) {
             self.apply_settings();
         }
+        self.actions.hub_media(self.chat.as_ref().is_some_and(|c| c.hub_has("music")), &mut self.data.actions);
         if let Some(chat) = &mut self.chat {
+            chat.hub_snapshot(&self.data);
             chat.update(&self.gfx, &self.theme);
             chat.follow_focus(self.mode.surfaces().bar);
+        }
+        if self.chat.as_ref().is_some_and(|c| c.hub_has("today"))
+            && self.data.calendar.connected
+            && self.data.calendar.needs_refresh(self.started.elapsed())
+        {
+            if let Some(worker) = &self.calendar {
+                self.data.calendar.refreshing = true;
+                worker.refresh(self.data.calendar.seq);
+            }
+        }
+        if let Some(id) = self.chat.as_mut().and_then(|c| c.take_hub_open()) {
+            if id == "limits" {
+                self.open_dialog(Dialog::Settings);
+                if let Some(chat) = &mut self.chat {
+                    chat.show_claude_limits();
+                }
+            } else {
+                let kind = if id == "music" { PanelKind::Music } else { PanelKind::Calendar };
+                if let Some(screen) = self.screens.first_mut() {
+                    screen.open_panel(kind);
+                }
+                self.action(0, Msg::Open(kind));
+            }
         }
         if let (Some(chat), Some(pill)) = (&self.chat, &mut self.pill) {
             pill.sync_session(chat.current_session());
@@ -3518,7 +3543,10 @@ impl Handler for App {
         }
         // Deadlines of timers always; seconds only while the bar shows them.
         let progress = self.screens.iter().any(|s| s.shows_progress(&self.data));
-        if let Some(d) = self.actions.next_wake(self.screens.iter().any(Screen::shows_clock), progress) {
+        if let Some(d) = self.actions.next_wake(
+            self.screens.iter().any(Screen::shows_clock) || self.chat.as_ref().is_some_and(|c| c.hub_has("timer")),
+            progress,
+        ) {
             let d = d + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
@@ -3529,7 +3557,7 @@ impl Handler for App {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         // Readings are sampled only while a bar is on screen.
-        let needs = if self.screens.iter().any(Screen::shows_clock) {
+        let mut needs = if self.screens.iter().any(Screen::shows_clock) {
             let widgets = self.data.layout.entries.iter().filter(|e| e.r#type == "widget");
             let needs = Needs::from_widgets(widgets.map(|e| e.id.as_str()));
             if self.system_load_open() {
@@ -3540,6 +3568,14 @@ impl Handler for App {
         } else {
             Needs::default()
         };
+        if self.chat.as_ref().is_some_and(|c| c.hub_has("limits")) {
+            let enabled = Needs::from_widgets(
+                self.data.layout.entries.iter().filter(|e| e.r#type == "widget").map(|e| e.id.as_str()),
+            );
+            for (target, enabled) in needs.quota.iter_mut().zip(enabled.quota) {
+                *target |= enabled;
+            }
+        }
         if let Some(d) = self.sources.tick(needs, self.started.elapsed()) {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }

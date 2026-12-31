@@ -317,6 +317,18 @@ impl SettingsPage {
         noop: &A,
     ) {
         let w = band.w;
+        let name = RowSpec::measure(
+            ui,
+            w,
+            tr("Your name"),
+            tr("Leave empty to use your Windows account name."),
+            Point::new(180.0, 32.0),
+            false,
+        );
+        draw_group(ui, k, band, y, Some(tr("Hub")), &[name.height], |ui, _, area| {
+            let c = name.draw_text(ui, k, area);
+            self.draw_text_input(ui, k, Id::HubName, tr("Your name"), c);
+        });
         let follow = self.settings.follow_windows_theme;
         let r_theme = RowSpec::measure(
             ui,

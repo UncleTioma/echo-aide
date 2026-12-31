@@ -20,6 +20,8 @@ use crate::shell::widgets::{self, Runner, SideTab, TimerRequest};
 
 #[path = "blur.rs"]
 mod blur;
+#[path = "hub_runtime.rs"]
+mod hub_runtime;
 #[path = "panel_actions.rs"]
 mod panel_actions;
 #[path = "screen_actions.rs"]
@@ -35,7 +37,7 @@ use echo_core::{
     alias_form::FormMode,
     blur_hide::BlurHide,
     chat::{
-        attach::{is_image_attachment, PlaceholderRotator, EXAMPLE_PROMPTS, PLACEHOLDER_ROTATE_MS},
+        attach::{is_image_attachment, PlaceholderRotator, PLACEHOLDER_ROTATE_MS},
         export::Request,
         prompts::PromptHistory,
         suggest::{sections, Suggestions},
@@ -665,8 +667,7 @@ impl Chat {
         view.sudoku = crate::shell::widgets::sudoku::load(dir);
         view.editor = echo_ui::EditorState::from_text(draft);
         view.panel.configure(&settings);
-        view.home = settings.enabled_home_widgets.clone();
-        view.home.sort_by_key(|id| settings.home_widgets_order.iter().position(|o| o == id));
+        view.hub.configure(&settings);
         Ok(Chat {
             search: None,
             look: Look { px: 24, dark: true },
@@ -848,6 +849,7 @@ impl Chat {
             page.set_settings(settings);
         }
         self.view.panel.configure(settings);
+        self.view.hub.configure(settings);
         self.conversation.set_settings(settings);
         self.dirty = true;
     }
@@ -1021,6 +1023,12 @@ impl Chat {
             return Some(FRAME);
         }
         let mut wake = self.tick_at.map(|at| at.saturating_duration_since(Instant::now()));
+        if self.hub_visible() {
+            if let Some(at) = self.view.hub.due {
+                let d = at.saturating_duration_since(Instant::now());
+                wake = Some(wake.map_or(d, |w| w.min(d)));
+            }
+        }
         if let Some(d) = self.blur.wait(self.started.elapsed()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));
         }
@@ -1398,6 +1406,7 @@ impl Chat {
         }
         self.run_todo();
         self.widget_updates();
+        self.sync_hub();
         if self.map_host.poll(&mut self.view.map.core, &mut self.map_images) {
             self.view.tile_ids = self.map_host.tile_ids().clone();
             self.dirty = true;
@@ -1687,6 +1696,13 @@ impl Chat {
                 self.render(gfx, theme, Input::default());
                 return;
             }
+            if self.hub_visible() && matches!(k.key, Key::PageUp | Key::PageDown) {
+                let delta = self.view.hub.viewport.h * if k.key == Key::PageDown { 0.8 } else { -0.8 };
+                self.view.hub.offset = (self.view.hub.offset + delta).clamp(0.0, self.view.hub.max_scroll);
+                self.dirty = true;
+                self.render(gfx, theme, Input::default());
+                return;
+            }
             if k.key == Key::Escape {
                 if let Some(panel) = &mut self.view.quick {
                     if panel.escape() {
@@ -1901,6 +1917,22 @@ impl Chat {
                 self.run_suggestion(i);
                 Ok(())
             }
+            Msg::HubCustomize => {
+                self.view.hub.editing = !self.view.hub.editing;
+                Ok(())
+            }
+            Msg::HubEdit(edit) => {
+                let mut cards = self.view.hub.cards.clone();
+                echo_core::hub::edit(&mut cards, edit);
+                if let Err(e) = self.save_hub_cards(cards) {
+                    self.view.notice = e.to_string();
+                }
+                Ok(())
+            }
+            Msg::HubOpen(id) => {
+                self.view.hub.open = Some(id);
+                Ok(())
+            }
             Msg::OpenWidget(id) => {
                 self.open_widget(id);
                 Ok(())
@@ -1908,12 +1940,6 @@ impl Chat {
             Msg::Prompt(text) => {
                 self.view.editor = echo_ui::EditorState::from_text(&text);
                 self.submit();
-                Ok(())
-            }
-            Msg::MoreIdeas => {
-                self.view.ideas = (self.view.ideas + 4) % EXAMPLE_PROMPTS.len();
-                self.view.placeholder.advance();
-                self.sync_placeholder_timer(true);
                 Ok(())
             }
             Msg::RemoveAttachment(i) => {
@@ -2309,6 +2335,25 @@ impl Chat {
                 let rect = self.session.frame().hits.iter().find(|h| Some(h.id) == focus).map(|h| h.rect);
                 if let (Some(page), Some(rect)) = (&mut self.view.recordings_page, rect) {
                     self.dirty |= page.scroll_into_view(rect);
+                }
+            }
+            if self.hub_visible() && input.keys.iter().any(|k| k.key == Key::Tab) {
+                let focus = self.session.interaction.focus();
+                if let Some(hit) = self.session.frame().hits.iter().find(|h| Some(h.id) == focus) {
+                    let viewport = self.view.hub.viewport;
+                    if hit.clip == Some(viewport) {
+                        let delta = if hit.rect.y < viewport.y {
+                            hit.rect.y - viewport.y
+                        } else if hit.rect.bottom() > viewport.bottom() {
+                            hit.rect.bottom() - viewport.bottom()
+                        } else {
+                            0.0
+                        };
+                        if delta != 0.0 {
+                            self.view.hub.offset = (self.view.hub.offset + delta).clamp(0.0, self.view.hub.max_scroll);
+                            self.dirty = true;
+                        }
+                    }
                 }
             }
             // Tab moves focus inside the settings: scroll it into view.

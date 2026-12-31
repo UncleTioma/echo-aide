@@ -1,6 +1,8 @@
 //! echo-platform: Win32/WinRT services. Draws nothing.
 
 #[cfg(windows)]
+pub mod account;
+#[cfg(windows)]
 pub mod adopt;
 #[cfg(windows)]
 pub mod appbar;

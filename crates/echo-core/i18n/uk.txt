@@ -1,4 +1,41 @@
 # English key<TAB>Ukrainian text; blank lines and # comments are ignored.
+# Home hub
+Now playing	Зараз грає
+AI limits	Ліміти ШІ
+New Year	Новий рік
+Start a timer	Запустіть таймер
+Open weather forecast	Відкрити прогноз погоди
+Hub	Огляд
+Your name	Ваше ім’я
+Leave empty to use your Windows account name.	Залиште порожнім, щоб використовувати ім’я облікового запису Windows.
+Good morning	Доброго ранку
+Good afternoon	Добрий день
+Good evening	Добрий вечір
+Still up	Ще не спите
+This is your hub. Put here what you want to see first.	Це ваш огляд. Додайте сюди те, що хочете бачити насамперед.
+A timer is running. Your hub keeps the essentials close.	Таймер працює. Усе важливе у вашому огляді.
+Your next events are ready to view.	Ваші найближчі події вже в огляді.
+Your projects are ready when you are.	Ваші проєкти чекають на вас.
+Customize	Налаштувати
+Add a card	Додати картку
+Remove card	Прибрати картку
+Move earlier	Перемістити раніше
+Move later	Перемістити пізніше
+Pick a city	Виберіть місто
+Open calendar	Відкрити календар
+Connect AI limits	Під’єднайте ліміти ШІ
+Play music in your player	Увімкніть музику у програвачі
+Choose project folders	Виберіть папки проєктів
+Choose currencies	Виберіть валюти
+Open system monitor	Відкрити монітор системи
+Choose a news topic	Виберіть тему новин
+Start a puzzle	Почати головоломку
+Days until New Year	Днів до Нового року
+No events today	Сьогодні подій немає
+1×1	1×1
+2×1	2×1
+1×2	1×2
+2×2	2×2
 # Spotlight
 Apps	Застосунки
 Files	Файли

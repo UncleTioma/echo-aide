@@ -67,7 +67,9 @@ pub enum Msg {
     /// A card of the empty chat.
     OpenWidget(&'static str),
     Prompt(String),
-    MoreIdeas,
+    HubCustomize,
+    HubEdit(echo_core::hub::Edit),
+    HubOpen(&'static str),
     RemoveAttachment(usize),
     Copy(String),
     OpenLink(String),
@@ -189,10 +191,7 @@ pub struct ChatView {
     pub selected: usize,
     /// The text whose suggestions Esc closed.
     pub dismissed: String,
-    /// Widgets of the empty chat; all of them when empty.
-    pub home: Vec<String>,
-    /// First example prompt shown.
-    pub ideas: usize,
+    pub hub: super::hub::State,
     pub placeholder: PlaceholderRotator,
     pub thumbnails: HashMap<String, ImageId>,
     bar_bottom: f32,
@@ -427,7 +426,11 @@ impl ChatView {
                 return false;
             }
             // The feed counts notches away from the user, like Win32.
-            self.feed.wheel(-notches);
+            if self.hub.visible {
+                self.hub.offset = (self.hub.offset - notches * 68.0).clamp(0.0, self.hub.max_scroll);
+            } else {
+                self.feed.wheel(-notches);
+            }
         } else {
             return false;
         }

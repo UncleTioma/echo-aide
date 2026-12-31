@@ -23,6 +23,8 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- The empty chat is now a configurable hub with a local greeting, live widget summaries, hourly weather, and a Tools row. Customize the card order and sizes, remove or add cards, and set your greeting name in Settings; the layout survives a restart.
+
 ### Added
 
 - **Drag widgets onto the bar.** Drag a preview from the Widgets page straight to the place you want, or onto a screen card. A click still works, and Undo takes a drag back in one step.

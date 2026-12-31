@@ -359,10 +359,48 @@ pub struct WeatherData {
     pub wind_speed: f64,
     pub humidity: i32,
     pub is_day: bool,
+    #[serde(default)]
+    pub hourly: Vec<HourlyWeather>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HourlyWeather {
+    pub time: String,
+    pub temp: f64,
+    pub code: i32,
+    pub is_day: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Hourly {
+    time: Vec<String>,
+    temperature_2m: Vec<Option<f64>>,
+    weather_code: Vec<Option<i32>>,
+    is_day: Vec<Option<i32>>,
+}
+impl Hourly {
+    fn readings(self) -> Vec<HourlyWeather> {
+        self.time
+            .into_iter()
+            .zip(self.temperature_2m)
+            .zip(self.weather_code)
+            .zip(self.is_day)
+            .filter_map(|(((time, temp), code), day)| {
+                let temp = temp.filter(|t| t.is_finite())?;
+                if time.len() != 16 || time.as_bytes().get(10) != Some(&b'T') {
+                    return None;
+                }
+                Some(HourlyWeather { time, temp, code: code?, is_day: day? == 1 })
+            })
+            .collect()
+    }
 }
 #[derive(Debug, Deserialize)]
 pub struct Forecast {
     current: Current,
+    #[serde(default)]
+    hourly: Hourly,
     #[serde(default)]
     daily: Daily,
 }
@@ -416,6 +454,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
         )
     };
     Ok(WeatherData {
+        hourly: f.hourly.readings(),
         city: c.name.clone(),
         country: c.country.clone(),
         date,
@@ -434,7 +473,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
 pub fn forecast_url(endpoint: &str, c: &Coordinates, units: &str) -> String {
     let unit_param = if units.eq_ignore_ascii_case("fahrenheit") { "&temperature_unit=fahrenheit" } else { "" };
     format!(
-        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
+        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
         c.latitude, c.longitude
     )
 }
@@ -464,6 +503,35 @@ pub fn fetch_forecast_with_units(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hourly_forecast_skips_nulls_and_incomplete_rows() {
+        let data: Hourly = serde_json::from_str(
+            r#"{
+            "time":["2026-12-26T12:00","2026-12-26T13:00","2026-12-26T14:00","bad","2026-12-26T16:00"],
+            "temperature_2m":[7.5,null,8.0,9.0,10.0],
+            "weather_code":[3,0,null,0,0],"is_day":[1,1,1,1]
+        }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            data.readings(),
+            vec![HourlyWeather { time: "2026-12-26T12:00".into(), temp: 7.5, code: 3, is_day: true }]
+        );
+        assert!(serde_json::from_str::<Hourly>("{}").unwrap().readings().is_empty());
+    }
+
+    #[test]
+    fn hourly_is_in_the_same_request_and_old_forecasts_remain_readable() {
+        let coords = Coordinates { latitude: 0.0, longitude: 0.0, name: "Fixture".into(), country: String::new() };
+        assert!(forecast_url(FORECAST_URL, &coords, "celsius").contains("&hourly=temperature_2m,weather_code,is_day"));
+        let old = br#"{"current":{"temperature_2m":7,"relative_humidity_2m":50,"is_day":1,"weather_code":3,"wind_speed_10m":5},"daily":{"time":["2026-12-26"]}}"#;
+        let forecast = parse_forecast(old, &coords, "today", "en").unwrap();
+        assert!(forecast.hourly.is_empty());
+        let mut saved = serde_json::to_value(forecast).unwrap();
+        saved.as_object_mut().unwrap().remove("hourly");
+        assert!(serde_json::from_value::<WeatherData>(saved).unwrap().hourly.is_empty());
+    }
 
     #[test]
     fn forecast_url_adds_fahrenheit_only_when_requested() {

@@ -454,6 +454,11 @@ impl SystemBackend {
         let age = got.stale.then(|| age_text(got.age));
         let d = got.value;
         Ok(Weather {
+            hourly: d
+                .hourly
+                .into_iter()
+                .map(|h| echo_core::hub::Hour { time: h.time, temp: h.temp, code: h.code, is_day: h.is_day })
+                .collect(),
             city: d.city,
             temp: d.temp,
             min: d.temp_min,

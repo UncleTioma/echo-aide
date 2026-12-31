@@ -199,6 +199,7 @@ pub fn panel(tab: &str) -> Option<Widget> {
         "weather" => Some(Widget::Weather {
             city: Some(city.into()),
             state: Load::Ready(Weather {
+                hourly: Vec::new(),
                 city: city.into(),
                 temp: -1.0,
                 min: -5.0,

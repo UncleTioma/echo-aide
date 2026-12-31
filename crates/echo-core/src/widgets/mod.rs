@@ -109,6 +109,8 @@ pub struct ProjectRow {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Weather {
+    #[serde(default)]
+    pub hourly: Vec<crate::hub::Hour>,
     pub city: String,
     pub temp: f64,
     pub min: f64,

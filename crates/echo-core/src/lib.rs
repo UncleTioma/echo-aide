@@ -31,6 +31,7 @@ pub mod feature_marks;
 pub mod file_index;
 pub mod fullscreen;
 pub mod hotkeys;
+pub mod hub;
 pub mod i18n;
 pub mod ics;
 pub mod keyboard_lease;

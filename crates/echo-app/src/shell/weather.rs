@@ -212,6 +212,7 @@ mod tests {
             }
             self.seen.lock().unwrap().push((city.into(), units.into(), language.into()));
             Ok(WeatherData {
+                hourly: Vec::new(),
                 city: city.into(),
                 country: "Ukraine".into(),
                 date: "2026-12-26".into(),
