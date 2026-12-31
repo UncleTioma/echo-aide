@@ -23,6 +23,8 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Hub tools stay at the bottom with matching side margins; spare window height expands the landscape, while shorter windows keep scrolling.
+
 - Hub card bodies and hourly forecasts now have balanced vertical padding, including short content; page gaps are consistent.
 
 - The default hub now has six small cards: Today, Next 5 days, Rates, This PC, News and Now playing. Corrected countdown plurals, removed the repeated currency pair and aligned the clipboard heading with its note strips.

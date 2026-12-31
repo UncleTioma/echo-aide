@@ -367,75 +367,112 @@ mod tests {
             zone_secs: 0,
             widgets: &live,
         };
-        let mut canvas = RecordingCanvas::new();
-        let mut session = Session::new();
-        session.run(&mut canvas, &Theme::dark(), 1.5, &Input::default(), Rect::new(0.0, 0.0, 980.0, 698.0), |ui| {
-            view.view(ui, &data);
-        });
-        let strip = canvas
-            .ops
-            .iter()
-            .find_map(|op| match op {
-                DrawOp::FillRRect { rect, radius, .. } if *radius == 14.0 && rect.h == 82.0 => Some(*rect),
-                _ => None,
-            })
-            .expect("hourly strip");
-        let hour = canvas
-            .ops
-            .iter()
-            .find_map(|op| match op {
-                DrawOp::Text { text, rect, .. } if text == "12:00" => Some(*rect),
-                _ => None,
-            })
-            .unwrap();
-        let temp = canvas
-            .ops
-            .iter()
-            .find_map(|op| match op {
-                DrawOp::Text { text, rect, .. }
-                    if text == "7\u{b0}" && rect.y > hour.y && rect.bottom() < strip.bottom() =>
-                {
-                    Some(*rect)
+        for height in [698.0, 898.0, 498.0] {
+            for offset in [0.0, f32::MAX] {
+                view.hub.offset = offset;
+                let mut canvas = RecordingCanvas::new();
+                let mut session = Session::new();
+                session.run(
+                    &mut canvas,
+                    &Theme::dark(),
+                    1.5,
+                    &Input::default(),
+                    Rect::new(0.0, 0.0, 980.0, height),
+                    |ui| {
+                        view.view(ui, &data);
+                    },
+                );
+                let strip = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::FillRRect { rect, radius, .. } if *radius == 14.0 && rect.h == 82.0 => Some(*rect),
+                        _ => None,
+                    })
+                    .expect("hourly strip");
+                let hour = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::Text { text, rect, .. } if text == "12:00" => Some(*rect),
+                        _ => None,
+                    })
+                    .unwrap();
+                let temp = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::Text { text, rect, .. }
+                            if text == "7\u{b0}" && rect.y > hour.y && rect.bottom() < strip.bottom() =>
+                        {
+                            Some(*rect)
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(((hour.y - strip.y) - (strip.bottom() - temp.bottom())).abs() < 0.1);
+                let sky = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::PushClip { rect, radius } if *radius == 20.0 => Some(*rect),
+                        _ => None,
+                    })
+                    .unwrap();
+                let command = session.frame().hits.iter().find(|h| h.role == echo_ui::Role::Edit).unwrap().rect;
+                let bar = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::FillRRect { rect, radius, .. }
+                            if *radius > 0.0 && rect.contains(command.center()) && rect.w > 900.0 =>
+                        {
+                            Some(*rect)
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(((sky.y + view.hub.offset - bar.bottom()) - sky.x).abs() < 0.1);
+                assert!((sky.bottom() - strip.bottom() - 12.0).abs() < 0.1);
+                let greeting = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::Text { text, rect, .. } if text.starts_with(tr(hub::greeting(0))) => Some(*rect),
+                        _ => None,
+                    })
+                    .expect("greeting");
+                assert!((greeting.y - sky.y - 34.0).abs() < 0.1);
+                assert_eq!(view.hub.max_scroll > 0.0, height == 498.0);
+                if height >= 698.0 {
+                    assert!((sky.h - (height - bar.bottom() - 16.0 - 12.0 - 52.0 - 324.0)).abs() < 0.1);
+                } else {
+                    assert_eq!(sky.h, 200.0);
                 }
-                _ => None,
-            })
-            .unwrap();
-        assert!(((hour.y - strip.y) - (strip.bottom() - temp.bottom())).abs() < 0.1);
-        let sky = canvas
-            .ops
-            .iter()
-            .find_map(|op| match op {
-                DrawOp::PushClip { rect, radius } if *radius == 20.0 => Some(*rect),
-                _ => None,
-            })
-            .unwrap();
-        let command = session.frame().hits.iter().find(|h| h.role == echo_ui::Role::Edit).unwrap().rect;
-        let bar = canvas
-            .ops
-            .iter()
-            .find_map(|op| match op {
-                DrawOp::FillRRect { rect, radius, .. }
-                    if *radius > 0.0 && rect.contains(command.center()) && rect.w > 900.0 =>
-                {
-                    Some(*rect)
+                let bottom = view.hub.hits.values().map(|(_, r)| r.bottom()).fold(0.0, f32::max);
+                let footer = session.frame().hits.iter().find(|h| h.action == Some(Msg::HubCustomize)).unwrap().rect;
+                assert!((height - footer.bottom() - sky.x).abs() < 0.1);
+                let mut card_rows: Vec<_> = view.hub.hits.values().map(|(_, r)| *r).collect();
+                card_rows.sort_by(|a, b| a.y.total_cmp(&b.y));
+                let row_gap = card_rows.last().unwrap().y - card_rows[0].bottom();
+                assert!((row_gap - 10.0).abs() < 0.1);
+                if offset > 0.0 || view.hub.max_scroll == 0.0 {
+                    assert!((footer.y - bottom - row_gap).abs() < 0.1);
+                } else {
+                    assert!(bottom > view.hub.viewport.bottom());
                 }
-                _ => None,
-            })
-            .unwrap();
-        assert!(((sky.y - bar.bottom()) - sky.x).abs() < 0.1);
-        let bottom = view.hub.hits.values().map(|(_, r)| r.bottom()).fold(0.0, f32::max);
-        let footer = session.frame().hits.iter().find(|h| h.action == Some(Msg::HubCustomize)).unwrap().rect;
-        assert!((footer.y - bottom - 10.0).abs() < 0.1);
-        let rates = view.hub.hits.values().find(|(name, _)| name == "rates").unwrap().1;
-        let stub: Vec<_> = canvas
-            .ops
-            .iter()
-            .filter_map(|op| match op {
-                DrawOp::Text { text, rect, .. } if text == "EUR" || text == "BTC" => Some(*rect),
-                _ => None,
-            })
-            .collect();
-        assert!(((stub[0].y - rates.y) - (rates.bottom() - stub[1].bottom())).abs() < 0.1);
+                let rates = view.hub.hits.values().find(|(name, _)| name == "rates").unwrap().1;
+                let stub: Vec<_> = canvas
+                    .ops
+                    .iter()
+                    .filter_map(|op| match op {
+                        DrawOp::Text { text, rect, .. } if text == "EUR" || text == "BTC" => Some(*rect),
+                        _ => None,
+                    })
+                    .collect();
+                assert!(((stub[0].y - rates.y) - (rates.bottom() - stub[1].bottom())).abs() < 0.1);
+            }
+        }
     }
 
     #[test]

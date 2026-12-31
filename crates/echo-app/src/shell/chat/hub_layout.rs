@@ -21,14 +21,23 @@ impl ChatView {
             1
         };
         let cw = (w - 10.0 * (columns - 1) as f32) / columns as f32;
-        let sky_h = if rect.h < 360.0 {
+        let base_sky_h: f32 = if rect.h < 360.0 {
             144.0
         } else if columns == 1 {
             184.0
         } else {
             200.0
         };
-        self.hub.viewport = Rect::new(rect.x, rect.y, rect.w, (rect.h - 52.0).max(0.0));
+        let preview = self.hub.preview();
+        let rows = hub::place(&preview, columns).iter().map(|p| p.row + 1).max().unwrap_or(0);
+        let spare_count =
+            hub::CATALOGUE.into_iter().filter(|id| *id != "weather" && !preview.iter().any(|c| c.id == *id)).count();
+        let add_cols = (w / 170.0).floor().max(1.0) as usize;
+        let add_h = if self.hub.editing { 32.0 + spare_count.div_ceil(add_cols) as f32 * 40.0 } else { 0.0 };
+        let viewport = Rect::new(rect.x, rect.y, rect.w, (rect.h - 52.0).max(0.0));
+        // Spare height belongs to the landscape; the tools keep the window's bottom margin.
+        let sky_h = base_sky_h.max(viewport.h - rows as f32 * 162.0 - add_h);
+        self.hub.viewport = viewport;
         self.hub.drag_input(ui, columns, cw, Point::new(rect.x + 16.0, rect.y + sky_h + 10.0));
         self.hub.hits.clear();
         self.hub.layers.clear();
@@ -52,8 +61,6 @@ impl ChatView {
             .into_iter()
             .filter(|id| *id != "weather" && !cards.iter().any(|(_, c)| c.id == *id))
             .collect();
-        let add_cols = (w / 170.0).floor().max(1.0) as usize;
-        let add_h = if self.hub.editing { 32.0 + spare.len().div_ceil(add_cols) as f32 * 40.0 } else { 0.0 };
         let tools: Vec<_> = std::iter::once("timer")
             .chain(self.hub.tools.iter().copied())
             .map(|id| {
@@ -72,10 +79,8 @@ impl ChatView {
             .collect();
         let compact_tools = tools.iter().map(|(_, _, width)| width + 6.0).sum::<f32>() > w - 106.0;
         let tool_width = ((w - 106.0) / tools.len().max(1) as f32).max(24.0);
-        let footer_h = 52.0;
+        let sky_h = base_sky_h.max(viewport.h - rows as f32 * 162.0 - add_h);
         let total = sky_h + rows as f32 * 162.0 + add_h;
-        let viewport = Rect::new(rect.x, rect.y, rect.w, (rect.h - footer_h).max(0.0).min(total));
-        self.hub.viewport = viewport;
         self.hub.max_scroll = (total - viewport.h).max(0.0);
         self.hub.offset = self.hub.offset.clamp(0.0, self.hub.max_scroll);
         let x = rect.x + 16.0;
