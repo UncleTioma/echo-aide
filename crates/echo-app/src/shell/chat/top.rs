@@ -29,6 +29,10 @@ const STEP: f32 = 38.0;
 const QUICK_BUTTON: usize = 4;
 
 fn button_rect(bar: Rect, i: usize) -> Rect {
+    if bar.w < 436.0 {
+        let step = ((bar.w - 24.0) / BUTTONS as f32).min(STEP);
+        return Rect::new(bar.x + 12.0 + i as f32 * step, bar.bottom() - 44.0, step.min(32.0), 32.0);
+    }
     let x = bar.right() - 16.0 - 32.0 - (BUTTONS - 1 - i) as f32 * STEP;
     Rect::new(x, bar.bottom() - 44.0, 32.0, 32.0)
 }
@@ -218,7 +222,7 @@ impl ChatView {
             }
         }
 
-        let middle = bar.bottom() - 28.0;
+        let middle = if bar.w < 436.0 { areas.editor.center().y } else { bar.bottom() - 28.0 };
         style::glyph(ui, '\u{E721}', Point::new(bar.x + 26.0, middle), 20.0, p.ink4);
         let asking = self.recordings_page.as_ref().is_some_and(|p| p.ask_target().is_some());
         let placeholder = tr(if asking {

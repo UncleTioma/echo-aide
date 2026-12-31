@@ -454,6 +454,7 @@ impl SystemBackend {
         let age = got.stale.then(|| age_text(got.age));
         let d = got.value;
         Ok(Weather {
+            sky: d.sky,
             hourly: d
                 .hourly
                 .into_iter()

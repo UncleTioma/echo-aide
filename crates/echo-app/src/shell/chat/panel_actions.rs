@@ -132,7 +132,7 @@ impl Chat {
     }
 
     pub(super) fn save_hub_cards(&mut self, cards: Vec<echo_core::hub::Card>) -> std::io::Result<()> {
-        self.save_settings(|s| s.hub_cards = cards)
+        self.save_settings(|s| s.hub_cards_8a = cards)
     }
 
     fn save_settings(&mut self, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {

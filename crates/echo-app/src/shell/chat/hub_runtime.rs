@@ -9,6 +9,7 @@ impl Chat {
         if !self.hub_visible() {
             return;
         }
+        self.view.hub.spring = data.actions.motion.resolve(echo_gfx::motion_prefs().reduced).app_slot;
         use super::super::hub::Content;
         let mut values = HashMap::new();
         if self.hub_has("today") && data.calendar.connected {
@@ -44,14 +45,7 @@ impl Chat {
                     });
                 }
             }
-            values.insert(
-                "today",
-                self.view
-                    .hub
-                    .agenda
-                    .clone()
-                    .unwrap_or_else(|| Content { note: tr("Open calendar").into(), ..Content::default() }),
-            );
+            values.insert("today", super::super::hub::calendar_content(true, self.view.hub.agenda.clone()));
         } else {
             self.view.hub.agenda = None;
             self.view.hub.agenda_key = None;
@@ -88,14 +82,47 @@ impl Chat {
                 .filter(|(_, q)| q.available)
                 .flat_map(|(i, q)| {
                     q.windows.iter().map(move |w| {
-                        (
-                            echo_core::quota_view::NAMES[i].to_owned(),
-                            format!("{} · {:.0}% {}", w.label, w.used(), tr("used")),
-                        )
+                        (format!("{} · {}", echo_core::quota_view::NAMES[i], w.label), format!("{:.0}%", w.used()))
                     })
                 })
                 .collect();
             values.insert("limits", Content { rows, ..Content::default() });
+        }
+        if self.hub_has("clipboard") {
+            values.insert(
+                "clipboard",
+                Content {
+                    rows: data.hub_notes.iter().map(|line| (line.clone(), String::new())).collect(),
+                    ..Content::default()
+                },
+            );
+        }
+        if self.hub_has("recorder") {
+            if let Some(time) = data.actions.recorder.text() {
+                values.insert("recorder", Content { big: time, note: data.actions.recorder.name(), rows: Vec::new() });
+            } else if let Some(recording) = data.actions.recorder_view.recent.first() {
+                values.insert(
+                    "recorder",
+                    Content { big: recording.duration.clone(), note: recording.title.clone(), rows: Vec::new() },
+                );
+            }
+        }
+        if self.hub_has("speedtest") {
+            if let Some(entry) = data.speed.entries.first() {
+                values.insert(
+                    "speedtest",
+                    Content {
+                        big: echo_core::speedtest::speed_text(entry.down),
+                        note: format!(
+                            "{} · {} {}",
+                            tr("Mbit/s"),
+                            echo_core::speedtest::speed_text(entry.up),
+                            tr("Upload")
+                        ),
+                        rows: Vec::new(),
+                    },
+                );
+            }
         }
         if self.view.hub.external != values {
             self.view.hub.external = values;
@@ -142,7 +169,9 @@ impl Chat {
                 self.view.hub.account_rx = Some(rx);
             }
         }
-        let ids: Vec<_> = self.view.hub.cards.iter().map(|c| c.id.clone()).collect();
+        let mut ids: Vec<_> =
+            self.view.hub.cards.iter().map(|c| c.id.clone()).filter(|id| id != "forecast" && id != "weather").collect();
+        ids.push("weather".into());
         for id in ids {
             let tab = match id.as_str() {
                 "weather" if !self.conversation.settings.default_city.trim().is_empty() => SideTab::Weather,

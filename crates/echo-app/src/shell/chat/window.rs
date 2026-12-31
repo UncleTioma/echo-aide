@@ -609,6 +609,7 @@ pub struct Chat {
     drawn: Drawn,
     /// The settings body, while it is open.
     scroller: Option<ScrollLayer>,
+    hub_layers: Option<super::hub_layers::Cards>,
     /// When the last frame was drawn: pointer messages queued since may wait for the next one.
     drawn_at: Instant,
     editor_id: Option<WidgetId>,
@@ -710,6 +711,7 @@ impl Chat {
             widths: Widths::new(),
             drawn: Drawn::default(),
             scroller: None,
+            hub_layers: None,
             drawn_at: Instant::now(),
             editor_id: None,
             caret_edges: (true, true),
@@ -973,6 +975,7 @@ impl Chat {
         }
         crate::shell::widgets::sudoku::save(&self.dir, &self.view.sudoku);
         self.sudoku_next_tick = None;
+        self.view.hub.cancel_drag();
         self.view.dragging_files = false;
         self.map_host.release(&mut self.map_images);
         self.view.tile_ids.clear();
@@ -1011,6 +1014,9 @@ impl Chat {
     pub fn next_wake(&self) -> Option<Duration> {
         if !self.visible {
             return None;
+        }
+        if self.view.hub.edge_tick && self.hub_visible() {
+            return Some(FRAME);
         }
         if self.view.feed.is_moving()
             || self.view.news_scrolling()
@@ -1430,6 +1436,7 @@ impl Chat {
         self.models_listed();
         self.dirty |= self.drawn_at.elapsed() >= SPIN_FRAME && self.spinner_turns();
         self.search_replies();
+        self.dirty |= self.view.hub.edge_tick && self.hub_visible() && self.drawn_at.elapsed() >= FRAME;
         self.dirty |= self.view.news_scrolling();
         self.dirty |= self.view.side.is_some() && self.view.panel.scroll.is_moving();
         if let Some(panel) = &mut self.view.quick {
@@ -1704,6 +1711,10 @@ impl Chat {
                 return;
             }
             if k.key == Key::Escape {
+                if self.view.hub.drag.is_some() {
+                    self.render(gfx, theme, input);
+                    return;
+                }
                 if let Some(panel) = &mut self.view.quick {
                     if panel.escape() {
                         self.dirty = true;
@@ -1918,10 +1929,12 @@ impl Chat {
                 Ok(())
             }
             Msg::HubCustomize => {
+                self.view.hub.cancel_drag();
                 self.view.hub.editing = !self.view.hub.editing;
                 Ok(())
             }
             Msg::HubEdit(edit) => {
+                self.view.hub.cancel_drag();
                 let mut cards = self.view.hub.cards.clone();
                 echo_core::hub::edit(&mut cards, edit);
                 if let Err(e) = self.save_hub_cards(cards) {
@@ -2198,6 +2211,9 @@ impl Chat {
 
     fn try_render(&mut self, gfx: &Gfx, theme: &Theme, mut input: Input) -> Result<()> {
         let theme = &style::chat_theme(theme);
+        if !self.hub_visible() || self.view.quick.is_some() || self.view.history_open || self.view.models_open {
+            self.view.hub.cancel_drag();
+        }
         // A click or a change can require one more pass; never loop further than that.
         for _ in 0..3 {
             self.dirty = false;
@@ -2383,6 +2399,13 @@ impl Chat {
             if painted.editor.submitted {
                 self.submit();
             }
+            if let Some(cards) = self.view.hub.pending_order.take() {
+                if let Err(e) = self.save_hub_cards(cards) {
+                    self.view.hub.configure(&self.conversation.settings);
+                    self.view.notice = e.to_string();
+                }
+                self.dirty = true;
+            }
             let mut clicked = false;
             for event in events {
                 if let echo_ui::Event::Click { action: Some(action), keyboard, .. } = event {
@@ -2483,6 +2506,18 @@ impl Chat {
         size: (f32, f32),
         mut ops: Vec<echo_ui::DrawOp>,
     ) -> Result<(Repaint, bool)> {
+        let hub_parts = if self.hub_visible() && !ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Blur { .. })) {
+            let (base, cards, over) = super::hub_layers::split(&ops, &self.view.hub.layers, self.view.hub.viewport);
+            ops = base;
+            Some((cards, over))
+        } else {
+            None
+        };
+        if hub_parts.is_none() {
+            if let Some(layers) = self.hub_layers.take() {
+                layers.remove(&self.visual)?;
+            }
+        }
         // The settings body moves as layers of its own.
         let spec = self.view.settings.as_ref().and_then(|page| page.scroll_spec(theme));
         let list = spec.and_then(|spec| scroll_layer::split(&ops, &spec).map(|s| (spec, s)));
@@ -2503,7 +2538,7 @@ impl Chat {
             self.drop_scroller()?;
         }
         let unchanged = !fresh && ops == self.drawn.ops;
-        if unchanged && list.is_none() {
+        if unchanged && list.is_none() && hub_parts.is_none() {
             return Ok((painted, false));
         }
         if let Some(surface) = &mut self.surface {
@@ -2519,6 +2554,22 @@ impl Chat {
                 self.visual.SetBrush(&surface.brush(gfx)?)?;
                 self.visual.cast::<Visual>()?.SetSize(Vector2 { X: px.0 as f32, Y: px.1 as f32 })?;
             }
+            if let Some(parts) = hub_parts {
+                let layer = match self.hub_layers.take() {
+                    Some(layer) => layer,
+                    None => super::hub_layers::Cards::new(gfx, &self.visual)?,
+                };
+                self.hub_layers.insert(layer).sync(
+                    gfx,
+                    self.view.hub.viewport,
+                    self.view.hub.offset,
+                    self.scale,
+                    self.view.hub.spring,
+                    parts,
+                    size,
+                    &images,
+                )?;
+            }
             if let Some((spec, parts)) = list {
                 let layer = match self.scroller.take() {
                     Some(layer) => layer,
@@ -2533,6 +2584,7 @@ impl Chat {
     fn drop_scroller(&mut self) -> Result<()> {
         if self.scroller.take().is_some() {
             self.visual.Children()?.RemoveAll()?;
+            self.hub_layers = None;
         }
         Ok(())
     }

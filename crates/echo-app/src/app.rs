@@ -3161,6 +3161,8 @@ impl Handler for App {
             self.apply_settings();
         }
         self.actions.hub_media(self.chat.as_ref().is_some_and(|c| c.hub_has("music")), &mut self.data.actions);
+        self.data.hub_notes =
+            if self.chat.as_ref().is_some_and(|c| c.hub_has("clipboard")) { self.clip.hub_notes() } else { Vec::new() };
         if let Some(chat) = &mut self.chat {
             chat.hub_snapshot(&self.data);
             chat.update(&self.gfx, &self.theme);
@@ -3181,8 +3183,15 @@ impl Handler for App {
                 if let Some(chat) = &mut self.chat {
                     chat.show_claude_limits();
                 }
+            } else if id == "clipboard" {
+                self.show_clipboard(false, None);
             } else {
-                let kind = if id == "music" { PanelKind::Music } else { PanelKind::Calendar };
+                let kind = match id {
+                    "music" => PanelKind::Music,
+                    "recorder" => PanelKind::Recorder,
+                    "speedtest" => PanelKind::Network,
+                    _ => PanelKind::Calendar,
+                };
                 if let Some(screen) = self.screens.first_mut() {
                     screen.open_panel(kind);
                 }

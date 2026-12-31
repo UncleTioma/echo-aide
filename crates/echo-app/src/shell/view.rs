@@ -185,6 +185,7 @@ pub struct BarData {
     /// Where the field's text starts and where its caret is, bar DIPs; set while drawing.
     pub ask_at: Cell<(f32, f32)>,
     pub clip: super::clip::BarClip,
+    pub hub_notes: Vec<String>,
     /// Set while the pill shows a new copy.
     pub clip_card: Option<super::clip::pill::BarCard>,
     pub update: popups::update::UpdateCard,
@@ -243,6 +244,7 @@ impl Default for BarData {
             ask: FieldView::default(),
             ask_at: Cell::default(),
             clip: Default::default(),
+            hub_notes: Vec::new(),
             clip_card: None,
             update: Default::default(),
             news: None,

@@ -178,7 +178,7 @@ fn start_fade(compositor: &Compositor, visual: &Visual, from: f32, to: f32, secs
     visual.StartAnimation(&HSTRING::from("Opacity"), &a)
 }
 
-fn spring_offset(
+pub(super) fn spring_offset(
     compositor: &Compositor,
     visual: &Visual,
     pos: (&Animated, &Animated),
@@ -260,7 +260,7 @@ fn match_icons(old: &[(ImageId, Rect)], new: &[(ImageId, Rect)]) -> Vec<Option<u
     })
 }
 
-fn step_track(
+pub(super) fn step_track(
     prev: Option<(Animated, Animated)>,
     to: (f32, f32),
     spring: Option<Spring>,

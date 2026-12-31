@@ -396,3 +396,15 @@ fn gallery_slop_measures_both_axes_from_the_press_and_stays_latched() {
         assert!(moved);
     }
 }
+
+#[test]
+fn drag_edge_scrolling_stops_at_limits_and_outside_the_track() {
+    use super::drag::{edge_direction, edge_scroll};
+    assert_eq!(edge_direction(2.0, 400.0), -1);
+    assert_eq!(edge_direction(398.0, 400.0), 1);
+    assert_eq!(edge_direction(200.0, 400.0), 0);
+    assert_eq!(edge_direction(-1.0, 400.0), 0);
+    assert_eq!(edge_scroll(0.0, 100.0, -1, 1.0), 0.0);
+    assert_eq!(edge_scroll(100.0, 100.0, 1, 1.0), 100.0);
+    assert_eq!(edge_scroll(24.0, 100.0, -1, 2.0), 8.0);
+}

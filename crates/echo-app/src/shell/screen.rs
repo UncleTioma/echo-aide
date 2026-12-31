@@ -547,8 +547,6 @@ enum Held {
 
 /// Pointer travel that turns a click into a drag, DIPs.
 const DRAG_SLOP: f32 = 6.0;
-/// A drag this close to an end of the bar turns the screen (or scrolls it), DIPs.
-const EDGE_ZONE: f32 = 40.0;
 const EDGE_PAUSE: Duration = Duration::from_millis(500);
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -1710,12 +1708,15 @@ impl Screen {
                 changed |= self.turn_page(dir);
                 self.edge = Some((dir, at + EDGE_PAUSE));
             } else {
-                let next = (self.scroll + f64::from(dir) * 8.0).clamp(0.0, f64::from(self.max_scroll));
+                let next =
+                    f64::from(echo_core::bar_edit::drag::edge_scroll(self.scroll as f32, self.max_scroll, dir, 1.0));
                 if next != self.scroll {
                     self.scroll = next;
                     changed |= BAR_INPUT;
+                    self.edge = Some((dir, Instant::now() + FRAME));
+                } else {
+                    self.edge = None;
                 }
-                self.edge = Some((dir, Instant::now() + FRAME));
             }
         }
         changed
@@ -1973,9 +1974,7 @@ impl Screen {
                             let length = if vertical { bar.height() } else { bar.width() } as f32 / scale;
                             let dir = match () {
                                 _ if aim != Release::OnBar || across < 0 || across > thick => 0,
-                                _ if pos < EDGE_ZONE => -1,
-                                _ if pos > length - EDGE_ZONE => 1,
-                                _ => 0,
+                                _ => echo_core::bar_edit::drag::edge_direction(pos, length),
                             };
                             let pause = if self.page_count > 1 { EDGE_PAUSE } else { FRAME };
                             self.edge = match self.edge {

@@ -247,7 +247,8 @@ impl ChatView {
         let (w, h) = size;
         let model = if data.model.is_empty() { provider::label(data.provider) } else { &data.model };
         // No provider, no chip: an invented model name would promise an answer.
-        let wanted = if data.provider.is_empty() {
+        let stacked = w < 460.0;
+        let wanted = if data.provider.is_empty() || stacked {
             0.0
         } else {
             (canvas.measure_text(model, &style::mono(11.0, 400)).x.ceil() + 18.0).min(w * 0.25)
@@ -258,7 +259,8 @@ impl ChatView {
         let fits = wanted.min(room - FIELD_MIN);
         let chip_w = if fits < wanted.min(CHIP_MIN) { 0.0 } else { fits };
         // Without a chip its gap goes to the field too.
-        let editor_w = (room + if chip_w > 0.0 { -chip_w } else { 12.0 }).max(80.0);
+        let editor_w =
+            if stacked { bar_w - 53.0 } else { (room + if chip_w > 0.0 { -chip_w } else { 12.0 }).max(80.0) };
         let body = chat_body(theme);
         let rows = wrap_plain(&self.editor.editor.text(), editor_w - 24.0, |s| canvas.measure_text(s, &body).x)
             .len()
@@ -268,14 +270,21 @@ impl ChatView {
             canvas.measure_text(s, &st).x.ceil() + 1.0
         });
         let header_h = header.chips_h + header.actions_h;
-        let input_h = (editor_h + 22.0).max(BAR_H);
+        let toolbar_h = if stacked { 38.0 } else { 0.0 };
+        let input_h = (editor_h + 22.0).max(BAR_H) + toolbar_h;
         let bar = Rect::new(MARGIN, MARGIN - 1.0, bar_w, header_h + input_h);
         let notice = if self.notice.is_empty() { 0.0 } else { 22.0 };
-        let top = bar.bottom() + 24.0 + plan_h(data) + notice;
+        let gap = if data.messages.is_empty() { 16.0 } else { 24.0 };
+        let top = bar.bottom() + gap + plan_h(data) + notice;
         Areas {
             bar,
             feed: Rect::new(0.0, top, w, (h - top - MARGIN).max(0.0)),
-            editor: Rect::new(bar.x + 37.0, bar.y + header_h + (input_h - editor_h) / 2.0, editor_w, editor_h),
+            editor: Rect::new(
+                bar.x + 37.0,
+                bar.y + header_h + (input_h - toolbar_h - editor_h) / 2.0,
+                editor_w,
+                editor_h,
+            ),
             chip_w,
         }
     }
@@ -427,7 +436,10 @@ impl ChatView {
             }
             // The feed counts notches away from the user, like Win32.
             if self.hub.visible {
-                self.hub.offset = (self.hub.offset - notches * 68.0).clamp(0.0, self.hub.max_scroll);
+                if self.hub.drag.is_none() && !self.hub.viewport.contains(at) {
+                    return false;
+                }
+                self.hub.offset = (self.hub.offset + notches * 68.0).clamp(0.0, self.hub.max_scroll);
             } else {
                 self.feed.wheel(-notches);
             }
@@ -756,6 +768,16 @@ mod tests {
                     assert_eq!(last, 0.0, "hidden at the window's smallest width");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn very_narrow_windows_keep_the_existing_toolbar_below_the_field() {
+        for w in [320.0, 400.0, 450.0] {
+            let (field, chip, button) = bar_at(&mut ChatView::default(), &data(&[], false), w);
+            assert!(chip.is_none());
+            assert!(field.bottom() <= button.y && field.right() <= w - 12.0);
+            assert!(button.x >= 12.0 && button.right() <= w - 12.0);
         }
     }
 

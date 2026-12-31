@@ -16,7 +16,7 @@ fn all_79_go_fields_are_accounted_for() {
     // Hub name and card layout are Rust-only settings; Go imports keep their defaults.
     assert_eq!(actual.as_object().unwrap().len(), 96);
     assert_eq!(actual["hub_name"], "");
-    assert_eq!(actual["hub_cards"], json!(Settings::default().hub_cards));
+    assert_eq!(actual["hub_cards_8a"], json!(Settings::default().hub_cards_8a));
     assert_eq!(actual["spotlight_compact"], false);
     assert_eq!(actual["weather_units"], "celsius");
     assert_eq!(actual["currency_pairs"], json!(["EUR/GBP"]));

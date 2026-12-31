@@ -13,6 +13,15 @@ use echo_core::{
 use echo_ui::{Point, Rect, Ui};
 use std::{collections::HashMap, sync::mpsc::Receiver, time::Instant};
 
+#[path = "hub_art.rs"]
+mod art;
+#[path = "hub_drag.rs"]
+mod drag;
+#[path = "hub_layout.rs"]
+mod layout;
+pub(super) use drag::Layer;
+use layout::palette;
+
 pub type AgendaKey = (u64, Option<std::time::Duration>, echo_core::ics::Date);
 
 /// Main widgets of the empty chat: id, title, subtitle, icon, icon colour, tint.
@@ -40,6 +49,12 @@ pub struct Content {
 
 pub struct State {
     pub cards: Vec<Card>,
+    pub(super) drag: Option<drag::Held>,
+    pub(super) hits: HashMap<echo_ui::WidgetId, (String, Rect)>,
+    pub(super) layers: Vec<Layer>,
+    pub(super) pending_order: Option<Vec<Card>>,
+    pub(super) edge_tick: bool,
+    pub(super) spring: Option<echo_motion::Spring>,
     pub name: String,
     pub account: String,
     pub account_loaded: bool,
@@ -61,6 +76,12 @@ impl Default for State {
     fn default() -> Self {
         Self {
             cards: hub::defaults(),
+            drag: None,
+            hits: HashMap::new(),
+            layers: Vec::new(),
+            pending_order: None,
+            edge_tick: false,
+            spring: echo_motion::bar::BarMotionPrefs::default().resolve(false).app_slot,
             name: String::new(),
             account: String::new(),
             account_loaded: false,
@@ -82,8 +103,9 @@ impl Default for State {
 }
 impl State {
     pub fn configure(&mut self, settings: &Settings) {
-        if self.cards != settings.hub_cards {
-            self.cards = settings.hub_cards.clone();
+        if self.cards != settings.hub_cards_8a {
+            self.cancel_drag();
+            self.cards = settings.hub_cards_8a.clone();
             self.due = None;
         }
         self.name = settings.hub_name.clone();
@@ -96,7 +118,12 @@ fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
         "today" => ("Today", '\u{E787}', 0x38bdf8, 0x0ea5e9, "Connect a calendar"),
         "newyear" => ("New Year", '\u{E734}', 0xf472b6, 0xec4899, "Open calendar"),
         "limits" => ("AI limits", '\u{E950}', 0xf87171, 0xef4444, "Connect AI limits"),
-        "music" => ("Now playing", '\u{E8D6}', 0xf472b6, 0xec4899, "Play music in your player"),
+        "forecast" => ("Next 5 days", '\u{E706}', 0x9eafd0, 0x9eafd0, "Open weather forecast"),
+        "clipboard" => ("Clipboard board", '\u{E77F}', 0x9eafd0, 0x9eafd0, "Open clipboard history"),
+        "recorder" => ("Recorder", '\u{E720}', 0x9eafd0, 0x9eafd0, "Open recordings"),
+        "map" => ("Map", MAP_PIN, 0x9eafd0, 0x9eafd0, "Open map"),
+        "speedtest" => ("Speed test", '\u{E968}', 0x9eafd0, 0x9eafd0, "Test speed"),
+        "music" => ("Now playing", '\u{E8D6}', 0xf472b6, 0xec4899, "Open player"),
         other => {
             let widget = match other {
                 "rates" => "currency",
@@ -108,7 +135,7 @@ fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
                 "timer" => "Timer",
                 "projects" => "Projects",
                 "rates" => "Rates",
-                "system" => "System",
+                "system" => "This PC",
                 "news" => "News",
                 _ => c.1,
             };
@@ -131,13 +158,17 @@ fn action(id: &str) -> Msg {
         "today" | "newyear" => Msg::HubOpen("calendar"),
         "limits" => Msg::HubOpen("limits"),
         "music" => Msg::HubOpen("music"),
+        "recorder" => Msg::HubOpen("recorder"),
+        "clipboard" => Msg::HubOpen("clipboard"),
+        "speedtest" => Msg::HubOpen("speedtest"),
+        "forecast" => Msg::OpenWidget("weather"),
         "rates" => Msg::OpenWidget("currency"),
         "system" => Msg::OpenWidget("hardware"),
         other => Msg::OpenWidget(HOME.iter().find(|c| c.0 == other).map_or("timer", |c| c.0)),
     }
 }
 fn control(ui: &mut Ui<'_, Msg>, id: &str, label: &str, accessible: &str, r: Rect, msg: Msg, selected: bool) {
-    let p = Palette::of(ui.theme());
+    let p = palette(ui);
     let hit = style::hit(ui, id, r, accessible, msg);
     ui.fill(
         r,
@@ -167,7 +198,12 @@ fn content(widget: Option<&Widget>, now: i64) -> Content {
             return Content {
                 big: echo_core::widgets::format_money(rate.rate),
                 note: format!("{} → {} · {}", rates.from, rates.to, rates.note),
-                rows: Vec::new(),
+                rows: rates
+                    .items
+                    .iter()
+                    .filter(|r| !r.code.eq_ignore_ascii_case(&rates.from))
+                    .map(|r| (r.code.clone(), echo_core::widgets::format_money(r.rate)))
+                    .collect(),
             };
         }
     }
@@ -187,322 +223,89 @@ fn content(widget: Option<&Widget>, now: i64) -> Content {
         rows: card.rows.into_iter().map(|r| (r.label, if r.detail.is_empty() { r.value } else { r.detail })).collect(),
     }
 }
-impl ChatView {
-    pub(super) fn paint_home(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>, rect: Rect) {
-        let p = Palette::of(ui.theme());
-        self.hub.viewport = rect;
-        let w = (rect.w - 40.0).clamp(200.0, 1100.0);
-        let columns = if w >= 760.0 { 4 } else { 2 };
-        let cw = (w - 8.0 * (columns as f32 - 1.0)) / columns as f32;
-        let placements = hub::place(&self.hub.cards, columns);
-        let rows = placements.iter().map(|p| p.row + p.height).max().unwrap_or(0);
-        let spare: Vec<_> =
-            hub::CATALOGUE.into_iter().filter(|id| !self.hub.cards.iter().any(|c| c.id == *id)).collect();
-        let add_cols = (w / 165.0).floor().max(1.0) as usize;
-        let add_h = if self.hub.editing { 24.0 + spare.len().div_ceil(add_cols) as f32 * 42.0 } else { 0.0 };
-        let tool_cols = if columns == 4 { 6 } else { 3 };
-        let total = 126.0 + rows as f32 * 172.0 + add_h + 52.0 + self.hub.tools.len().div_ceil(tool_cols) as f32 * 64.0;
-        self.hub.max_scroll = (total - rect.h).max(0.0);
-        self.hub.offset = self.hub.offset.clamp(0.0, self.hub.max_scroll);
-        let x = rect.x + (rect.w - w) / 2.0;
-        let top = rect.y + 18.0 - self.hub.offset;
-        let (date, hour, minute) = hub::local_date((data.now / 1_000_000_000) as i64 + data.zone_secs);
-        let date_string = format!("{:04}-{:02}-{:02}", date.year, date.month, date.day);
-        let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-            [echo_core::calendar::weekday_monday_first(date.year, date.month, date.day)];
-        let date_line = format!(
-            "{}, {} {} · {hour:02}:{minute:02}",
-            tr(weekday),
-            tr(echo_core::calendar::month_name(date.month)),
-            date.day
-        )
-        .to_uppercase();
-        let name = hub::display_name(&self.hub.name, &self.hub.account);
-        let hello = format!("{}{}", tr(hub::greeting(hour)), if name.is_empty() { "" } else { ", " });
-        let hs = text(if w < 550.0 { 26.0 } else { 36.0 }, 700);
-        let hw = style::width_of(ui, &hello, hs);
-        let projects = data
-            .widgets
-            .get("hub:projects")
-            .and_then(|w| match w {
-                Widget::Projects { state: Load::Ready(p) } => Some(p.len()),
-                _ => None,
-            })
-            .unwrap_or(0);
-        let events = self.hub.external.get("today").map_or(0, |c| c.rows.len());
-        let timer = self.hub.external.get("timer").is_some_and(|c| !c.big.is_empty());
-        ui.clip(rect, 0.0, |ui| {
-            style::sparkles(ui, Point::new(x + 9.0, top + 8.0), 18.0, ui.theme().accent);
-            style::label(ui, &date_line, Rect::new(x + 26.0, top, w - 130.0, 18.0), text(12.0, 700), p.ink3);
-            style::label(ui, &hello, Rect::new(x, top + 23.0, hw, 44.0), hs, p.ink1);
-            style::label(ui, name, Rect::new(x + hw, top + 23.0, (w - hw).max(0.0), 44.0), hs, ui.theme().accent);
-            style::label(
-                ui,
-                tr(hub::summary(events, projects, timer)),
-                Rect::new(x, top + 73.0, w - 115.0, 23.0),
-                text(15.0, 400),
-                p.ink3,
-            );
-            control(
-                ui,
-                "customize",
-                tr(if self.hub.editing { "Done" } else { "Customize" }),
-                tr(if self.hub.editing { "Done" } else { "Customize" }),
-                Rect::new(x + w - 100.0, top + 67.0, 100.0, 34.0),
-                Msg::HubCustomize,
-                self.hub.editing,
-            );
-            let grid_y = top + 118.0;
-            for (i, (card, place)) in self.hub.cards.iter().zip(&placements).enumerate() {
-                let r = Rect::new(
-                    x + place.column as f32 * (cw + 8.0),
-                    grid_y + place.row as f32 * 172.0,
-                    place.width as f32 * (cw + 8.0) - 8.0,
-                    place.height as f32 * 172.0 - 8.0,
-                );
-                ui.with_id(&card.id, |ui| {
-                    let (title, glyph, color, tint, empty) = appearance(&card.id);
-                    let color = if ui.theme().kind == echo_ui::ThemeKind::Light { hex(tint) } else { hex(color) };
-                    let hit = style::hit(ui, "open", r, tr(title), action(&card.id));
-                    ui.fill(r, 12.0, p.surface1);
-                    style::gradient(ui, r, 12.0, hex(tint), [0.26, 0.09, 0.02]);
-                    ui.stroke(r, 12.0, 1.0, hex(tint).with_alpha(if hit.hovered { 0.7 } else { 0.42 }));
-                    let tile = Rect::new(r.x + 12.0, r.y + 12.0, 28.0, 28.0);
-                    ui.fill(tile, 8.0, p.tint(0.07));
-                    style::glyph(ui, glyph, tile.center(), 17.0, color);
-                    style::label(
-                        ui,
-                        tr(title),
-                        Rect::new(r.x + 50.0, r.y + 12.0, r.w - 62.0, 28.0),
-                        text(13.0, 700),
-                        p.ink1,
-                    );
-                    let key = format!("hub:{}", card.id);
-                    let mut value = self
-                        .hub
-                        .external
-                        .get(card.id.as_str())
-                        .cloned()
-                        .unwrap_or_else(|| content(data.widgets.get(&key), (data.now / 1_000_000) as i64));
-                    if card.id == "newyear" {
-                        value.big = hub::days_to_new_year(date).to_string();
-                        value.note = tr("Days until New Year").into();
-                    }
-                    let inner = Rect::new(
-                        r.x + 12.0,
-                        r.y + 50.0,
-                        r.w - 24.0,
-                        r.h - 62.0 - if self.hub.editing { 42.0 } else { 0.0 },
-                    );
-                    ui.clip(inner, 0.0, |ui| {
-                        let weather = data.widgets.get(&key).and_then(|w| match w {
-                            Widget::Weather { state: Load::Ready(w), .. } => Some(w),
-                            _ => None,
-                        });
-                        if let Some(weather) = weather.filter(|w| !w.hourly.is_empty()) {
-                            let hours = hub::next_hours(&weather.hourly, &date_string, hour);
-                            let count = hours.len().min(if place.width == 1 { 3 } else { 7 });
-                            if count == 0 {
-                                style::label(ui, tr("Open weather forecast"), inner, text(13.0, 500), p.ink3);
-                            }
-                            for (j, h) in hours.iter().take(count).enumerate() {
-                                let col = inner.w / count as f32;
-                                let hx = inner.x + j as f32 * col;
-                                style::centered(
-                                    ui,
-                                    h.time.get(11..16).unwrap_or(""),
-                                    Rect::new(hx, inner.y, col, 18.0),
-                                    text(11.0, 400),
-                                    p.ink3,
-                                );
-                                let emoji = crate::shell::popups::weather::emoji(h.code, h.is_day);
-                                let lang = if echo_core::i18n::language() == echo_core::i18n::Language::Uk {
-                                    "uk"
-                                } else {
-                                    "en"
-                                };
-                                let description = format!(
-                                    "{}: {}, {:.0}°",
-                                    h.time.get(11..16).unwrap_or(""),
-                                    echo_brain::feeds::weather::condition(h.code, lang),
-                                    h.temp
-                                );
-                                let hour_id = ui.make_id(&format!("hour-{j}"));
-                                ui.a11y_text(
-                                    hour_id,
-                                    echo_ui::Role::Text,
-                                    &description,
-                                    Rect::new(hx, inner.y, col, 82.0),
-                                );
-                                style::centered(
-                                    ui,
-                                    emoji,
-                                    Rect::new(hx, inner.y + 24.0, col, 28.0),
-                                    text(22.0, 400),
-                                    color,
-                                );
-                                style::centered(
-                                    ui,
-                                    &format!("{:.0}°", h.temp),
-                                    Rect::new(hx, inner.y + 58.0, col, 24.0),
-                                    text(16.0, 700),
-                                    p.ink1,
-                                );
-                            }
-                        } else if !value.rows.is_empty() {
-                            for (j, (label, note)) in value.rows.iter().take((inner.h / 52.0) as usize).enumerate() {
-                                let row = Rect::new(inner.x, inner.y + j as f32 * 52.0, inner.w, 46.0);
-                                ui.fill(row, 10.0, p.tint(0.04));
-                                ui.stroke(row, 10.0, 1.0, p.tint(0.06));
-                                style::label(
-                                    ui,
-                                    label,
-                                    Rect::new(row.x + 10.0, row.y + 5.0, row.w - 20.0, 18.0),
-                                    text(12.0, 600),
-                                    p.ink1,
-                                );
-                                style::label(
-                                    ui,
-                                    note,
-                                    Rect::new(row.x + 10.0, row.y + 24.0, row.w - 20.0, 16.0),
-                                    text(11.0, 400),
-                                    p.ink3,
-                                );
-                            }
-                        } else if !value.big.is_empty() {
-                            style::label(
-                                ui,
-                                &value.big,
-                                Rect::new(inner.x, inner.bottom() - 63.0, inner.w, 40.0),
-                                text(32.0, 700),
-                                color,
-                            );
-                            style::label(
-                                ui,
-                                &value.note,
-                                Rect::new(inner.x, inner.bottom() - 22.0, inner.w, 22.0),
-                                text(11.0, 400),
-                                p.ink3,
-                            );
-                        } else {
-                            style::label(
-                                ui,
-                                if value.note.is_empty() { tr(empty) } else { &value.note },
-                                inner,
-                                text(13.0, 500),
-                                p.ink3,
-                            );
-                        }
-                    });
-                    style::focus_ring(ui, &hit, 12.0);
-                    if self.hub.editing {
-                        let bar = Rect::new(r.x + 6.0, r.bottom() - 46.0, r.w - 12.0, 40.0);
-                        ui.fill(bar, 10.0, p.surface1);
-                        ui.stroke(bar, 10.0, 1.0, p.tint(0.18));
-                        let bw = (bar.w - 12.0) / 7.0;
-                        for j in 0..7 {
-                            let (label, name, msg, selected) = match j {
-                                0 => ("‹", tr("Move earlier"), Msg::HubEdit(Edit::Move(i, false)), false),
-                                1 => ("›", tr("Move later"), Msg::HubEdit(Edit::Move(i, true)), false),
-                                6 => ("×", tr("Remove card"), Msg::HubEdit(Edit::Remove(i)), false),
-                                _ => {
-                                    let size = Size::ALL[j - 2];
-                                    (
-                                        size.label(),
-                                        tr(size.label()),
-                                        Msg::HubEdit(Edit::Resize(i, size)),
-                                        card.size == size,
-                                    )
-                                }
-                            };
-                            control(
-                                ui,
-                                &format!("edit-{j}"),
-                                label,
-                                &format!("{}: {}", tr(title), name),
-                                Rect::new(bar.x + 3.0 + j as f32 * (bw + 1.0), bar.y + 6.0, bw, 28.0),
-                                msg,
-                                selected,
-                            );
-                        }
-                    }
-                });
-            }
-            let mut y = grid_y + rows as f32 * 172.0 + 10.0;
-            if self.hub.editing {
-                style::label(ui, tr("Add a card"), Rect::new(x, y, w, 20.0), text(12.0, 700), p.ink3);
-                y += 24.0;
-                for (i, id) in spare.iter().enumerate() {
-                    let r = Rect::new(x + (i % add_cols) as f32 * 165.0, y + (i / add_cols) as f32 * 42.0, 157.0, 34.0);
-                    let title = tr(appearance(id).0);
-                    control(
-                        ui,
-                        &format!("add-{id}"),
-                        &format!("+ {title}"),
-                        &format!("{}: {title}", tr("Add a card")),
-                        r,
-                        Msg::HubEdit(Edit::Add((*id).into())),
-                        false,
-                    );
-                }
-                y += spare.len().div_ceil(add_cols) as f32 * 42.0;
-            }
-            ui.fill(Rect::new(x, y, w, 1.0), 0.0, p.tint(0.08));
-            y += 14.0;
-            style::label(ui, &tr("Tools").to_uppercase(), Rect::new(x, y, w, 18.0), text(11.0, 700), p.ink4);
-            y += 26.0;
-            let tw = (w - 8.0 * (tool_cols as f32 - 1.0)) / tool_cols as f32;
-            for (i, id) in self.hub.tools.iter().enumerate() {
-                let r = Rect::new(x + (i % tool_cols) as f32 * (tw + 8.0), y + (i / tool_cols) as f32 * 64.0, tw, 56.0);
-                let c = HOME.iter().find(|c| c.0 == *id).unwrap_or(&HOME[0]);
-                let hit = style::hit(ui, id, r, tr(c.1), Msg::OpenWidget(c.0));
-                ui.fill(r, 12.0, p.surface1);
-                style::gradient(ui, r, 12.0, hex(c.5), [0.2, 0.07, 0.02]);
-                ui.stroke(r, 12.0, 1.0, hex(c.5).with_alpha(0.42));
-                style::glyph(
-                    ui,
-                    c.3,
-                    Point::new(r.x + 20.0, r.center().y),
-                    18.0,
-                    if ui.theme().kind == echo_ui::ThemeKind::Light { hex(c.5) } else { hex(c.4) },
-                );
-                style::label(ui, tr(c.1), Rect::new(r.x + 38.0, r.y, r.w - 44.0, r.h), text(12.0, 700), p.ink1);
-                style::focus_ring(ui, &hit, 12.0);
-            }
-        });
+pub(super) fn calendar_content(connected: bool, agenda: Option<Content>) -> Content {
+    if connected {
+        agenda.unwrap_or_else(|| Content { note: tr("No events today").into(), ..Content::default() })
+    } else {
+        Content::default()
     }
 }
 
 /// Windowless preview only: fixture data never reaches the live hub or its caches.
 pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: bool) {
     view.hub.name = "Morgan".into();
+    view.hub.cards = [
+        "today",
+        "projects",
+        "news",
+        "rates",
+        "system",
+        "limits",
+        "timer",
+        "music",
+        "forecast",
+        "clipboard",
+        "recorder",
+        "sudoku",
+        "map",
+        "speedtest",
+        "newyear",
+    ]
+    .into_iter()
+    .map(|id| Card { id: id.into(), size: Size::Small })
+    .collect();
     view.hub.editing = editing;
     let rows = |items: &[(&str, &str)]| Content {
         rows: items.iter().map(|(a, b)| ((*a).into(), (*b).into())).collect(),
         ..Content::default()
     };
-    view.hub.external.insert(
-        "today",
-        rows(&[("Library visit", "09:30"), ("Design review", "12:15"), ("Walk by the river", "17:00")]),
-    );
+    view.hub.external.insert("today", Content { note: tr("No events today").into(), ..Content::default() });
     view.hub.external.insert("projects", rows(&[("field-notes", "Rust"), ("garden-journal", "VS Code")]));
     view.hub.external.insert("timer", Content { big: "07:25".into(), note: "Bread".into(), rows: Vec::new() });
-    view.hub
-        .external
-        .insert("rates", Content { big: "42.15".into(), note: "USD → UAH · fixture".into(), rows: Vec::new() });
+    view.hub.external.insert(
+        "rates",
+        Content {
+            big: "42.15".into(),
+            note: "USD → UAH · NBU · 2026-12-26".into(),
+            rows: vec![("EUR".into(), "44.20".into()), ("BTC".into(), "90000".into())],
+        },
+    );
     view.hub.external.insert("system", Content { big: "34%".into(), note: "8.2 / 24 GB".into(), rows: Vec::new() });
     view.hub.external.insert(
         "news",
         rows(&[
             ("A new observatory opens its doors", "Science · fixture"),
             ("City gardens welcome winter visitors", "Local · fixture"),
+            ("A spacecraft begins its next journey", "Science · fixture"),
         ]),
+    );
+    live.insert(
+        "hub:system".into(),
+        Widget::Hardware {
+            state: Load::Ready(echo_core::widgets::Hardware {
+                cpu: 12.0,
+                ram_used_gb: 10.08,
+                ram_total_gb: 24.0,
+                disks: vec![("C:".into(), 74.0, 100.0)],
+            }),
+        },
+    );
+    view.hub
+        .external
+        .insert("limits", rows(&[("Claude · 5 hours", "38%"), ("Claude · week", "54%"), ("ChatGPT · week", "81%")]));
+    view.hub
+        .external
+        .insert("recorder", Content { big: "42:18".into(), note: "Meeting · Dec 25".into(), rows: vec![] });
+    view.hub.external.insert("speedtest", Content { big: "312".into(), note: "Mbit/s · fixture".into(), rows: vec![] });
+    view.hub.external.insert(
+        "clipboard",
+        rows(&[("Meeting link for Saturday", ""), ("Shopping: tangerines, candles", ""), ("Franka Street 12", "")]),
     );
     let hourly = (12..=23)
         .map(|hour| hub::Hour {
             time: format!("2026-12-26T{hour:02}:00"),
             temp: 7.0 + (hour % 4) as f64,
-            code: if hour % 3 == 0 { 0 } else { 3 },
+            code: [0, 2, 61, 3][hour as usize % 4],
             is_day: hour < 17,
         })
         .collect();
@@ -511,7 +314,23 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
         Widget::Weather {
             city: Some("Bristol".into()),
             state: Load::Ready(echo_core::widgets::Weather {
+                sky: hub::SkyData {
+                    utc_offset_seconds: Some(0),
+                    latitude: Some(51.45),
+                    sunrise: "2026-12-26T08:15".into(),
+                    sunset: "2026-12-26T16:05".into(),
+                    code: Some(2),
+                    daily: (26..=31)
+                        .map(|day| hub::Day {
+                            date: format!("2026-12-{day}"),
+                            min: (day - 30) as f64,
+                            max: (day - 27) as f64,
+                            code: if day % 2 == 0 { 3 } else { 0 },
+                        })
+                        .collect(),
+                },
                 city: "Bristol".into(),
+                condition: tr("Partly cloudy").into(),
                 temp: 7.0,
                 min: 5.0,
                 max: 11.0,
@@ -526,6 +345,221 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
 mod tests {
     use super::*;
     use echo_ui::{Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn hourly_strip_and_default_page_gaps_are_balanced() {
+        use echo_ui::DrawOp;
+        let mut view = ChatView::default();
+        let mut live = HashMap::new();
+        sample(&mut view, &mut live, false);
+        view.hub.cards = hub::defaults();
+        let data = ChatData {
+            messages: vec![],
+            headers: &[],
+            current: "fixture",
+            revision: 0,
+            streaming: false,
+            can_continue: false,
+            provider: "",
+            model: String::new(),
+            attachments: &[],
+            now: 0,
+            zone_secs: 0,
+            widgets: &live,
+        };
+        let mut canvas = RecordingCanvas::new();
+        let mut session = Session::new();
+        session.run(&mut canvas, &Theme::dark(), 1.5, &Input::default(), Rect::new(0.0, 0.0, 980.0, 698.0), |ui| {
+            view.view(ui, &data);
+        });
+        let strip = canvas
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::FillRRect { rect, radius, .. } if *radius == 14.0 && rect.h == 82.0 => Some(*rect),
+                _ => None,
+            })
+            .expect("hourly strip");
+        let hour = canvas
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::Text { text, rect, .. } if text == "12:00" => Some(*rect),
+                _ => None,
+            })
+            .unwrap();
+        let temp = canvas
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::Text { text, rect, .. }
+                    if text == "7\u{b0}" && rect.y > hour.y && rect.bottom() < strip.bottom() =>
+                {
+                    Some(*rect)
+                }
+                _ => None,
+            })
+            .unwrap();
+        assert!(((hour.y - strip.y) - (strip.bottom() - temp.bottom())).abs() < 0.1);
+        let sky = canvas
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::PushClip { rect, radius } if *radius == 20.0 => Some(*rect),
+                _ => None,
+            })
+            .unwrap();
+        let command = session.frame().hits.iter().find(|h| h.role == echo_ui::Role::Edit).unwrap().rect;
+        let bar = canvas
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::FillRRect { rect, radius, .. }
+                    if *radius > 0.0 && rect.contains(command.center()) && rect.w > 900.0 =>
+                {
+                    Some(*rect)
+                }
+                _ => None,
+            })
+            .unwrap();
+        assert!(((sky.y - bar.bottom()) - sky.x).abs() < 0.1);
+        let bottom = view.hub.hits.values().map(|(_, r)| r.bottom()).fold(0.0, f32::max);
+        let footer = session.frame().hits.iter().find(|h| h.action == Some(Msg::HubCustomize)).unwrap().rect;
+        assert!((footer.y - bottom - 10.0).abs() < 0.1);
+        let rates = view.hub.hits.values().find(|(name, _)| name == "rates").unwrap().1;
+        let stub: Vec<_> = canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Text { text, rect, .. } if text == "EUR" || text == "BTC" => Some(*rect),
+                _ => None,
+            })
+            .collect();
+        assert!(((stub[0].y - rates.y) - (rates.bottom() - stub[1].bottom())).abs() < 0.1);
+    }
+
+    #[test]
+    fn recorded_card_bodies_have_equal_vertical_insets() {
+        use echo_ui::DrawOp;
+        for variant in 0..3 {
+            let short = variant > 0;
+            for width in [480.0, 980.0] {
+                let mut view = ChatView::default();
+                let mut live = HashMap::new();
+                sample(&mut view, &mut live, false);
+                view.hub.external.insert(
+                    "today",
+                    Content {
+                        rows: vec![
+                            ("Planning".into(), "09:00".into()),
+                            ("Review".into(), "12:00".into()),
+                            ("Walk".into(), "17:00".into()),
+                        ],
+                        ..Content::default()
+                    },
+                );
+                view.hub.external.insert(
+                    "music",
+                    Content { rows: vec![("Fixture track".into(), "Fixture artist".into())], ..Content::default() },
+                );
+                if short {
+                    for value in view.hub.external.values_mut() {
+                        value.rows.truncate(1);
+                        if let Some((line, _)) = value.rows.first_mut() {
+                            *line = "Short".into();
+                        }
+                        if variant == 2 {
+                            *value = Content::default();
+                        }
+                    }
+                    live.clear();
+                }
+                let data = ChatData {
+                    messages: vec![],
+                    headers: &[],
+                    current: "fixture",
+                    revision: 0,
+                    streaming: false,
+                    can_continue: false,
+                    provider: "",
+                    model: String::new(),
+                    attachments: &[],
+                    now: 0,
+                    zone_secs: 0,
+                    widgets: &live,
+                };
+                let mut canvas = RecordingCanvas::new();
+                Session::new().run(
+                    &mut canvas,
+                    &Theme::dark(),
+                    1.5,
+                    &Input::default(),
+                    Rect::new(0.0, 0.0, width, 698.0),
+                    |ui| {
+                        view.view(ui, &data);
+                    },
+                );
+                for (name, card) in view.hub.hits.values() {
+                    let (start, inner) = canvas
+                        .ops
+                        .iter()
+                        .enumerate()
+                        .find_map(|(i, op)| {
+                            if let DrawOp::PushClip { rect, radius } = op {
+                                if *radius == 0.0
+                                    && rect.x > card.x
+                                    && rect.right() < card.right()
+                                    && rect.y >= card.y
+                                    && rect.bottom() <= card.bottom()
+                                {
+                                    return Some((i + 1, *rect));
+                                }
+                            }
+                            None
+                        })
+                        .unwrap_or_else(|| panic!("body clip: {name}"));
+                    let mut top = f32::MAX;
+                    let mut bottom = f32::MIN;
+                    for op in &canvas.ops[start..] {
+                        let bounds = match op {
+                            DrawOp::PopClip => break,
+                            DrawOp::Text { text, rect, .. } | DrawOp::Serif { text, rect, .. } if !text.is_empty() => {
+                                Some((rect.y, rect.bottom()))
+                            }
+                            DrawOp::FillRRect { rect, .. } => Some((rect.y, rect.bottom())),
+                            DrawOp::Arc { center, radius, width, .. } => {
+                                Some((center.y - radius - width / 2.0, center.y + radius + width / 2.0))
+                            }
+                            _ => None,
+                        };
+                        if let Some((a, b)) = bounds {
+                            top = top.min(a);
+                            bottom = bottom.max(b);
+                        }
+                    }
+                    assert!(top.is_finite() && top < bottom, "content: {name}");
+                    assert!(
+                        (top - inner.y).abs() < 0.1 && (bottom - inner.bottom()).abs() < 0.1,
+                        "natural bounds: {name}, short={short}, {top}..{bottom}, {inner:?}"
+                    );
+                    let body_top = card.y
+                        + if name == "today" && card.w >= 270.0 {
+                            8.0
+                        } else if name == "clipboard" {
+                            48.0
+                        } else if name == "map" {
+                            14.0
+                        } else {
+                            34.0
+                        };
+                    assert!(
+                        ((top - body_top) - (card.bottom() - 14.0 - bottom)).abs() < 0.1,
+                        "balanced insets: {name}, short={short}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn edit_controls_are_named_focusable_and_above_the_card_hit() {
@@ -559,22 +593,225 @@ mod tests {
                         view.view(ui, &data);
                     },
                 );
-                let hits = &session.frame().hits;
                 for action in [
                     Msg::HubCustomize,
                     Msg::HubEdit(Edit::Move(0, false)),
                     Msg::HubEdit(Edit::Resize(0, Size::Large)),
                     Msg::HubEdit(Edit::Remove(0)),
-                    Msg::HubEdit(Edit::Add("music".into())),
+                    Msg::HubEdit(Edit::Add("clipboard".into())),
                 ] {
-                    let hit = hits.iter().find(|h| h.action.as_ref() == Some(&action)).expect("control is recorded");
+                    let hit = session
+                        .frame()
+                        .hits
+                        .iter()
+                        .find(|h| h.action.as_ref() == Some(&action))
+                        .expect("control is recorded");
+                    if hit.clip.is_some() {
+                        let viewport = view.hub.viewport;
+                        let delta = if hit.rect.y < viewport.y {
+                            hit.rect.y - viewport.y
+                        } else if hit.rect.bottom() > viewport.bottom() {
+                            hit.rect.bottom() - viewport.bottom()
+                        } else {
+                            0.0
+                        };
+                        view.hub.offset = (view.hub.offset + delta).clamp(0.0, view.hub.max_scroll);
+                        session.run(
+                            &mut RecordingCanvas::new(),
+                            &theme,
+                            1.0,
+                            &Input::default(),
+                            Rect::new(0.0, 0.0, width, 1048.0),
+                            |ui| {
+                                view.view(ui, &data);
+                            },
+                        );
+                    }
+                    let hits = &session.frame().hits;
+                    let hit =
+                        hits.iter().find(|h| h.action.as_ref() == Some(&action)).expect("control remains recorded");
                     assert!(hit.focusable && !hit.name.is_empty());
                     let at = hit.rect.center();
-                    let top = hits.iter().rev().find(|h| h.rect.contains(at));
+                    let top =
+                        hits.iter().rev().find(|h| h.rect.contains(at) && h.clip.is_none_or(|clip| clip.contains(at)));
                     assert_eq!(top.and_then(|h| h.action.as_ref()), Some(&action));
                 }
                 assert!(view.hub.max_scroll > 0.0 || width > 1000.0);
             }
+        }
+    }
+
+    #[test]
+    fn footer_stays_pinned_and_cards_scroll_without_overlapping_it() {
+        let live = HashMap::new();
+        let data = ChatData {
+            messages: vec![],
+            headers: &[],
+            current: "fixture",
+            revision: 0,
+            streaming: false,
+            can_continue: false,
+            provider: "",
+            model: String::new(),
+            attachments: &[],
+            now: 0,
+            zone_secs: 0,
+            widgets: &live,
+        };
+        for (width, height) in [(980.0, 698.0), (700.0, 460.0), (480.0, 600.0), (320.0, 400.0)] {
+            let bounds = Rect::new(0.0, 0.0, width, height);
+            let mut view = ChatView::default();
+            view.hub.editing = true;
+            let mut session = Session::<Msg>::new();
+            let mut footer = Vec::new();
+            for bottom in [false, true] {
+                view.hub.offset = if bottom { f32::MAX } else { 0.0 };
+                session.run(&mut RecordingCanvas::new(), &Theme::dark(), 1.0, &Input::default(), bounds, |ui| {
+                    view.view(ui, &data);
+                });
+                let hits = &session.frame().hits;
+                let pinned: Vec<_> = hits
+                    .iter()
+                    .filter(|h| matches!(h.action, Some(Msg::HubCustomize) | Some(Msg::OpenWidget("filesearch"))))
+                    .map(|h| h.rect)
+                    .collect();
+                assert_eq!(pinned.len(), 2);
+                for r in &pinned {
+                    assert!(r.y >= view.hub.viewport.bottom() && r.bottom() <= height);
+                }
+                if bottom {
+                    assert_eq!(pinned, footer);
+                    assert_eq!(view.hub.offset, view.hub.max_scroll);
+                } else {
+                    footer = pinned;
+                }
+                for hit in hits.iter().filter(|h| h.clip == Some(view.hub.viewport)) {
+                    assert!(hit.rect.x >= 0.0 && hit.rect.right() <= width);
+                }
+            }
+            assert!(!view.wheel(echo_ui::Point::new(width - 40.0, height - 25.0), 1.0, (width, height)));
+        }
+    }
+
+    #[test]
+    fn wheel_down_moves_to_later_cards_and_up_returns() {
+        let mut view = ChatView::default();
+        view.hub.visible = true;
+        view.hub.viewport = Rect::new(0.0, 100.0, 972.0, 440.0);
+        view.hub.max_scroll = 800.0;
+        let down = crate::shell::host::wheel_notches(usize::from(-120_i16 as u16) << 16);
+        let at = Point::new(400.0, 300.0);
+        assert!(view.wheel(at, down, (972.0, 600.0)));
+        assert_eq!(view.hub.offset, 68.0);
+        assert!(view.wheel(at, -down, (972.0, 600.0)));
+        assert_eq!(view.hub.offset, 0.0);
+    }
+
+    #[test]
+    fn connected_empty_calendar_shows_no_connect_action_or_filler() {
+        let live = HashMap::new();
+        let data = ChatData {
+            messages: vec![],
+            headers: &[],
+            current: "fixture",
+            revision: 0,
+            streaming: false,
+            can_continue: false,
+            provider: "",
+            model: String::new(),
+            attachments: &[],
+            now: 0,
+            zone_secs: 0,
+            widgets: &live,
+        };
+        let mut view = ChatView::default();
+        view.hub.cards.retain(|c| c.id == "today");
+        view.hub.external.insert(
+            "today",
+            calendar_content(true, Some(Content { note: tr("No events today").into(), ..Content::default() })),
+        );
+        let mut recorded = RecordingCanvas::new();
+        Session::new().run(
+            &mut recorded,
+            &Theme::dark(),
+            1.5,
+            &Input::default(),
+            Rect::new(0.0, 0.0, 972.0, 600.0),
+            |ui| {
+                view.view(ui, &data);
+            },
+        );
+        let texts: Vec<_> = recorded
+            .ops
+            .iter()
+            .filter_map(|op| if let echo_ui::DrawOp::Text { text, .. } = op { Some(text.as_str()) } else { None })
+            .collect();
+        assert!(texts.contains(&tr("No events today")));
+        assert!(!texts.contains(&tr("Connect a calendar")));
+        assert!(!texts.contains(&tr("No data yet")));
+        assert_eq!(calendar_content(false, None), Content::default());
+        assert_eq!(calendar_content(true, None).note, tr("No events today"));
+    }
+
+    #[test]
+    fn rates_pair_appears_once_and_clipboard_heading_aligns_with_strips() {
+        for width in [320.0, 972.0] {
+            let mut live = HashMap::new();
+            let mut view = ChatView::default();
+            sample(&mut view, &mut live, false);
+            view.hub.cards.retain(|c| matches!(c.id.as_str(), "rates" | "clipboard"));
+            let data = ChatData {
+                messages: vec![],
+                headers: &[],
+                current: "fixture",
+                revision: 0,
+                streaming: false,
+                can_continue: false,
+                provider: "",
+                model: String::new(),
+                attachments: &[],
+                now: 0,
+                zone_secs: 0,
+                widgets: &live,
+            };
+            let mut canvas = RecordingCanvas::new();
+            Session::new().run(
+                &mut canvas,
+                &Theme::dark(),
+                1.0,
+                &Input::default(),
+                Rect::new(0.0, 0.0, width, 1048.0),
+                |ui| {
+                    view.view(ui, &data);
+                },
+            );
+            let texts: Vec<_> = canvas
+                .ops
+                .iter()
+                .filter_map(|op| {
+                    if let echo_ui::DrawOp::Text { text, rect, .. } = op {
+                        Some((text.as_str(), *rect))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let pair = "USD \u{2192} UAH";
+            assert_eq!(texts.iter().filter(|(text, _)| text.contains(pair)).count(), 1);
+            assert!(texts.iter().any(|(text, _)| *text == "NBU \u{b7} 2026-12-26"));
+            let heading = texts.iter().find(|(text, _)| *text == tr("Clipboard board").to_uppercase()).unwrap().1;
+            let note = texts.iter().find(|(text, _)| *text == "Meeting link for Saturday").unwrap().1;
+            let strip = canvas
+                .ops
+                .iter()
+                .find_map(|op| match op {
+                    echo_ui::DrawOp::FillRRect { rect, radius, .. } if *radius == 5.0 && rect.y == note.y => {
+                        Some(*rect)
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(heading.x, strip.x);
         }
     }
 
@@ -584,9 +821,13 @@ mod tests {
         for state in [Load::Loading, Load::Failed("fixture failure".into())] {
             assert_eq!(content(Some(&Widget::Hardware { state }), 0), Content::default());
         }
-        let settings = Settings { enabled_home_widgets: Vec::new(), hub_cards: Vec::new(), ..Default::default() };
+        let settings = Settings { enabled_home_widgets: Vec::new(), hub_cards_8a: Vec::new(), ..Default::default() };
         let mut state = State::default();
         state.configure(&settings);
         assert!(state.cards.is_empty() && state.tools.is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "hub_drag_tests.rs"]
+mod drag_tests;

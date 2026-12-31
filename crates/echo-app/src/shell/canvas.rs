@@ -89,6 +89,18 @@ impl Canvas for PainterCanvas<'_, '_> {
         self.painter.pop_clip();
         self.keep(result);
     }
+    fn serif_text(&mut self, text: &str, r: Rect, size: f32, weight: u16, color: Color) {
+        let style = GfxText {
+            family: "Georgia",
+            size,
+            weight,
+            max_lines: if r.h > size * 2.0 { 2 } else { 1 },
+            valign: echo_gfx::VAlign::Top,
+            ..GfxText::default()
+        };
+        let result = self.painter.draw_text(text, rect(r), &style, self.color(color));
+        self.keep(result);
+    }
     fn glyph(&mut self, glyph: char, r: Rect, size: f32, color: Color) {
         let result = self.painter.draw_icon(glyph, rect(r), size, self.color(color));
         self.keep(result);
@@ -161,6 +173,15 @@ impl Canvas for PainterCanvas<'_, '_> {
             }
         }
     }
+    fn measure_serif(&mut self, text: &str, width: f32, size: f32, weight: u16) -> Point {
+        match measure_serif(self.painter.dwrite(), text, width, size, weight) {
+            Ok(m) => m,
+            Err(e) => {
+                self.error.get_or_insert(e);
+                Point::default()
+            }
+        }
+    }
     fn measure_text(&mut self, text: &str, style: &TextStyle) -> Point {
         match echo_gfx::measure_text(self.painter.dwrite(), text, &text_style(style, TextAlign::Start), None) {
             Ok(m) => Point::new(m.width, m.height),
@@ -186,6 +207,9 @@ impl<'a> MeasuredCanvas<'a> {
 }
 
 impl Canvas for MeasuredCanvas<'_> {
+    fn serif_text(&mut self, text: &str, r: Rect, size: f32, weight: u16, color: Color) {
+        self.rec.serif_text(text, r, size, weight, color);
+    }
     fn fill_rrect(&mut self, r: Rect, radius: f32, color: Color) {
         self.rec.fill_rrect(r, radius, color);
     }
@@ -237,6 +261,12 @@ impl Canvas for MeasuredCanvas<'_> {
             Err(_) => self.rec.measure_math(text, size),
         }
     }
+    fn measure_serif(&mut self, text: &str, width: f32, size: f32, weight: u16) -> Point {
+        match measure_serif(self.gfx.dwrite(), text, width, size, weight) {
+            Ok(m) => m,
+            Err(_) => self.rec.measure_serif(text, width, size, weight),
+        }
+    }
     fn measure_text(&mut self, text: &str, style: &TextStyle) -> Point {
         match self.gfx.measure_text(text, &text_style(style, TextAlign::Start)) {
             Ok(m) if !text.is_empty() => Point::new(m.width, m.height),
@@ -252,6 +282,7 @@ pub fn replay(ops: &[DrawOp], to: &mut dyn Canvas) {
             DrawOp::FillRRect { rect, radius, color } => to.fill_rrect(*rect, *radius, *color),
             DrawOp::StrokeRRect { rect, radius, width, color } => to.stroke_rrect(*rect, *radius, *width, *color),
             DrawOp::Text { text, rect, style, color, opts } => to.text(text, *rect, style, *color, *opts),
+            DrawOp::Serif { text, rect, size, weight, color } => to.serif_text(text, *rect, *size, *weight, *color),
             DrawOp::Glyph { glyph, rect, size, color } => to.glyph(*glyph, *rect, *size, *color),
             DrawOp::Image { id, rect } => to.image(*id, *rect),
             DrawOp::Line { a, b, width, color } => to.line(*a, *b, *width, *color),
@@ -278,6 +309,18 @@ mod tests {
     use echo_ui::RecordingCanvas;
 
     #[test]
+    fn serif_measurement_tracks_wrapping_and_caps_headlines_at_two_lines() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let mut canvas = MeasuredCanvas::new(&gfx);
+        let short = canvas.measure_serif("Short", 180.0, 17.0, 700);
+        let wrapped = canvas.measure_serif("A new observatory opens its doors", 180.0, 17.0, 700);
+        let long = canvas.measure_serif(&"A long headline ".repeat(20), 180.0, 17.0, 700);
+        assert!(short.y > 0.0);
+        assert!((wrapped.y - short.y * 2.0).abs() < 0.1);
+        assert!((long.y - wrapped.y).abs() < 0.1);
+    }
+
+    #[test]
     fn replay_keeps_every_op_in_order() {
         let mut a = RecordingCanvas::new();
         let r = Rect::new(1.0, 2.0, 30.0, 10.0);
@@ -285,6 +328,8 @@ mod tests {
         a.push_opacity(0.5);
         a.fill_rrect(r, 4.0, c);
         a.text("x", r, &TextStyle::new(14.0, 400), c, TextOpts::default());
+        a.path("M0 0L24 0L12 24Z", r, c);
+        a.serif_text("headline", r, 14.0, 700, c);
         a.glyph('\u{E767}', r, 16.0, c);
         a.pop_opacity();
         let mut b = RecordingCanvas::new();
@@ -362,6 +407,7 @@ mod raster_tests {
             canvas.line(Point::new(0.0, 0.0), Point::new(5.0, 5.0), 1.0, c);
             canvas.arc(Point::new(5.0, 5.0), 4.0, 0.0, 90.0, 1.0, c);
             canvas.path("M0 0L1 1", r, c);
+            canvas.serif_text("headline", r, 14.0, 700, c);
             canvas.push_clip(r, 2.0);
             canvas.push_opacity(0.5);
             canvas.shadow(r, 4.0, &shadow);
@@ -376,4 +422,18 @@ mod raster_tests {
         draw(&mut actual);
         assert_eq!(actual.rec.ops, expected.ops);
     }
+}
+
+/// Measure the same font and wrapping used by serif drawing, capped at two lines.
+pub fn measure_serif(
+    dwrite: &echo_gfx::windows::Win32::Graphics::DirectWrite::IDWriteFactory,
+    text: &str,
+    width: f32,
+    size: f32,
+    weight: u16,
+) -> echo_gfx::windows::core::Result<Point> {
+    let style =
+        GfxText { family: "Georgia", size, weight, max_lines: 0, valign: echo_gfx::VAlign::Top, ..GfxText::default() };
+    let m = echo_gfx::measure_text(dwrite, text, &style, Some(width))?;
+    Ok(Point::new(m.width, m.height / m.lines.max(1) as f32 * m.lines.min(2) as f32))
 }

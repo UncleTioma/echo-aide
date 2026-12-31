@@ -73,7 +73,7 @@ model!(Settings {
     file_search_engine: String = "go".into(),
     enabled_home_widgets: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
     hub_name: String = String::new(),
-    hub_cards: Vec<crate::hub::Card> = crate::hub::defaults(),
+    hub_cards_8a: Vec<crate::hub::Card> = crate::hub::defaults(),
     home_widgets_order: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
     enabled_companion_tabs: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
     widgets_left: Vec<String> = strings(&["calculator", "map", "sudoku"]),
@@ -112,7 +112,7 @@ impl Settings {
     }
 
     pub(super) fn validate(&mut self, warnings: &mut Vec<Warning>) {
-        crate::hub::normalize(&mut self.hub_cards);
+        crate::hub::normalize(&mut self.hub_cards_8a);
         let defaults = Self::default();
         macro_rules! check {
             ($field:ident, $valid:expr) => {

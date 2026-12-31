@@ -23,7 +23,15 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
-- The empty chat is now a configurable hub with a local greeting, live widget summaries, hourly weather, and a Tools row. Customize the card order and sizes, remove or add cards, and set your greeting name in Settings; the layout survives a restart.
+- Hub card bodies and hourly forecasts now have balanced vertical padding, including short content; page gaps are consistent.
+
+- The default hub now has six small cards: Today, Next 5 days, Rates, This PC, News and Now playing. Corrected countdown plurals, removed the repeated currency pair and aligned the clipboard heading with its note strips.
+
+- Drag hub cards to reorder them in normal or Customize mode, with spring previews, edge scrolling and Esc to cancel. Keyboard reorder buttons remain available.
+
+- Fixed live hub landscape paths, wheel direction, connected empty calendars, folder/ticket/clipboard details and compact tools; reset the unreleased layout defaults under a new settings key.
+
+- The empty chat now opens on a calm illustrated sky that follows the season, city daylight and weather. Object-shaped cards scroll together above pinned tools; Customize offers S/M/L sizes and optional five-day weather, clipboard shelf, recorder, map and speed-test cards. Existing saved layouts and actions are preserved.
 - Weather widgets now offer Day (next 24 hours) and Week (seven days) forecasts alongside the existing Compact and Detailed current weather. Forecasts use city-local time and your temperature units.
 
 ### Added

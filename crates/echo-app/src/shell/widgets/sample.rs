@@ -114,6 +114,7 @@ pub fn all() -> Vec<Widget> {
         Widget::Weather {
             city: None,
             state: Load::Ready(Weather {
+                sky: Default::default(),
                 hourly: Vec::new(),
                 city: "Kyiv".into(),
                 temp: -1.0,

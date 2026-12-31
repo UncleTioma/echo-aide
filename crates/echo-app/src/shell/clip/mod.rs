@@ -267,6 +267,14 @@ impl Clip {
         .map(|target| BarDrop { _target: target, state })
     }
 
+    /// Uses only the already filtered history; never starts the service or reads the clipboard.
+    pub fn hub_notes(&self) -> Vec<String> {
+        self.service.as_ref().map_or_else(Vec::new, |(service, _)| {
+            let lists = service.lists();
+            echo_core::hub::clipboard_notes(&lists.history.entries)
+        })
+    }
+
     /// What the bar shows; `over` is a drag above it.
     pub fn bar(&self, over: Option<bool>) -> BarClip {
         let open = self.popup.as_ref().map(|p| p.state.filter == Filter::Shelf);

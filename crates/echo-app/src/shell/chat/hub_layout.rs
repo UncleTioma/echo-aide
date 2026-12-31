@@ -1,0 +1,792 @@
+//! The scrolling hub viewport and pinned tools. Data stays in the parent module.
+use super::*;
+
+pub(super) fn palette(ui: &Ui<'_, Msg>) -> Palette {
+    let mut p = Palette::of(ui.theme());
+    let light = ui.theme().kind == echo_ui::ThemeKind::Light;
+    p.surface0 = hex(if light { 0xf2f3f7 } else { 0x1b1d25 });
+    p.surface1 = hex(if light { 0xffffff } else { 0x262834 });
+    p.ink3 = hex(if light { 0x515c76 } else { 0xaab8d6 });
+    p
+}
+impl ChatView {
+    pub(in crate::shell::chat) fn paint_home(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>, rect: Rect) {
+        let p = palette(ui);
+        let w = (rect.w - 32.0).max(1.0);
+        let columns = if w >= 840.0 {
+            3
+        } else if w >= 550.0 {
+            2
+        } else {
+            1
+        };
+        let cw = (w - 10.0 * (columns - 1) as f32) / columns as f32;
+        let sky_h = if rect.h < 360.0 {
+            144.0
+        } else if columns == 1 {
+            184.0
+        } else {
+            200.0
+        };
+        self.hub.viewport = Rect::new(rect.x, rect.y, rect.w, (rect.h - 52.0).max(0.0));
+        self.hub.drag_input(ui, columns, cw, Point::new(rect.x + 16.0, rect.y + sky_h + 10.0));
+        self.hub.hits.clear();
+        self.hub.layers.clear();
+        // The weather is part of the sky now; keep its saved entry for compatibility.
+        let cards: Vec<_> = self
+            .hub
+            .preview()
+            .into_iter()
+            .enumerate()
+            .map(|(i, mut c)| {
+                if c.id == "weather" {
+                    c.id = "forecast".into();
+                }
+                (i, c)
+            })
+            .collect();
+        let visible_cards: Vec<_> = cards.iter().map(|(_, c)| c.clone()).collect();
+        let placements = hub::place(&visible_cards, columns);
+        let rows = placements.iter().map(|p| p.row + 1).max().unwrap_or(0);
+        let spare: Vec<_> = hub::CATALOGUE
+            .into_iter()
+            .filter(|id| *id != "weather" && !cards.iter().any(|(_, c)| c.id == *id))
+            .collect();
+        let add_cols = (w / 170.0).floor().max(1.0) as usize;
+        let add_h = if self.hub.editing { 32.0 + spare.len().div_ceil(add_cols) as f32 * 40.0 } else { 0.0 };
+        let tools: Vec<_> = std::iter::once("timer")
+            .chain(self.hub.tools.iter().copied())
+            .map(|id| {
+                let title = match id {
+                    "filesearch" => "File search",
+                    "calculator" => "Calculator",
+                    "ipcalc" => "IP calc",
+                    "password" => "Passwords",
+                    "sudoku" => "Sudoku",
+                    "map" => "Map",
+                    _ => "Timer 5 min",
+                };
+                let width = ui.canvas().measure_text(tr(title), &text(11.0, 500)).x + 36.0;
+                (id, title, width)
+            })
+            .collect();
+        let compact_tools = tools.iter().map(|(_, _, width)| width + 6.0).sum::<f32>() > w - 106.0;
+        let tool_width = ((w - 106.0) / tools.len().max(1) as f32).max(24.0);
+        let footer_h = 52.0;
+        let total = sky_h + rows as f32 * 162.0 + add_h;
+        let viewport = Rect::new(rect.x, rect.y, rect.w, (rect.h - footer_h).max(0.0).min(total));
+        self.hub.viewport = viewport;
+        self.hub.max_scroll = (total - viewport.h).max(0.0);
+        self.hub.offset = self.hub.offset.clamp(0.0, self.hub.max_scroll);
+        let x = rect.x + 16.0;
+        let top = rect.y - self.hub.offset;
+        let (date, hour, minute) = hub::local_date((data.now / 1_000_000_000) as i64 + data.zone_secs);
+        let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            [echo_core::calendar::weekday_monday_first(date.year, date.month, date.day)];
+        let weather = data.widgets.get("hub:weather").and_then(|w| {
+            if let Widget::Weather { state: Load::Ready(w), .. } = w {
+                Some(w)
+            } else {
+                None
+            }
+        });
+        let solar =
+            weather.and_then(|w| Some((hub::clock_minutes(&w.sky.sunrise)?, hub::clock_minutes(&w.sky.sunset)?)));
+        let (city_date, city_hour, city_minute) = weather
+            .and_then(|w| w.sky.utc_offset_seconds)
+            .map(|offset| hub::local_date((data.now / 1_000_000_000) as i64 + i64::from(offset)))
+            .unwrap_or((date, hour, minute));
+        let scene = hub::scene(
+            city_date.month,
+            weather.and_then(|w| w.sky.latitude),
+            city_hour * 60 + city_minute,
+            solar,
+            weather.and_then(|w| w.sky.code),
+        );
+        let name = hub::display_name(&self.hub.name, &self.hub.account);
+        let greeting = format!("{}{}{}", tr(hub::greeting(hour)), if name.is_empty() { "" } else { ", " }, name);
+        let timer = self.hub.external.get("timer").is_some_and(|c| !c.big.is_empty());
+        ui.fill(rect, 0.0, p.surface0);
+        ui.clip(viewport, 0.0, |ui| {
+            let sky = Rect::new(x, top, w, sky_h);
+            art::sky(ui, sky, scene);
+            let weather_hit =
+                style::hit(ui, "sky-weather", sky, tr("Open weather forecast"), Msg::OpenWidget("weather"));
+            let white = hex(0xffffff);
+            let text_w = if columns == 1 { w - 40.0 } else { w - 190.0 };
+            style::label(
+                ui,
+                &format!(
+                    "{}, {} {} · {hour:02}:{minute:02}",
+                    tr(weekday),
+                    tr(echo_core::calendar::month_name(date.month)),
+                    date.day
+                ),
+                Rect::new(x + 22.0, top + 15.0, if columns == 1 { text_w - 110.0 } else { text_w }, 19.0),
+                text(11.0, 700),
+                white,
+            );
+            style::label(
+                ui,
+                &greeting,
+                Rect::new(x + 22.0, top + 34.0, text_w, 44.0),
+                text(if columns == 1 { 25.0 } else { 34.0 }, 700),
+                white,
+            );
+            if sky_h >= 164.0 {
+                style::label(
+                    ui,
+                    &self
+                        .hub
+                        .external
+                        .get("today")
+                        .and_then(|c| c.rows.first())
+                        .map(|(name, at)| format!("{at} · {name}"))
+                        .unwrap_or_else(|| {
+                            if timer {
+                                let time = &self.hub.external["timer"].big;
+                                echo_core::i18n::tr_args("Timer: {time} remaining", &[("time", time)])
+                            } else {
+                                echo_core::i18n::trn(
+                                    u64::from(hub::days_to_new_year(date)),
+                                    "{n} day until New Year",
+                                    "{n} days until New Year",
+                                )
+                            }
+                        }),
+                    Rect::new(x + 22.0, top + 78.0, text_w, 22.0),
+                    text(13.0, 400),
+                    white,
+                );
+            }
+            if columns == 1 {
+                let label =
+                    weather.map_or_else(|| tr("Pick a city").to_owned(), |w| format!("{:.0}° · {}", w.temp, w.city));
+                right(ui, &label, Rect::new(sky.right() - 128.0, top + 15.0, 108.0, 19.0), text(11.0, 500), white);
+            }
+            if columns > 1 {
+                if let Some(weather) = weather {
+                    right(
+                        ui,
+                        &format!("{:.0}°", weather.temp),
+                        Rect::new(sky.right() - 160.0, top + 12.0, 140.0, 58.0),
+                        text(44.0, 300),
+                        white,
+                    );
+                    right(
+                        ui,
+                        &format!("{} · {}", weather.condition, weather.city),
+                        Rect::new(sky.right() - 240.0, top + 66.0, 220.0, 20.0),
+                        text(11.0, 400),
+                        white,
+                    );
+                } else {
+                    right(
+                        ui,
+                        tr("Pick a city"),
+                        Rect::new(sky.right() - 160.0, top + 32.0, 140.0, 28.0),
+                        text(12.0, 600),
+                        white,
+                    );
+                }
+            }
+            if let Some(weather) = weather {
+                let city_date_string = format!("{:04}-{:02}-{:02}", city_date.year, city_date.month, city_date.day);
+                let hours = hub::upcoming_hours(&weather.hourly, &city_date_string, city_hour);
+                let count = hours.len().min(if columns == 1 { 5 } else { 8 });
+                if count > 0 {
+                    let strip = Rect::new(
+                        x + 14.0,
+                        sky.bottom() - if sky_h < 200.0 { 74.0 } else { 94.0 },
+                        (w - 28.0).min(540.0),
+                        if sky_h < 200.0 { 66.0 } else { 82.0 },
+                    );
+                    ui.fill(strip, 14.0, hex(0x212438).with_alpha(0.78));
+                    let gap = if sky_h < 200.0 { 0.0 } else { 7.0 };
+                    let content_h = 15.0 + gap + 26.0 + gap + 18.0;
+                    let content_y = strip.center().y - content_h / 2.0;
+                    for (j, h) in hours.iter().take(count).enumerate() {
+                        let col = strip.w / count as f32;
+                        let hx = strip.x + j as f32 * col;
+                        let time = h.time.get(11..16).unwrap_or("");
+                        style::centered(ui, time, Rect::new(hx, content_y, col, 15.0), text(10.0, 400), white);
+                        art::weather_icon(
+                            ui,
+                            h.code,
+                            h.is_day,
+                            Rect::new(hx + col / 2.0 - 11.0, content_y + 15.0 + gap, 22.0, 22.0),
+                        );
+                        {
+                            style::centered(
+                                ui,
+                                &format!("{:.0}°", h.temp),
+                                Rect::new(hx, content_y + content_h - 18.0, col, 18.0),
+                                text(if sky_h < 200.0 { 11.0 } else { 14.0 }, 700),
+                                white,
+                            );
+                        }
+                        let id = ui.make_id(&format!("hour-{j}"));
+                        ui.a11y_text(
+                            id,
+                            echo_ui::Role::Text,
+                            &format!(
+                                "{time}: {} {:.0}°",
+                                echo_brain::feeds::weather::condition(
+                                    h.code,
+                                    if echo_core::i18n::language() == echo_core::i18n::Language::Uk {
+                                        "uk"
+                                    } else {
+                                        "en"
+                                    }
+                                ),
+                                h.temp
+                            ),
+                            Rect::new(hx, strip.y, col, strip.h),
+                        );
+                    }
+                }
+            }
+            style::focus_ring(ui, &weather_hit, 20.0);
+            let grid_y = sky.bottom() + 10.0;
+            let mut draw_order: Vec<_> = cards.iter().zip(&placements).collect();
+            draw_order.sort_by_key(|((_, card), _)| self.hub.drag.as_ref().is_some_and(|d| d.id == card.id));
+            for ((i, card), place) in draw_order {
+                let r = Rect::new(
+                    x + place.column as f32 * (cw + 10.0),
+                    grid_y + place.row as f32 * 162.0,
+                    place.width as f32 * (cw + 10.0) - 10.0,
+                    152.0,
+                );
+                let held = self.hub.drag.as_ref().is_some_and(|d| d.id == card.id);
+                if held {
+                    ui.stroke(r.deflate(echo_ui::Insets::all(3.0)), 14.0, 1.0, ui.theme().accent.with_alpha(0.5));
+                }
+                let r = self.hub.floating(&card.id, r);
+                let layer = Layer { id: card.id.clone(), rect: r.inflate(6.0), held };
+                ui.canvas().push_clip(layer.rect, 0.0);
+                self.hub.layers.push(layer);
+                ui.with_id(&card.id, |ui| {
+                    let (title, _, _, _, empty) = appearance(&card.id);
+                    let id = ui.make_id("open");
+                    let mut spec = echo_ui::Spec::clickable(echo_ui::Role::Button, tr(title), action(&card.id));
+                    spec.draggable = true;
+                    if held {
+                        spec.cursor = echo_ui::Cursor::Move;
+                    }
+                    let hit = ui.widget(id, r, spec);
+                    self.hub.hits.insert(id, (card.id.clone(), r));
+                    if held {
+                        ui.canvas().shadow(
+                            r,
+                            16.0,
+                            &echo_ui::Shadow { dy: 2.0, blur: 10.0, color: hex(0x000000).with_alpha(0.4) },
+                        );
+                    }
+                    ui.fill(r, 16.0, p.surface1);
+                    if card.id != "projects" {
+                        ui.stroke(r, 16.0, 1.0, p.tint(if hit.hovered { 0.3 } else { 0.10 }));
+                    }
+                    ui.clip(r, 16.0, |ui| {
+                        let key = format!("hub:{}", card.id);
+                        let value = self
+                            .hub
+                            .external
+                            .get(card.id.as_str())
+                            .cloned()
+                            .unwrap_or_else(|| content(data.widgets.get(&key), (data.now / 1_000_000) as i64));
+                        let left = if r.w < 270.0 {
+                            14.0
+                        } else {
+                            art::object(ui, &card.id, r, p, date, &value).min(r.w * 0.56)
+                        };
+                        let title_x = if card.id == "clipboard" {
+                            r.x + left + 8.0
+                        } else if left > 20.0 && card.id != "today" {
+                            r.x + left
+                        } else {
+                            r.x + 14.0
+                        };
+                        if card.id == "news" {
+                            ui.canvas().serif_text(
+                                tr("The Daily Echo"),
+                                Rect::new(title_x, r.y + 6.0, r.w - 28.0, 20.0),
+                                13.0,
+                                700,
+                                p.ink1,
+                            );
+                        } else if card.id != "map" && (card.id != "today" || r.w < 270.0) {
+                            style::label(
+                                ui,
+                                &if card.id == "rates" && !value.note.is_empty() {
+                                    value.note.split('·').next().unwrap_or("").trim().to_uppercase()
+                                } else {
+                                    tr(title).to_uppercase()
+                                },
+                                Rect::new(
+                                    title_x,
+                                    r.y + if card.id == "clipboard" { 26.0 } else { 8.0 },
+                                    r.right() - title_x - 12.0,
+                                    20.0,
+                                ),
+                                text(11.0, 700),
+                                p.ink3,
+                            );
+                        }
+                        let body_top = if card.id == "today" && r.w >= 270.0 {
+                            8.0
+                        } else if card.id == "clipboard" {
+                            48.0
+                        } else if card.id == "map" {
+                            14.0
+                        } else {
+                            34.0
+                        };
+                        let body_bottom = if self.hub.editing { 46.0 } else { 14.0 };
+                        let body = Rect::new(
+                            r.x + left,
+                            r.y + body_top,
+                            r.w - left - 14.0,
+                            (r.h - body_top - body_bottom).max(0.0),
+                        );
+                        let row_limit = if self.hub.editing {
+                            if card.id == "news" {
+                                1
+                            } else {
+                                2
+                            }
+                        } else {
+                            3
+                        };
+                        let count = value.rows.len().min(row_limit);
+                        let headline_h = if card.id == "news" && count > 0 {
+                            ui.canvas().measure_serif(&value.rows[0].0, body.w, 17.0, 700).y
+                        } else {
+                            0.0
+                        };
+                        let height = match card.id.as_str() {
+                            "newyear" => body.h.min(94.0),
+                            "rates" if !value.big.is_empty() => {
+                                if self.hub.editing {
+                                    55.0
+                                } else {
+                                    81.0
+                                }
+                            }
+                            "clipboard" if count > 0 => count as f32 * 29.0 - 4.0,
+                            "map" => 27.0,
+                            "system" => {
+                                if matches!(data.widgets.get(&key), Some(Widget::Hardware { state: Load::Ready(_) })) {
+                                    92.0
+                                } else {
+                                    24.0
+                                }
+                            }
+                            "forecast" => {
+                                if weather.is_some_and(|w| w.sky.daily.len() > 1) {
+                                    if body.h >= 85.0 {
+                                        85.0
+                                    } else {
+                                        54.0
+                                    }
+                                } else {
+                                    24.0
+                                }
+                            }
+                            "limits" if count > 0 => count as f32 * 32.0 - 4.0,
+                            "music" if count > 0 => 54.0,
+                            "news" if count > 0 => headline_h + (count - 1) as f32 * 27.0,
+                            _ if count > 0 => count as f32 * 32.0 - 4.0,
+                            _ if !value.big.is_empty() => {
+                                if self.hub.editing || value.note.is_empty() {
+                                    48.0
+                                } else {
+                                    81.0
+                                }
+                            }
+                            _ => 24.0,
+                        };
+                        let inner = centered_body(body, height);
+                        ui.clip(inner, 0.0, |ui| {
+                            if card.id == "newyear" {
+                                let days = hub::days_to_new_year(date);
+                                let (a, b, la, lb) = if days == 1 {
+                                    (
+                                        ((1440 - hour * 60 - minute) / 60).to_string(),
+                                        ((1440 - hour * 60 - minute) % 60).to_string(),
+                                        echo_core::i18n::trn(
+                                            u64::from((1440 - hour * 60 - minute) / 60),
+                                            "hour",
+                                            "hours",
+                                        ),
+                                        echo_core::i18n::trn(
+                                            u64::from((1440 - hour * 60 - minute) % 60),
+                                            "minute",
+                                            "minutes",
+                                        ),
+                                    )
+                                } else {
+                                    (
+                                        days.to_string(),
+                                        (date.year + 1).to_string(),
+                                        echo_core::i18n::trn(u64::from(days), "day", "days"),
+                                        tr("New Year").to_owned(),
+                                    )
+                                };
+                                let fw = (inner.w - 10.0).min(200.0) / 2.0;
+                                let fx = inner.x + (inner.w - fw * 2.0 - 10.0) / 2.0;
+                                for (j, (value, label)) in [(a, la), (b, lb)].into_iter().enumerate() {
+                                    let tile = Rect::new(fx + j as f32 * (fw + 10.0), inner.y, fw, inner.h - 24.0);
+                                    ui.fill(tile, 10.0, p.surface0);
+                                    style::centered(ui, &value, tile, text(34.0, 700), p.ink1);
+                                    ui.line(
+                                        Point::new(tile.x, tile.center().y),
+                                        Point::new(tile.right(), tile.center().y),
+                                        1.0,
+                                        p.tint(0.25),
+                                    );
+                                    style::centered(
+                                        ui,
+                                        &label,
+                                        Rect::new(tile.x, tile.bottom() + 4.0, fw, 20.0),
+                                        text(11.0, 400),
+                                        p.ink3,
+                                    );
+                                }
+                            } else if card.id == "rates" && !value.big.is_empty() {
+                                let main = Rect::new(inner.x, inner.y, r.w * 0.5, 55.0);
+                                style::label(ui, &value.big, main, text(38.0, 700), p.ink1);
+                                if !self.hub.editing {
+                                    style::label(
+                                        ui,
+                                        value.note.split_once('·').map_or("", |(_, source)| source.trim()),
+                                        Rect::new(inner.x, inner.bottom() - 20.0, r.w * 0.5, 20.0),
+                                        text(10.0, 400),
+                                        p.ink3,
+                                    );
+                                }
+                                for (j, (code, rate)) in value.rows.iter().take(2).enumerate() {
+                                    let stub_h = value.rows.len().min(2) as f32 * 30.0 - 10.0;
+                                    let stub_center = r.y + (r.h - if self.hub.editing { 39.0 } else { 0.0 }) / 2.0;
+                                    let y = (stub_center - stub_h / 2.0).max(inner.y) + j as f32 * 30.0;
+                                    let stub = r.x + r.w * 0.6;
+                                    style::label(
+                                        ui,
+                                        code,
+                                        Rect::new(stub, y, r.w * 0.14, 20.0),
+                                        text(10.0, 600),
+                                        p.ink1,
+                                    );
+                                    right(
+                                        ui,
+                                        rate,
+                                        Rect::new(stub + r.w * 0.14, y, r.w * 0.20, 20.0),
+                                        text(10.0, 400),
+                                        p.ink3,
+                                    );
+                                }
+                            } else if card.id == "clipboard" && !value.rows.is_empty() {
+                                for (j, (line, _)) in
+                                    value.rows.iter().take(if self.hub.editing { 2 } else { 3 }).enumerate()
+                                {
+                                    let strip =
+                                        Rect::new(inner.x + 8.0, inner.y + j as f32 * 29.0, inner.w - 16.0, 25.0);
+                                    ui.fill(strip, 5.0, p.tint(0.10));
+                                    style::label(
+                                        ui,
+                                        line,
+                                        Rect::new(strip.x + 9.0, strip.y, strip.w - 18.0, strip.h),
+                                        text(11.0, 400),
+                                        p.ink1,
+                                    );
+                                }
+                            } else if card.id == "map" {
+                                let chip_w =
+                                    (ui.canvas().measure_text(tr("Open map"), &text(12.0, 600)).x + 20.0).min(inner.w);
+                                let chip = Rect::new(inner.x, inner.y, chip_w, 27.0);
+                                ui.fill(chip, 6.0, p.surface1);
+                                style::label(
+                                    ui,
+                                    tr("Open map"),
+                                    Rect::new(chip.x + 10.0, chip.y, chip.w - 20.0, chip.h),
+                                    text(12.0, 600),
+                                    p.ink1,
+                                );
+                            } else if card.id == "system" {
+                                paint_system(ui, data.widgets.get(&key), inner, p);
+                            } else if card.id == "forecast" {
+                                paint_forecast(ui, weather, inner, p);
+                            } else if card.id == "limits" && !value.rows.is_empty() {
+                                paint_limits(ui, &value, inner, p);
+                            } else if card.id == "music" && !value.rows.is_empty() {
+                                let (title, artist) = &value.rows[0];
+                                style::label(
+                                    ui,
+                                    title,
+                                    Rect::new(inner.x, inner.y, inner.w, 30.0),
+                                    text(14.0, 700),
+                                    p.ink1,
+                                );
+                                style::label(
+                                    ui,
+                                    artist,
+                                    Rect::new(inner.x, inner.y + 30.0, inner.w, 24.0),
+                                    text(11.0, 400),
+                                    p.ink3,
+                                );
+                            } else if !value.rows.is_empty() {
+                                for (j, (label, note)) in value
+                                    .rows
+                                    .iter()
+                                    .take(if self.hub.editing {
+                                        if card.id == "news" {
+                                            1
+                                        } else {
+                                            2
+                                        }
+                                    } else {
+                                        3
+                                    })
+                                    .enumerate()
+                                {
+                                    let y = inner.y
+                                        + if card.id == "news" && j > 0 {
+                                            headline_h + 8.0 + (j - 1) as f32 * 27.0
+                                        } else {
+                                            j as f32 * 32.0
+                                        };
+                                    if card.id == "news" {
+                                        if j == 1 {
+                                            ui.line(
+                                                Point::new(inner.x, y - 4.0),
+                                                Point::new(inner.right(), y - 4.0),
+                                                1.0,
+                                                p.tint(0.17),
+                                            );
+                                        }
+                                        ui.canvas().serif_text(
+                                            label,
+                                            Rect::new(inner.x, y, inner.w, if j == 0 { headline_h } else { 19.0 }),
+                                            if j == 0 { 17.0 } else { 12.0 },
+                                            if j == 0 { 700 } else { 400 },
+                                            p.ink1,
+                                        );
+                                    } else {
+                                        style::label(
+                                            ui,
+                                            label,
+                                            Rect::new(inner.x, y, inner.w * 0.66, 28.0),
+                                            text(12.0, 600),
+                                            p.ink1,
+                                        );
+                                        right(
+                                            ui,
+                                            note,
+                                            Rect::new(inner.x + inner.w * 0.66, y, inner.w * 0.34, 28.0),
+                                            text(11.0, 400),
+                                            p.ink3,
+                                        );
+                                    }
+                                }
+                            } else if !value.big.is_empty() {
+                                style::label(
+                                    ui,
+                                    &value.big,
+                                    Rect::new(inner.x, inner.y, inner.w, 48.0),
+                                    text(36.0, 700),
+                                    p.ink1,
+                                );
+                                if !self.hub.editing && !value.note.is_empty() {
+                                    style::label(
+                                        ui,
+                                        &value.note,
+                                        Rect::new(inner.x, inner.y + 54.0, inner.w, 27.0),
+                                        text(11.0, 400),
+                                        p.ink3,
+                                    );
+                                }
+                            } else {
+                                style::label(
+                                    ui,
+                                    if value.note.is_empty() { tr(empty) } else { &value.note },
+                                    Rect::new(inner.x, inner.y, inner.w, 24.0),
+                                    text(11.0, 400),
+                                    p.ink3,
+                                );
+                            }
+                        });
+                    });
+                    if card.id == "rates" {
+                        for y in [r.y, r.bottom()] {
+                            art::circle(ui, r.x + r.w * 0.6, y, 9.0, p.surface0);
+                        }
+                    }
+                    style::focus_ring(ui, &hit, 16.0);
+                    if self.hub.editing {
+                        dashed(ui, r, p);
+                        let bar = Rect::new(r.x + 7.0, r.bottom() - 39.0, r.w - 14.0, 32.0);
+                        ui.fill(bar, 8.0, p.surface0);
+                        let bw = (bar.w - 7.0) / 6.0;
+                        for j in 0..6 {
+                            let (label, name, msg, selected) = match j {
+                                0 => ("‹", tr("Move earlier"), Msg::HubEdit(Edit::Move(*i, false)), false),
+                                1 => ("›", tr("Move later"), Msg::HubEdit(Edit::Move(*i, true)), false),
+                                5 => ("×", tr("Remove card"), Msg::HubEdit(Edit::Remove(*i)), false),
+                                _ => {
+                                    let size = Size::ALL[j - 2];
+                                    (
+                                        size.label(),
+                                        tr(size.label()),
+                                        Msg::HubEdit(Edit::Resize(*i, size)),
+                                        card.size.spans() == size.spans(),
+                                    )
+                                }
+                            };
+                            control(
+                                ui,
+                                &format!("edit-{j}"),
+                                label,
+                                &format!("{}: {name}", tr(title)),
+                                Rect::new(bar.x + 3.0 + j as f32 * (bw + 1.0), bar.y + 2.0, bw, 28.0),
+                                msg,
+                                selected,
+                            );
+                        }
+                    }
+                });
+                ui.canvas().pop_clip();
+            }
+            if self.hub.editing {
+                let y = grid_y + rows as f32 * 162.0;
+                style::label(ui, tr("Add a card"), Rect::new(x, y, w, 24.0), text(12.0, 700), p.ink3);
+                for (i, id) in spare.iter().enumerate() {
+                    control(
+                        ui,
+                        &format!("add-{id}"),
+                        &format!("+ {}", tr(appearance(id).0)),
+                        tr(appearance(id).0),
+                        Rect::new(
+                            x + (i % add_cols) as f32 * (w / add_cols as f32),
+                            y + 30.0 + (i / add_cols) as f32 * 40.0,
+                            w / add_cols as f32 - 8.0,
+                            32.0,
+                        ),
+                        Msg::HubEdit(Edit::Add((*id).into())),
+                        false,
+                    );
+                }
+            }
+        });
+        let footer_y = viewport.bottom() + 10.0;
+        ui.fill(Rect::new(rect.x, footer_y - 10.0, rect.w, rect.bottom() - footer_y + 10.0), 0.0, p.surface0);
+        let mut tool_x = x;
+        for (id, title, width) in &tools {
+            let width = if compact_tools { tool_width - 6.0 } else { *width };
+            let r = Rect::new(tool_x, footer_y, width, 38.0);
+            tool_x += width + 6.0;
+            let c = HOME.iter().find(|c| c.0 == *id).unwrap_or(&HOME[0]);
+            let hit = style::hit(ui, &format!("tool-{id}"), r, tr(c.1), Msg::OpenWidget(c.0));
+            ui.fill(r, 10.0, p.surface1);
+            ui.stroke(r, 10.0, 1.0, p.tint(0.13));
+            style::glyph(ui, c.3, Point::new(r.x + 14.0, r.center().y), 11.0, p.ink3);
+            if !compact_tools {
+                style::label(ui, tr(title), Rect::new(r.x + 27.0, r.y, r.w - 30.0, r.h), text(11.0, 500), p.ink1);
+            }
+            style::focus_ring(ui, &hit, 10.0);
+        }
+        control(
+            ui,
+            "customize",
+            tr(if self.hub.editing { "Done" } else { "Customize" }),
+            tr("Customize"),
+            Rect::new(x + w - 96.0, footer_y, 96.0, 38.0),
+            Msg::HubCustomize,
+            self.hub.editing,
+        );
+    }
+}
+fn dashed(ui: &mut Ui<'_, Msg>, r: Rect, p: Palette) {
+    for x in (10..r.w as usize - 10).step_by(12) {
+        for y in [r.y + 1.0, r.bottom() - 1.0] {
+            ui.line(Point::new(r.x + x as f32, y), Point::new(r.x + x as f32 + 6.0, y), 1.0, p.ink3);
+        }
+    }
+    for y in (10..r.h as usize - 10).step_by(12) {
+        for x in [r.x + 1.0, r.right() - 1.0] {
+            ui.line(Point::new(x, r.y + y as f32), Point::new(x, r.y + y as f32 + 6.0), 1.0, p.ink3);
+        }
+    }
+}
+fn paint_system(ui: &mut Ui<'_, Msg>, widget: Option<&Widget>, r: Rect, p: Palette) {
+    let Some(Widget::Hardware { state: Load::Ready(hw) }) = widget else {
+        style::label(ui, tr("Open system monitor"), r, text(12.0, 500), p.ink3);
+        return;
+    };
+    let memory = (hw.ram_total_gb > 0.0).then_some(hw.ram_used_gb / hw.ram_total_gb * 100.0);
+    let disk = hw.disks.first().and_then(|(_, used, total)| (*total > 0.0).then(|| used / total * 100.0));
+    for (i, (label, value, color)) in
+        [(tr("Processor"), Some(hw.cpu), 0x94b8a9), (tr("Memory"), memory, 0x8aafbf), (tr("Disk"), disk, 0xb2a3ca)]
+            .into_iter()
+            .enumerate()
+    {
+        let w = r.w / 3.0;
+        let c = Point::new(r.x + w * (i as f32 + 0.5), r.y + 29.5);
+        ui.canvas().arc(c, 26.0, -90.0, 360.0, 7.0, p.tint(0.1));
+        if let Some(value) = value {
+            ui.canvas().arc(c, 26.0, -90.0, (value.clamp(0.0, 100.0) * 3.6) as f32, 7.0, hex(color));
+        }
+        style::centered(
+            ui,
+            &value.map_or_else(|| "—".into(), |v| format!("{v:.0}%")),
+            Rect::new(c.x - w / 2.0, c.y - 14.0, w, 28.0),
+            text(13.0, 700),
+            p.ink1,
+        );
+        style::centered(ui, label, Rect::new(c.x - w / 2.0, r.y + 70.0, w, 22.0), text(10.0, 400), p.ink3);
+    }
+}
+fn paint_forecast(ui: &mut Ui<'_, Msg>, weather: Option<&echo_core::widgets::Weather>, r: Rect, p: Palette) {
+    let days = weather.map(|w| w.sky.daily.as_slice()).unwrap_or_default();
+    if days.len() <= 1 {
+        style::label(ui, tr("Open weather forecast"), r, text(12.0, 500), p.ink3);
+        return;
+    }
+    for (i, d) in days.iter().skip(1).take(5).enumerate() {
+        let w = r.w / 5.0;
+        let x = r.x + i as f32 * w;
+        let label = echo_core::weather::weekday(&d.date).unwrap_or("");
+        style::centered(ui, tr(label), Rect::new(x, r.y, w, 20.0), text(10.0, 600), p.ink3);
+        art::weather_icon(ui, d.code, true, Rect::new(x + w / 2.0 - 11.0, r.y + 32.0, 22.0, 22.0));
+        if r.h >= 85.0 {
+            style::centered(ui, &format!("{:.0}°", d.max), Rect::new(x, r.y + 65.0, w, 20.0), text(13.0, 700), p.ink1);
+        }
+    }
+}
+fn paint_limits(ui: &mut Ui<'_, Msg>, value: &Content, r: Rect, p: Palette) {
+    for (i, (name, note)) in value.rows.iter().take(if r.h < 90.0 { 2 } else { 3 }).enumerate() {
+        let y = r.y + i as f32 * 32.0;
+        style::label(ui, name, Rect::new(r.x, y, r.w * 0.68, 14.0), text(10.0, 600), p.ink1);
+        right(ui, note, Rect::new(r.x + r.w * 0.68, y, r.w * 0.32, 14.0), text(9.0, 400), p.ink3);
+        let percent = note.split_whitespace().find_map(|s| s.strip_suffix('%').and_then(|s| s.parse::<f32>().ok()));
+        for j in 0..12 {
+            let cell = Rect::new(r.x + j as f32 * (r.w.min(200.0) / 12.0), y + 18.0, r.w.min(200.0) / 12.0 - 3.0, 10.0);
+            ui.fill(
+                cell,
+                2.0,
+                if percent.is_some_and(|v| j as f32 / 12.0 < v / 100.0) {
+                    hex(if i == 2 { 0xb88999 } else { 0xb39b80 })
+                } else {
+                    p.tint(0.13)
+                },
+            );
+        }
+    }
+}
+
+fn right(ui: &mut Ui<'_, Msg>, s: &str, r: Rect, style: echo_ui::TextStyle, color: echo_ui::Color) {
+    ui.draw_text(s, r, &style, color, echo_ui::TextOpts { align: echo_ui::TextAlign::End, ellipsis: true });
+}
+
+// A block occupies its natural height; spare space belongs equally to both edges.
+fn centered_body(body: Rect, height: f32) -> Rect {
+    Rect::new(body.x, body.center().y - height / 2.0, body.w, height)
+}

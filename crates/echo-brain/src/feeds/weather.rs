@@ -346,6 +346,8 @@ fn date_weekday(date: &str) -> Option<usize> {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WeatherData {
+    #[serde(default)]
+    pub sky: echo_core::hub::SkyData,
     pub city: String,
     pub country: String,
     pub date: String,
@@ -429,6 +431,8 @@ struct Current {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct Daily {
+    sunrise: Vec<String>,
+    sunset: Vec<String>,
     time: Vec<String>,
     weather_code: Vec<Option<i32>>,
     temperature_2m_max: Vec<Option<f64>>,
@@ -454,6 +458,24 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
                     .then(|| DailyWeather { time: time.clone(), min, max, code })
             })
             .collect();
+    let sky = echo_core::hub::SkyData {
+        utc_offset_seconds: Some(f.utc_offset_seconds),
+        latitude: Some(c.latitude),
+        sunrise: f.daily.sunrise.first().cloned().unwrap_or_default(),
+        sunset: f.daily.sunset.first().cloned().unwrap_or_default(),
+        code: Some(f.current.weather_code),
+        daily: f
+            .daily
+            .time
+            .iter()
+            .zip(&f.daily.temperature_2m_min)
+            .zip(&f.daily.temperature_2m_max)
+            .zip(&f.daily.weather_code)
+            .filter_map(|(((date, min), max), code)| {
+                Some(echo_core::hub::Day { date: date.clone(), min: (*min)?, max: (*max)?, code: (*code)? })
+            })
+            .collect(),
+    };
     let d = f.daily;
     let (temp, min, max, code, wind, humidity, is_day, date) = if i == 0 || i >= d.time.len() {
         (
@@ -481,6 +503,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
         )
     };
     Ok(WeatherData {
+        sky,
         hourly: f.hourly.readings(),
         daily,
         utc_offset_seconds: f.utc_offset_seconds,
@@ -502,7 +525,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
 pub fn forecast_url(endpoint: &str, c: &Coordinates, units: &str) -> String {
     let unit_param = if units.eq_ignore_ascii_case("fahrenheit") { "&temperature_unit=fahrenheit" } else { "" };
     format!(
-        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
+        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
         c.latitude, c.longitude
     )
 }

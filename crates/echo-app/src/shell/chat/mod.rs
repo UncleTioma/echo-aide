@@ -12,6 +12,7 @@ mod feed;
 mod feeds;
 mod history;
 pub(crate) mod hub;
+mod hub_layers;
 mod icons;
 pub(crate) mod measure;
 pub(in crate::shell) mod models;

@@ -2131,3 +2131,34 @@ Thu	Чт
 Fri	Пт
 Sat	Сб
 Max / Min	Макс. / Мін.
+
+# Hub 8a
+Next 5 days	Наступні 5 днів
+Clipboard board	Буфер обміну
+Open clipboard history	Відкрити історію буфера обміну
+No data yet	Даних поки немає
+The Daily Echo	Щоденне Ехо
+Items on the shelf	Елементи на полиці
+M	M
+L	L
+This PC	Цей ПК
+Open recordings	Відкрити записи
+Open map	Відкрити мапу
+Speed test	Спідтест
+hours	години
+minutes	хвилини
+Partly cloudy	Мінлива хмарність
+Processor	Процесор
+Disk	Диск
+Upload	Відвантаження
+
+Open player	Відкрити плеєр
+{n} day until New Year	До Нового року: {n} день|До Нового року: {n} дні|До Нового року: {n} днів
+{n} days until New Year	До Нового року: {n} днів
+day	день|дні|днів
+hour	година|години|годин
+minute	хвилина|хвилини|хвилин
+File search	Пошук файлів
+IP calc	IP-кальк.
+Timer 5 min	Таймер 5 хв
+Timer: {time} remaining	Таймер: залишилось {time}

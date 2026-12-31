@@ -1,8 +1,27 @@
 //! The home hub's persistent layout and local, deterministic presentation rules.
 use serde::{Deserialize, Serialize};
 
-pub const CATALOGUE: [&str; 11] =
-    ["weather", "today", "timer", "projects", "rates", "newyear", "system", "news", "limits", "music", "sudoku"];
+mod reorder;
+pub use reorder::Reorder;
+
+pub const CATALOGUE: [&str; 16] = [
+    "weather",
+    "today",
+    "timer",
+    "projects",
+    "rates",
+    "newyear",
+    "system",
+    "news",
+    "limits",
+    "music",
+    "sudoku",
+    "forecast",
+    "clipboard",
+    "recorder",
+    "map",
+    "speedtest",
+];
 pub const TOOLS: [&str; 6] = ["filesearch", "calculator", "map", "ipcalc", "password", "sudoku"];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -20,6 +39,12 @@ pub fn next_hours<'a>(hours: &'a [Hour], date: &str, hour: u32) -> Vec<&'a Hour>
                 && h.time.get(11..13).and_then(|s| s.parse::<u32>().ok()).is_some_and(|at| at >= hour)
         })
         .collect()
+}
+
+/// The next available hours, including tomorrow when today's forecast runs out.
+pub fn upcoming_hours<'a>(hours: &'a [Hour], date: &str, hour: u32) -> Vec<&'a Hour> {
+    let from = format!("{date}T{hour:02}:00");
+    hours.iter().filter(|h| h.time.len() == 16 && h.time >= from).take(24).collect()
 }
 
 pub fn local_date(seconds: i64) -> (crate::ics::Date, u32, u32) {
@@ -44,6 +69,23 @@ pub fn days_to_new_year(date: crate::ics::Date) -> u32 {
         days += u32::from(crate::calendar::days_in_month(date.year, month));
     }
     days
+}
+
+/// Entries have already passed the clipboard service's privacy and retention rules.
+pub fn clipboard_notes(entries: &[crate::clip::Entry]) -> Vec<String> {
+    let mut texts: Vec<_> = entries
+        .iter()
+        .filter_map(|e| if let crate::clip::Body::Text { text, .. } = &e.body { Some((e.at, text)) } else { None })
+        .collect();
+    texts.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    texts
+        .into_iter()
+        .filter_map(|(_, text)| {
+            let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            (!line.is_empty()).then_some(line)
+        })
+        .take(3)
+        .collect()
 }
 
 pub fn agenda_rows(events: &[crate::ics::Event]) -> Vec<(String, String)> {
@@ -73,21 +115,21 @@ pub enum Size {
     Large,
 }
 impl Size {
-    pub const ALL: [Self; 4] = [Self::Small, Self::Wide, Self::Tall, Self::Large];
+    pub const ALL: [Self; 3] = [Self::Small, Self::Wide, Self::Large];
     pub fn spans(self) -> (usize, usize) {
         match self {
             Self::Small => (1, 1),
             Self::Wide => (2, 1),
-            Self::Tall => (1, 2),
-            Self::Large => (2, 2),
+            Self::Tall => (1, 1),
+            Self::Large => (3, 1),
         }
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Small => "1×1",
-            Self::Wide => "2×1",
-            Self::Tall => "1×2",
-            Self::Large => "2×2",
+            Self::Small => "S",
+            Self::Wide => "M",
+            Self::Tall => "S",
+            Self::Large => "L",
         }
     }
 }
@@ -98,20 +140,10 @@ pub struct Card {
     pub size: Size,
 }
 pub fn defaults() -> Vec<Card> {
-    use Size::*;
-    [
-        ("weather", Wide),
-        ("today", Tall),
-        ("timer", Small),
-        ("projects", Wide),
-        ("rates", Small),
-        ("newyear", Small),
-        ("system", Small),
-        ("news", Wide),
-    ]
-    .into_iter()
-    .map(|(id, size)| Card { id: id.into(), size })
-    .collect()
+    ["today", "forecast", "rates", "system", "news", "music"]
+        .into_iter()
+        .map(|id| Card { id: id.into(), size: Size::Small })
+        .collect()
 }
 pub fn normalize(cards: &mut Vec<Card>) {
     let mut seen = std::collections::HashSet::new();
@@ -180,6 +212,16 @@ pub fn place(cards: &[Card], columns: usize) -> Vec<Placement> {
         })
         .collect()
 }
+pub fn columns(width: f32) -> usize {
+    if width >= 840.0 {
+        3
+    } else if width >= 550.0 {
+        2
+    } else {
+        1
+    }
+}
+
 pub fn greeting(hour: u32) -> &'static str {
     match hour {
         5..=11 => "Good morning",
@@ -212,9 +254,124 @@ pub fn tools(enabled: &[String], order: &[String]) -> Vec<&'static str> {
     tools
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Season {
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Daylight {
+    Dawn,
+    Day,
+    Evening,
+    Night,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkyWeather {
+    Clear,
+    Cloudy,
+    Rain,
+    Storm,
+    Snow,
+    Fog,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scene {
+    pub season: Season,
+    pub light: Daylight,
+    pub weather: SkyWeather,
+}
+/// All times are city-local minutes. Missing solar data uses a quiet local-time fallback.
+pub fn scene(month: u16, latitude: Option<f64>, minute: u32, solar: Option<(u32, u32)>, code: Option<i32>) -> Scene {
+    let month = if latitude.is_some_and(|l| l < 0.0) { (month + 5) % 12 + 1 } else { month };
+    let season = match month {
+        3..=5 => Season::Spring,
+        6..=8 => Season::Summer,
+        9..=11 => Season::Autumn,
+        _ => Season::Winter,
+    };
+    let (rise, set) = solar.filter(|(r, s)| r < s && *s <= 1440).unwrap_or((360, 1080));
+    let light = if minute < rise.saturating_sub(45) || minute >= set.saturating_add(90) {
+        Daylight::Night
+    } else if minute < rise + 30 {
+        Daylight::Dawn
+    } else if minute < set.saturating_sub(30) {
+        Daylight::Day
+    } else {
+        Daylight::Evening
+    };
+    let weather = match code.unwrap_or(0) {
+        1..=3 => SkyWeather::Cloudy,
+        45 | 48 => SkyWeather::Fog,
+        51..=67 | 80..=82 => SkyWeather::Rain,
+        71..=77 | 85 | 86 => SkyWeather::Snow,
+        95..=99 => SkyWeather::Storm,
+        _ => SkyWeather::Clear,
+    };
+    Scene { season, light, weather }
+}
+pub fn clock_minutes(time: &str) -> Option<u32> {
+    let h: u32 = time.get(11..13)?.parse().ok()?;
+    let m: u32 = time.get(14..16)?.parse().ok()?;
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SkyData {
+    #[serde(default)]
+    pub utc_offset_seconds: Option<i32>,
+    pub latitude: Option<f64>,
+    pub sunrise: String,
+    pub sunset: String,
+    pub code: Option<i32>,
+    pub daily: Vec<Day>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Day {
+    pub date: String,
+    pub min: f64,
+    pub max: f64,
+    pub code: i32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scenes_follow_hemisphere_solar_boundaries_and_weather() {
+        assert_eq!(scene(12, Some(-34.0), 720, None, None).season, Season::Summer);
+        assert_eq!(scene(12, Some(50.0), 720, None, None).season, Season::Winter);
+        let solar = Some((480, 960));
+        assert_eq!(
+            [420, 460, 720, 970, 1100].map(|m| scene(3, None, m, solar, None).light),
+            [Daylight::Night, Daylight::Dawn, Daylight::Day, Daylight::Evening, Daylight::Night]
+        );
+        assert_eq!(
+            [0, 3, 45, 61, 75, 95].map(|c| scene(1, None, 0, None, Some(c)).weather),
+            [
+                SkyWeather::Clear,
+                SkyWeather::Cloudy,
+                SkyWeather::Fog,
+                SkyWeather::Rain,
+                SkyWeather::Snow,
+                SkyWeather::Storm
+            ]
+        );
+        assert_eq!(clock_minutes("2026-12-31T07:45"), Some(465));
+        assert_eq!(clock_minutes("2026-12-31T25:00"), None);
+    }
+    #[test]
+    fn legacy_sizes_fit_single_rows_and_three_columns() {
+        for (json, span) in [("1x1", 1), ("2x1", 2), ("1x2", 1), ("2x2", 3)] {
+            let size: Size = serde_json::from_str(&format!("\"{json}\"")).unwrap();
+            assert_eq!(size.spans(), (span, 1));
+        }
+        assert_eq!([288.0, 548.0, 550.0, 838.0, 840.0, 948.0].map(columns), [1, 1, 2, 2, 3, 3]);
+        for columns in 1..=3 {
+            assert!(place(&defaults(), columns).iter().all(|p| p.column + p.width <= columns && p.height == 1));
+        }
+    }
     #[test]
     fn dense_fills_holes_and_never_overlaps() {
         for columns in [2, 4] {
@@ -231,7 +388,7 @@ mod tests {
         }
         let cards =
             [Card { id: "a".into(), size: Size::Tall }, Card { id: "b".into(), size: Size::Large }, Card::default()];
-        assert_eq!(place(&cards, 4)[2].row, 0);
+        assert_eq!(place(&cards, 4)[2].row, 1);
     }
     #[test]
     fn edits_round_trip_and_empty_stays_empty() {
@@ -239,11 +396,11 @@ mod tests {
         edit(&mut c, Edit::Move(0, false));
         assert_eq!(c, defaults());
         edit(&mut c, Edit::Move(0, true));
-        assert_eq!(c[0].id, "today");
+        assert_eq!(c[0].id, "forecast");
         edit(&mut c, Edit::Resize(0, Size::Large));
         edit(&mut c, Edit::Add("music".into()));
         edit(&mut c, Edit::Add("music".into()));
-        assert_eq!(c.len(), 9);
+        assert_eq!(c.len(), defaults().len());
         let json = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Vec<Card>>(&json).unwrap(), c);
         while !c.is_empty() {
@@ -290,21 +447,46 @@ mod tests {
         });
         assert_eq!(next_hours(&hours, "2026-12-26", 12), [&hours[1]]);
         assert!(next_hours(&hours, "2026-12-26", 23).is_empty());
+        assert_eq!(upcoming_hours(&hours, "2026-12-26", 23), [&hours[2]]);
     }
+    #[test]
+    fn clipboard_notes_are_recent_text_only_single_lines_and_limited() {
+        use crate::clip::{Body, Entry};
+        let entry =
+            |id, at, body| Entry { id, at, body, hash: 0, source: String::new(), pinned: false, bytes: 0, rich: false };
+        let entries = vec![
+            entry(1, 1, Body::Text { text: "old".into(), more: false }),
+            entry(2, 5, Body::Image { width: 10, height: 10 }),
+            entry(3, 4, Body::Text { text: "first\nsecond".into(), more: false }),
+            entry(4, 6, Body::Text { text: "  newest  ".into(), more: false }),
+            entry(5, 3, Body::Text { text: "third".into(), more: false }),
+            entry(6, 7, Body::Text { text: " \n ".into(), more: false }),
+        ];
+        assert_eq!(clipboard_notes(&entries), ["newest", "first second", "third"]);
+        assert!(clipboard_notes(&[]).is_empty());
+    }
+
     #[test]
     fn settings_migrate_and_preserve_layout_and_tool_preferences() {
         let (old, warnings) = crate::settings::parse(r#"{"enabled_home_widgets":[],"home_widgets_order":["sudoku"]}"#);
         assert!(warnings.is_empty());
-        assert_eq!(old.hub_cards, defaults());
+        assert_eq!(old.hub_cards_8a, defaults());
+        let legacy = crate::settings::parse(r#"{"hub_cards":[{"id":"music","size":"2x2"}]}"#).0;
+        assert_eq!(legacy.hub_cards_8a, defaults());
+        assert!(legacy.hub_cards_8a.iter().all(|c| c.size == Size::Small));
+        assert_eq!(
+            legacy.hub_cards_8a.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            ["today", "forecast", "rates", "system", "news", "music"]
+        );
         assert!(tools(&old.enabled_home_widgets, &old.home_widgets_order).is_empty());
         let (settings, warnings) = crate::settings::parse(
-            r#"{"hub_name":"Lina","hub_cards":[{"id":"music","size":"2x2"},{"id":"music"},{"id":"future"}]}"#,
+            r#"{"hub_name":"Lina","hub_cards_8a":[{"id":"music","size":"2x2"},{"id":"music"},{"id":"future"}]}"#,
         );
         assert!(warnings.is_empty());
-        assert_eq!(settings.hub_cards.len(), 1);
-        assert_eq!(settings.hub_cards[0].size, Size::Large);
+        assert_eq!(settings.hub_cards_8a.len(), 1);
+        assert_eq!(settings.hub_cards_8a[0].size, Size::Large);
         assert_eq!(crate::settings::parse(&crate::settings::to_json(&settings)).0, settings);
-        assert!(crate::settings::parse(r#"{"hub_cards":[]}"#).0.hub_cards.is_empty());
-        assert_eq!(crate::settings::parse(r#"{"hub_cards":[false]}"#).0.hub_cards, defaults());
+        assert!(crate::settings::parse(r#"{"hub_cards_8a":[]}"#).0.hub_cards_8a.is_empty());
+        assert_eq!(crate::settings::parse(r#"{"hub_cards_8a":[false]}"#).0.hub_cards_8a, defaults());
     }
 }

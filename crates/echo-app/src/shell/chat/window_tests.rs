@@ -221,3 +221,46 @@ fn a_chat_opened_without_the_focus_does_not_hide() {
     rig.chat.follow_focus(true);
     assert!(rig.chat.visible && rig.chat.blur.wait(rig.chat.started.elapsed()).is_none());
 }
+
+#[test]
+fn hub_drag_saves_only_on_release_and_escape_keeps_the_window_open() {
+    let mut rig = rig("hub-drag");
+    rig.chat.visible = true;
+    draw(&mut rig);
+    let original = rig.chat.view.hub.cards.clone();
+    let tile = |rig: &Rig, name: &str| rig.chat.view.hub.hits.values().find(|(id, _)| id == name).unwrap().1;
+    let send = |rig: &mut Rig, at: Point, down: bool, up: bool| {
+        let at = Point::new(at.x * rig.chat.scale, at.y * rig.chat.scale);
+        let input = if down {
+            Input::at(at).press(Button::Left)
+        } else if up {
+            Input::at(at).release(Button::Left)
+        } else {
+            Input::at(at).hold(Button::Left)
+        };
+        let theme = crate::shell::services::theme_of(&Settings::default());
+        rig.chat.input(&rig.gfx, &theme, input);
+    };
+    let r = tile(&rig, "today");
+    let start = Point::new(r.x + 130.0, r.y + 45.0);
+    let end = Point::new(tile(&rig, "forecast").right() - 20.0, start.y);
+    send(&mut rig, start, true, false);
+    send(&mut rig, end, false, false);
+    assert_eq!(rig.chat.conversation.settings.hub_cards_8a, original);
+    assert_eq!(rig.chat.view.hub.cards, original);
+    assert!(rig.chat.view.hub.drag.is_some());
+    key(&mut rig, Key::Escape);
+    assert!(rig.chat.visible && rig.chat.view.hub.drag.is_none());
+    assert_eq!(rig.chat.view.hub.cards, original);
+    send(&mut rig, end, false, true);
+    send(&mut rig, start, true, false);
+    send(&mut rig, end, false, false);
+    send(&mut rig, end, false, true);
+    assert_eq!(rig.chat.conversation.settings.hub_cards_8a[1].id, "today");
+    assert!(rig.chat.view.hub.drag.is_none() && !rig.chat.view.hub.edge_tick);
+    let json = std::fs::read_to_string(rig.dir.join("settings.json")).unwrap();
+    let saved = echo_core::settings::parse(&json).0;
+    assert_eq!(saved.hub_cards_8a, rig.chat.view.hub.cards);
+    assert!(rig.chat.hub_layers.is_some(), "real presentation uses the card sheets");
+    assert_ne!(rig.chat.next_wake(), Some(FRAME), "DWM springs require no UI frame timer");
+}

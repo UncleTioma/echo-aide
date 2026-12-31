@@ -130,8 +130,15 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     let chat = match view {
         "chat" => Some(ChatShot::Conversation),
         "chat-empty" => Some(ChatShot::Empty),
-        "chat-hub" => Some(ChatShot::Hub(false)),
-        "chat-hub-edit" => Some(ChatShot::Hub(true)),
+        "chat-hub" | "chat-hub-drag" => Some(ChatShot::Hub(false)),
+        "chat-hub-edit-drag" => Some(ChatShot::Hub(true)),
+        "chat-hub-edit" | "chat-hub-edit-bottom" => Some(ChatShot::Hub(true)),
+        "chat-hub-evening"
+        | "chat-hub-rain"
+        | "chat-hub-snow"
+        | "chat-hub-all"
+        | "chat-hub-all-bottom"
+        | "chat-hub-bottom" => Some(ChatShot::Hub(false)),
         "chat-noai" => Some(ChatShot::NoAi),
         "chat-plan" => Some(ChatShot::Plan),
         "chat-attach" => Some(ChatShot::Attach),
@@ -164,6 +171,18 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         if matches!(shot, ChatShot::Hub(_)) && size.is_none() {
             size = Some((1470.0, 1048.0));
         }
+        let shot = match view {
+            "chat-hub-evening" => ChatShot::HubEvening,
+            "chat-hub-drag" => ChatShot::HubDrag(false),
+            "chat-hub-edit-drag" => ChatShot::HubDrag(true),
+            "chat-hub-snow" => ChatShot::HubSnow,
+            "chat-hub-rain" => ChatShot::HubRain,
+            "chat-hub-bottom" => ChatShot::HubBottom,
+            "chat-hub-all" => ChatShot::HubAll,
+            "chat-hub-all-bottom" => ChatShot::HubAllBottom,
+            "chat-hub-edit-bottom" => ChatShot::HubEditBottom,
+            _ => shot,
+        };
         return render_chat_window(path, &theme, scale, shot, None, size, model);
     }
     if view == "chat-docs" {
@@ -1699,6 +1718,14 @@ fn render_chat_docs(path: &Path, theme: &Theme, scale: f32) -> Result<(), String
 #[derive(Clone, Copy, PartialEq)]
 enum ChatShot {
     Hub(bool),
+    HubDrag(bool),
+    HubEvening,
+    HubSnow,
+    HubRain,
+    HubBottom,
+    HubAll,
+    HubAllBottom,
+    HubEditBottom,
     Conversation,
     Widgets,
     News,
@@ -1819,6 +1846,14 @@ fn render_chat_window(
             }
         }
         ChatShot::Hub(_)
+        | ChatShot::HubDrag(_)
+        | ChatShot::HubEvening
+        | ChatShot::HubRain
+        | ChatShot::HubSnow
+        | ChatShot::HubAll
+        | ChatShot::HubAllBottom
+        | ChatShot::HubBottom
+        | ChatShot::HubEditBottom
         | ChatShot::Empty
         | ChatShot::NoAi
         | ChatShot::Attach
@@ -1851,8 +1886,48 @@ fn render_chat_window(
     if matches!(shot, ChatShot::Empty | ChatShot::NoAi) {
         view.placeholder.advance();
     }
-    if let ChatShot::Hub(editing) = shot {
-        super::chat::hub::sample(&mut view, &mut live, editing);
+    if matches!(
+        shot,
+        ChatShot::Hub(_)
+            | ChatShot::HubDrag(_)
+            | ChatShot::HubEvening
+            | ChatShot::HubRain
+            | ChatShot::HubSnow
+            | ChatShot::HubAll
+            | ChatShot::HubAllBottom
+            | ChatShot::HubBottom
+            | ChatShot::HubEditBottom
+    ) {
+        super::chat::hub::sample(
+            &mut view,
+            &mut live,
+            matches!(shot, ChatShot::Hub(true) | ChatShot::HubDrag(true) | ChatShot::HubEditBottom),
+        );
+        if !matches!(shot, ChatShot::HubAll | ChatShot::HubAllBottom) {
+            view.hub.cards = echo_core::hub::defaults();
+        }
+        if shot == ChatShot::HubEditBottom {
+            view.hub.cards.retain(|c| !["map", "speedtest", "clipboard"].contains(&c.id.as_str()));
+        }
+        if matches!(shot, ChatShot::HubBottom | ChatShot::HubAllBottom | ChatShot::HubEditBottom) {
+            view.hub.offset = f32::MAX;
+        }
+        if matches!(shot, ChatShot::HubSnow | ChatShot::HubRain) {
+            if let Some(echo_core::widgets::Widget::Weather { state: echo_core::widgets::Load::Ready(w), .. }) =
+                live.get_mut("hub:weather")
+            {
+                let code = if shot == ChatShot::HubRain { 61 } else { 75 };
+                w.sky.code = Some(code);
+                w.condition = echo_brain::feeds::weather::condition(
+                    code,
+                    if echo_core::i18n::language() == Language::Uk { "uk" } else { "en" },
+                )
+                .into();
+                for h in &mut w.hourly {
+                    h.code = if shot == ChatShot::HubRain { 61 } else { 75 };
+                }
+            }
+        }
     }
     let data = ChatData {
         messages: messages.iter().collect(),
@@ -1868,7 +1943,12 @@ fn render_chat_window(
         },
         model: if shot == ChatShot::NoAi { String::new() } else { model.unwrap_or("gemini-3.5-flash-lite").into() },
         attachments: &attachments,
-        now: echo_core::chat::timestamp_key("2026-12-26T12:00:00Z").unwrap_or(0),
+        now: echo_core::chat::timestamp_key(if shot == ChatShot::HubEvening {
+            "2026-12-26T19:15:00Z"
+        } else {
+            "2026-12-26T12:00:00Z"
+        })
+        .unwrap_or(0),
         zone_secs: 0,
         widgets: &live,
     };
@@ -2011,9 +2091,35 @@ fn render_chat_window(
         if let Some(page) = &mut view.recordings_page {
             page.relayout();
         }
-        session.paint(&mut canvas, theme, scale, &rest, &[], bounds, |ui| {
+        let rest = if matches!(shot, ChatShot::HubDrag(_)) {
+            let tile = |action: ChatMsg| {
+                session.frame().hits.iter().find(|hit| hit.action == Some(action.clone())).map(|hit| hit.rect)
+            };
+            if let (Some(from), Some(to)) = (tile(ChatMsg::HubOpen("calendar")), tile(ChatMsg::OpenWidget("projects")))
+            {
+                let origin = echo_ui::Point::new(from.x + 130.0, from.y + 45.0);
+                let pointer = echo_ui::Point::new(to.right() - 25.0, to.y + 64.0);
+                for input in
+                    [Input::at(origin).press(echo_ui::Button::Left), Input::at(pointer).hold(echo_ui::Button::Left)]
+                {
+                    let mut measured =
+                        MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
+                    session.run(&mut measured, theme, scale, &input, bounds, |ui| {
+                        view.view(ui, &data);
+                    });
+                }
+                Input::at(pointer).hold(echo_ui::Button::Left)
+            } else {
+                rest
+            }
+        } else {
+            rest
+        };
+        let mut recorded = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
+        session.paint(&mut recorded, theme, scale, &rest, &[], bounds, |ui| {
             view.view(ui, &data);
         });
+        super::canvas::replay(&super::chat::measure::visible_ops(recorded.record.ops), &mut canvas);
         if let (Some((_, text)), Some(at)) = (session.tooltip.visible(), pointer) {
             super::chat::view::paint_tooltip(&mut canvas, theme, at, (width, height), text);
         }
