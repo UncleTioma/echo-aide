@@ -3177,6 +3177,9 @@ impl Handler for App {
                 worker.refresh(self.data.calendar.seq);
             }
         }
+        if let Some(command) = self.chat.as_mut().and_then(|c| c.take_hub_media()) {
+            self.action(0, Msg::Action(crate::shell::actions_view::ActionMsg::Media(command)));
+        }
         if let Some(id) = self.chat.as_mut().and_then(|c| c.take_hub_open()) {
             if id == "limits" {
                 self.open_dialog(Dialog::Settings);

@@ -9,7 +9,15 @@ impl Chat {
         if !self.hub_visible() {
             return;
         }
-        self.view.hub.spring = data.actions.motion.resolve(echo_gfx::motion_prefs().reduced).app_slot;
+        let spring = data.actions.motion.resolve(echo_gfx::motion_prefs().reduced).app_slot;
+        if self.view.hub.spring != spring {
+            self.view.hub.spring = spring;
+            self.dirty = true;
+        }
+        if self.view.hub.music != data.actions.music {
+            self.view.hub.music = data.actions.music.clone();
+            self.dirty = true;
+        }
         use super::super::hub::Content;
         let mut values = HashMap::new();
         if self.hub_has("today") && data.calendar.connected {
@@ -135,6 +143,9 @@ impl Chat {
             && self.view.side.is_none()
             && self.view.settings.is_none()
             && self.view.recordings_page.is_none()
+    }
+    pub(crate) fn take_hub_media(&mut self) -> Option<echo_core::bar_actions::MediaCommand> {
+        self.view.hub.media.take()
     }
     pub(crate) fn take_hub_open(&mut self) -> Option<&'static str> {
         self.view.hub.open.take()

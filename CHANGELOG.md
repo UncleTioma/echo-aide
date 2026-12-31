@@ -23,6 +23,8 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Hub music cards now offer accessible playback controls and a marked record that spins while playing, respecting visibility and reduced motion.
+
 - Balanced the Hub newspaper spacing around measured headlines; short headlines show three further stories.
 
 - Hub tools stay at the bottom with matching side margins; spare window height expands the landscape, while shorter windows keep scrolling.

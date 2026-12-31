@@ -48,6 +48,8 @@ pub struct Content {
 }
 
 pub struct State {
+    pub music: Option<crate::shell::actions_view::MusicView>,
+    pub media: Option<echo_core::bar_actions::MediaCommand>,
     pub cards: Vec<Card>,
     pub(super) drag: Option<drag::Held>,
     pub(super) hits: HashMap<echo_ui::WidgetId, (String, Rect)>,
@@ -75,6 +77,8 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            music: None,
+            media: None,
             cards: hub::defaults(),
             drag: None,
             hits: HashMap::new(),
@@ -254,11 +258,24 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
     .into_iter()
     .map(|id| Card { id: id.into(), size: Size::Small })
     .collect();
+    view.hub.music = Some(crate::shell::actions_view::MusicView {
+        title: "Night Walk".into(),
+        artist: "Echo Ensemble".into(),
+        playing: true,
+        can_play_pause: true,
+        can_prev: true,
+        can_next: true,
+        cover: None,
+        progress: None,
+        duration_ms: 0,
+        can_seek: false,
+    });
     view.hub.editing = editing;
     let rows = |items: &[(&str, &str)]| Content {
         rows: items.iter().map(|(a, b)| ((*a).into(), (*b).into())).collect(),
         ..Content::default()
     };
+    view.hub.external.insert("music", rows(&[("Night Walk", "Echo Ensemble")]));
     view.hub.external.insert("today", Content { note: tr("No events today").into(), ..Content::default() });
     view.hub.external.insert("projects", rows(&[("field-notes", "Rust"), ("garden-journal", "VS Code")]));
     view.hub.external.insert("timer", Content { big: "07:25".into(), note: "Bread".into(), rows: Vec::new() });
@@ -545,6 +562,7 @@ mod tests {
                         .find_map(|(i, op)| {
                             if let DrawOp::PushClip { rect, radius } = op {
                                 if *radius == 0.0
+                                    && !(name == "music" && *rect == art::record_rect(*card))
                                     && rect.x > card.x
                                     && rect.right() < card.right()
                                     && rect.y >= card.y

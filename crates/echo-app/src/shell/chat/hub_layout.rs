@@ -267,13 +267,29 @@ impl ChatView {
                     ui.stroke(r.deflate(echo_ui::Insets::all(3.0)), 14.0, 1.0, ui.theme().accent.with_alpha(0.5));
                 }
                 let r = self.hub.floating(&card.id, r);
-                let layer = Layer { id: card.id.clone(), rect: r.inflate(6.0), held };
+                let record = (card.id == "music" && r.w >= 270.0).then(|| art::record_rect(r));
+                let layer = Layer {
+                    id: card.id.clone(),
+                    rect: r.inflate(6.0),
+                    held,
+                    record,
+                    spinning: hub::record_spins(
+                        self.hub.music.as_ref().is_some_and(|m| m.playing),
+                        true,
+                        record.is_some_and(|d| d.intersect(&viewport).w > 0.0 && d.intersect(&viewport).h > 0.0),
+                        self.hub.spring.is_none(),
+                    ),
+                };
                 ui.canvas().push_clip(layer.rect, 0.0);
                 self.hub.layers.push(layer);
                 ui.with_id(&card.id, |ui| {
                     let (title, _, _, _, empty) = appearance(&card.id);
                     let id = ui.make_id("open");
-                    let mut spec = echo_ui::Spec::clickable(echo_ui::Role::Button, tr(title), action(&card.id));
+                    let mut spec = echo_ui::Spec::clickable(
+                        echo_ui::Role::Button,
+                        tr(if card.id == "music" { "Open player" } else { title }),
+                        action(&card.id),
+                    );
                     spec.draggable = true;
                     if held {
                         spec.cursor = echo_ui::Cursor::Move;
@@ -409,7 +425,13 @@ impl ChatView {
                                 }
                             }
                             "limits" if count > 0 => count as f32 * 32.0 - 4.0,
-                            "music" if count > 0 => 54.0,
+                            "music" if count > 0 => {
+                                if self.hub.music.is_some() {
+                                    88.0
+                                } else {
+                                    54.0
+                                }
+                            }
                             "news" if count > 0 => {
                                 headline_h
                                     + if count > 1 {
@@ -556,6 +578,9 @@ impl ChatView {
                                     text(11.0, 400),
                                     p.ink3,
                                 );
+                                if let Some(music) = &self.hub.music {
+                                    music_controls(ui, music, Rect::new(inner.x, inner.y + 56.0, inner.w, 32.0));
+                                }
                             } else if !value.rows.is_empty() {
                                 for (j, (label, note)) in value.rows.iter().take(count).enumerate() {
                                     let y = inner.y
@@ -714,6 +739,39 @@ impl ChatView {
         );
     }
 }
+fn music_controls(ui: &mut Ui<'_, Msg>, music: &crate::shell::actions_view::MusicView, r: Rect) {
+    use crate::shell::lucide::{self, Icon};
+    use echo_core::bar_actions::MediaCommand;
+    for (i, (key, icon, name, command, enabled)) in [
+        ("previous", Icon::SkipBack, "Previous track", MediaCommand::Previous, music.can_prev),
+        (
+            "play-pause",
+            if music.playing { Icon::Pause } else { Icon::Play },
+            if music.playing { "Pause" } else { "Play" },
+            MediaCommand::PlayPause,
+            music.can_play_pause,
+        ),
+        ("next", Icon::SkipForward, "Next track", MediaCommand::Next, music.can_next),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let step = (r.w / 3.0).min(34.0);
+        let at = Rect::new(r.x + i as f32 * step, r.y, (step - 4.0).max(1.0), 32.0);
+        ui.fill(at, 6.0, ui.theme().text.with_alpha(0.06));
+        if enabled {
+            let hit = style::hit(ui, key, at, tr(name), Msg::HubMedia(command));
+            style::focus_ring(ui, &hit, 6.0);
+        } else {
+            let id = ui.make_id(key);
+            ui.disabled(true, |ui| {
+                ui.widget(id, at, echo_ui::Spec::clickable(echo_ui::Role::Button, tr(name), Msg::HubMedia(command)));
+            });
+        }
+        lucide::draw(ui, icon, at, 16.0, if enabled { ui.theme().text } else { ui.theme().text_faint });
+    }
+}
+
 fn dashed(ui: &mut Ui<'_, Msg>, r: Rect, p: Palette) {
     for x in (10..r.w as usize - 10).step_by(12) {
         for y in [r.y + 1.0, r.bottom() - 1.0] {

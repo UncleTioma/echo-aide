@@ -264,3 +264,41 @@ fn hub_drag_saves_only_on_release_and_escape_keeps_the_window_open() {
     assert!(rig.chat.hub_layers.is_some(), "real presentation uses the card sheets");
     assert_ne!(rig.chat.next_wake(), Some(FRAME), "DWM springs require no UI frame timer");
 }
+
+#[test]
+fn hub_music_messages_leave_the_hub_open_and_hidden_windows_release_layers() {
+    use echo_core::bar_actions::MediaCommand;
+    let mut rig = rig("hub-music");
+    rig.chat.visible = true;
+    rig.chat.view.hub.cards = vec![echo_core::hub::Card { id: "music".into(), size: echo_core::hub::Size::Small }];
+    let mut data = crate::shell::view::BarData::default();
+    crate::shell::actions_view::sample(&mut data);
+    rig.chat.hub_snapshot(&data);
+    draw(&mut rig);
+    assert!(rig.chat.hub_layers.is_some());
+    for command in [MediaCommand::Previous, MediaCommand::PlayPause, MediaCommand::Next] {
+        rig.chat.act(Msg::HubMedia(command));
+        assert_eq!(rig.chat.take_hub_media(), Some(command));
+        assert_eq!(rig.chat.take_hub_media(), None);
+        assert_eq!(rig.chat.take_hub_open(), None);
+        assert!(rig.chat.hub_visible());
+    }
+    data.actions.music.as_mut().unwrap().playing = false;
+    rig.chat.dirty = false;
+    rig.chat.hub_snapshot(&data);
+    assert!(rig.chat.dirty, "playback notifications repaint the icon even when metadata is unchanged");
+    draw(&mut rig);
+    assert!(!rig.chat.view.hub.layers[0].spinning);
+    data.actions.music.as_mut().unwrap().playing = true;
+    rig.chat.hub_snapshot(&data);
+    draw(&mut rig);
+    rig.chat.open_widget("timer");
+    draw(&mut rig);
+    assert!(!rig.chat.hub_visible() && rig.chat.hub_layers.is_none());
+    rig.chat.act(Msg::NewChat);
+    draw(&mut rig);
+    assert!(rig.chat.hub_layers.is_some());
+    rig.chat.hide();
+    assert!(rig.chat.hub_layers.is_none());
+    assert_eq!(rig.chat.next_wake(), None);
+}

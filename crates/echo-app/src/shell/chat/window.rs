@@ -982,6 +982,11 @@ impl Chat {
         self.close_panels();
         self.view.side = None;
         self.visible = false;
+        if let Some(layers) = self.hub_layers.take() {
+            if let Err(e) = layers.remove(&self.visual) {
+                warn!("chat: {e}");
+            }
+        }
         self.placeholder_at = None;
         self.session.tooltip.dismiss();
         self.tip = (None, false);
@@ -1940,6 +1945,10 @@ impl Chat {
                 if let Err(e) = self.save_hub_cards(cards) {
                     self.view.notice = e.to_string();
                 }
+                Ok(())
+            }
+            Msg::HubMedia(command) => {
+                self.view.hub.media = Some(command);
                 Ok(())
             }
             Msg::HubOpen(id) => {

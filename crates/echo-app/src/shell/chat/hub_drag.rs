@@ -15,6 +15,8 @@ pub(in crate::shell::chat) struct Layer {
     pub id: String,
     pub rect: Rect,
     pub held: bool,
+    pub record: Option<Rect>,
+    pub spinning: bool,
 }
 impl State {
     pub(in crate::shell::chat) fn cancel_drag(&mut self) {

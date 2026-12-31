@@ -70,6 +70,7 @@ pub enum Msg {
     HubCustomize,
     HubEdit(echo_core::hub::Edit),
     HubOpen(&'static str),
+    HubMedia(echo_core::bar_actions::MediaCommand),
     RemoveAttachment(usize),
     Copy(String),
     OpenLink(String),

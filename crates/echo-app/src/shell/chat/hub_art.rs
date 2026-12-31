@@ -3,6 +3,10 @@ use super::*;
 use echo_core::hub::{Daylight, Scene, Season, SkyWeather};
 use echo_ui::Color;
 
+pub(super) fn record_rect(card: Rect) -> Rect {
+    Rect::new(card.x + 40.0, card.center().y - 57.0, 114.0, 114.0)
+}
+
 pub(super) fn circle(ui: &mut Ui<'_, Msg>, x: f32, y: f32, radius: f32, color: Color) {
     ui.fill(Rect::new(x - radius, y - radius, radius * 2.0, radius * 2.0), radius, color);
 }
@@ -237,11 +241,15 @@ pub(super) fn object(
             return 154.0;
         }
         "music" => {
-            circle(ui, cx + 20.0, cy, 57.0, p.surface0);
-            for rad in [33.0, 41.0, 49.0, 55.0] {
-                ui.canvas().arc(Point::new(cx + 20.0, cy), rad, 0.0, 360.0, 1.0, p.tint(0.13));
-            }
-            circle(ui, cx + 20.0, cy, 18.0, hex(0xad9386));
+            ui.clip(record_rect(r), 0.0, |ui| {
+                circle(ui, cx + 20.0, cy, 57.0, p.surface0);
+                for rad in [33.0, 41.0, 49.0, 55.0] {
+                    ui.canvas().arc(Point::new(cx + 20.0, cy), rad, 0.0, 360.0, 1.0, p.tint(0.13));
+                }
+                ui.canvas().arc(Point::new(cx + 20.0, cy), 45.0, -55.0, 35.0, 2.0, p.tint(0.45));
+                circle(ui, cx + 20.0, cy, 18.0, hex(0xad9386));
+                circle(ui, cx + 28.0, cy - 8.0, 3.0, hex(0xeee0c3));
+            });
             ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 88.0, 112.0), 7.0, hex(0x414968));
             circle(ui, r.x + 72.0, r.y + 53.0, 15.0, hex(0xb8a88b));
             ui.path(

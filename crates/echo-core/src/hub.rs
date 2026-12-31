@@ -490,3 +490,24 @@ mod tests {
         assert_eq!(crate::settings::parse(r#"{"hub_cards_8a":[false]}"#).0.hub_cards_8a, defaults());
     }
 }
+
+/// A record only needs compositor work while its visible hub can show motion.
+pub fn record_spins(playing: bool, hub_visible: bool, record_visible: bool, reduced: bool) -> bool {
+    playing && hub_visible && record_visible && !reduced
+}
+
+#[cfg(test)]
+mod record_tests {
+    #[test]
+    fn playback_visibility_and_motion_gate_the_record() {
+        for (playing, hub, visible, reduced, expected, reason) in [
+            (true, true, true, false, true, "visible playback"),
+            (false, true, true, false, false, "paused or no session"),
+            (true, false, true, false, false, "chat open or window hidden"),
+            (true, true, false, false, false, "scrolled away or removed"),
+            (true, true, true, true, false, "app or Windows reduced motion"),
+        ] {
+            assert_eq!(super::record_spins(playing, hub, visible, reduced), expected, "{reason}");
+        }
+    }
+}

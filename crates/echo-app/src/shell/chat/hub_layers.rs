@@ -79,8 +79,79 @@ pub(super) fn split(ops: &[DrawOp], specs: &[Layer], viewport: Rect) -> Split {
     }
     (base, cards, over)
 }
+// Split at the disc marker; retain the enclosing card clip on both painted sheets.
+fn record_parts(ops: Vec<DrawOp>, disc: Rect) -> Option<(Vec<DrawOp>, Vec<DrawOp>, Vec<DrawOp>)> {
+    let at = ops.iter().position(|op| matches!(op, DrawOp::PushClip { rect, radius: 0.0 } if *rect == disc))?;
+    let mut clips = Vec::new();
+    for op in &ops[..at] {
+        match op {
+            DrawOp::PushClip { .. } => clips.push(op.clone()),
+            DrawOp::PopClip => {
+                clips.pop();
+            }
+            _ => {}
+        }
+    }
+    let mut depth = 1;
+    let end = at
+        + 1
+        + ops[at + 1..].iter().position(|op| {
+            match op {
+                DrawOp::PushClip { .. } => depth += 1,
+                DrawOp::PopClip => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        })?;
+    let mut back = ops[..at].to_vec();
+    back.extend(clips.iter().map(|_| DrawOp::PopClip));
+    let disc_ops = ops[at + 1..end].iter().map(|op| moved(op, -disc.x, -disc.y)).collect();
+    clips.extend_from_slice(&ops[end + 1..]);
+    Some((back, disc_ops, clips))
+}
+
+struct Record {
+    disc: Sheet,
+    front: Sheet,
+    geometry: Option<(Rect, f32)>,
+    angle: f32,
+    since: Option<Instant>,
+}
+impl Record {
+    fn spin(&mut self, gfx: &Gfx, running: bool) -> Result<()> {
+        if running == self.since.is_some() {
+            return Ok(());
+        }
+        let property = HSTRING::from("RotationAngleInDegrees");
+        if let Some(since) = self.since.take() {
+            self.angle = (self.angle + since.elapsed().as_secs_f32() * 30.0) % 360.0;
+            self.disc.visual.StopAnimation(&property)?;
+            self.disc.visual.SetRotationAngleInDegrees(self.angle)?;
+        }
+        if running {
+            use echo_gfx::windows::{Foundation::TimeSpan, UI::Composition::AnimationIterationBehavior};
+            let compositor = gfx.compositor();
+            let animation = compositor.CreateScalarKeyFrameAnimation()?;
+            let linear = compositor.CreateLinearEasingFunction()?;
+            animation.InsertKeyFrameWithEasingFunction(0.0, self.angle, &linear)?;
+            animation.InsertKeyFrameWithEasingFunction(1.0, self.angle + 360.0, &linear)?;
+            animation.SetDuration(TimeSpan { Duration: 120_000_000 })?;
+            animation.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+            self.disc.visual.StartAnimation(&property, &animation)?;
+            self.since = Some(Instant::now());
+        }
+        Ok(())
+    }
+}
+impl Drop for Record {
+    fn drop(&mut self) {
+        let _ = self.disc.visual.StopAnimation(&HSTRING::from("RotationAngleInDegrees"));
+    }
+}
+
 struct CardLayer {
     sheet: Sheet,
+    record: Option<Record>,
     track: (Animated, Animated),
     held: bool,
 }
@@ -157,10 +228,42 @@ impl Cards {
                     let sheet = Sheet::new(gfx)?;
                     let track = step_track(None, to, spring, now);
                     sheet.visual.SetOffset(Vector3 { X: to.0 * scale, Y: to.1 * scale, Z: 0.0 })?;
-                    at.insert(CardLayer { sheet, track, held: spec.held })
+                    at.insert(CardLayer { sheet, record: None, track, held: spec.held })
                 }
             };
-            card.sheet.update(gfx, (r.w, r.h), scale, ops, images)?;
+            // Match moved()'s quantization even at fractional drag positions.
+            let snap = |v: f32| (v * 16.0).round() / 16.0;
+            let disc = spec.record.map(|d| Rect::new(snap(d.x - r.x), snap(d.y - r.y), d.w, d.h));
+            let pieces = disc.and_then(|d| record_parts(ops.clone(), d).map(|parts| (d, parts)));
+            if let Some((disc, (back, disc_ops, front))) = pieces {
+                if card.record.is_none() {
+                    let disc = Sheet::new(gfx)?;
+                    let front = Sheet::new(gfx)?;
+                    card.sheet.visual.Children()?.InsertAtTop(&disc.visual)?;
+                    card.sheet.visual.Children()?.InsertAtTop(&front.visual)?;
+                    card.record = Some(Record { disc, front, geometry: None, angle: 0.0, since: None });
+                }
+                if let Some(record) = &mut card.record {
+                    card.sheet.update(gfx, (r.w, r.h), scale, back, images)?;
+                    record.disc.update(gfx, (disc.w, disc.h), scale, disc_ops, images)?;
+                    record.front.update(gfx, (r.w, r.h), scale, front, images)?;
+                    if record.geometry != Some((disc, scale)) {
+                        record.disc.visual.SetOffset(Vector3 { X: disc.x * scale, Y: disc.y * scale, Z: 0.0 })?;
+                        record.disc.visual.SetCenterPoint(Vector3 {
+                            X: disc.w * scale / 2.0,
+                            Y: disc.h * scale / 2.0,
+                            Z: 0.0,
+                        })?;
+                        record.geometry = Some((disc, scale));
+                    }
+                    record.spin(gfx, spec.spinning && !echo_gfx::motion_prefs().reduced)?;
+                }
+            } else {
+                if card.record.take().is_some() {
+                    card.sheet.visual.Children()?.RemoveAll()?;
+                }
+                card.sheet.update(gfx, (r.w, r.h), scale, ops, images)?;
+            }
             let target = (card.track.0.target() as f32, card.track.1.target() as f32);
             if target != to || rescale || card.held != spec.held {
                 let animate = if spec.held || rescale { None } else { spring };
@@ -193,12 +296,87 @@ mod tests {
     use super::*;
     use echo_ui::{Canvas, Color, RecordingCanvas};
     #[test]
+    fn record_is_below_the_sleeve_and_stops_for_pause_scroll_removal_and_teardown() {
+        let gfx = Gfx::new().unwrap();
+        let host = gfx.compositor().CreateSpriteVisual().unwrap();
+        let mut layers = Cards::new(&gfx, &host).unwrap();
+        let viewport = Rect::new(0.0, 0.0, 400.0, 300.0);
+        let r = Rect::new(10.0, 20.0, 310.0, 152.0);
+        let disc = Rect::new(40.0, 19.0, 114.0, 114.0);
+        let mut spec = Layer {
+            id: "music".into(),
+            rect: r,
+            held: false,
+            record: Some(Rect::new(r.x + disc.x, r.y + disc.y, disc.w, disc.h)),
+            spinning: true,
+        };
+        let mut draw = RecordingCanvas::new();
+        draw.fill_rrect(Rect::new(0.0, 0.0, r.w, r.h), 16.0, Color::rgba(0.1, 0.1, 0.1, 1.0));
+        draw.push_clip(Rect::new(0.0, 0.0, r.w, r.h), 16.0);
+        draw.push_clip(disc, 0.0);
+        draw.fill_rrect(disc, 57.0, Color::rgba(0.4, 0.4, 0.4, 1.0));
+        draw.pop_clip();
+        let sleeve = Rect::new(14.0, 20.0, 88.0, 112.0);
+        draw.fill_rrect(sleeve, 7.0, Color::rgba(0.2, 0.3, 0.4, 1.0));
+        draw.pop_clip();
+        let (back, record, front) = record_parts(draw.ops.clone(), disc).unwrap();
+        assert!(matches!(back.last(), Some(DrawOp::PopClip)));
+        assert!(matches!(record[0], DrawOp::FillRRect { rect, .. } if rect == Rect::new(0.0, 0.0, 114.0, 114.0)));
+        assert!(matches!(front[0], DrawOp::PushClip { radius: 16.0, .. }));
+        assert!(matches!(front[1], DrawOp::FillRRect { rect, .. } if rect == sleeve));
+        let images = HashMap::new();
+        let sync = |layers: &mut Cards, spec: &Layer, scroll| {
+            layers
+                .sync(
+                    &gfx,
+                    viewport,
+                    scroll,
+                    1.5,
+                    None,
+                    (vec![(spec.clone(), draw.ops.clone())], vec![]),
+                    (400.0, 300.0),
+                    &images,
+                )
+                .unwrap();
+        };
+        sync(&mut layers, &spec, 0.0);
+        let started = layers.cards["music"].record.as_ref().unwrap().since;
+        assert!(started.is_some());
+        sync(&mut layers, &spec, 20.0);
+        assert_eq!(layers.cards["music"].record.as_ref().unwrap().since, started, "scroll never restarts the rotation");
+        spec.held = true;
+        spec.rect.x += 0.137;
+        spec.record.as_mut().unwrap().x += 0.137;
+        sync(&mut layers, &spec, 20.0);
+        assert_eq!(
+            layers.cards["music"].record.as_ref().unwrap().since,
+            started,
+            "fractional dragging preserves the record layer"
+        );
+        spec.spinning = false;
+        sync(&mut layers, &spec, 20.0);
+        let record = layers.cards["music"].record.as_ref().unwrap();
+        assert!(record.since.is_none());
+        let angle = record.angle;
+        sync(&mut layers, &spec, 20.0);
+        assert_eq!(layers.cards["music"].record.as_ref().unwrap().angle, angle);
+        spec.spinning = true;
+        sync(&mut layers, &spec, 0.0);
+        assert_eq!(layers.cards["music"].record.as_ref().unwrap().angle, angle, "resume keeps the paused angle");
+        layers.sync(&gfx, viewport, 0.0, 1.5, None, (vec![], vec![]), (400.0, 300.0), &images).unwrap();
+        assert!(layers.cards.is_empty());
+        assert_eq!(layers.content.Children().unwrap().Count().unwrap(), 0);
+        layers.remove(&host).unwrap();
+        assert_eq!(host.Children().unwrap().Count().unwrap(), 0);
+    }
+
+    #[test]
     fn card_groups_keep_paths_and_share_the_bars_interruptible_tracks() {
         let gfx = Gfx::new().unwrap();
         let host = gfx.compositor().CreateSpriteVisual().unwrap();
         let mut layers = Cards::new(&gfx, &host).unwrap();
         let r = Rect::new(10.0, 200.0, 310.0, 164.0);
-        let spec = Layer { id: "today".into(), rect: r, held: false };
+        let spec = Layer { id: "today".into(), rect: r, held: false, record: None, spinning: false };
         let mut draw = RecordingCanvas::new();
         draw.push_clip(Rect::new(0.0, 80.0, 972.0, 460.0), 0.0);
         draw.push_clip(r, 0.0);
