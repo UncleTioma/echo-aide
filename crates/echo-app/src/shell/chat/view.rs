@@ -452,7 +452,11 @@ impl ChatView {
 
     pub fn view(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>) -> Painted {
         let t = ui.theme();
-        let p = Palette::of(t);
+        self.hub.visible = data.messages.is_empty()
+            && !(self.side.is_some() && self.panel.companion)
+            && self.settings.is_none()
+            && self.recordings_page.is_none();
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(t) };
         let bounds = ui.remaining();
         let areas = self.areas(data, (bounds.w, bounds.h), t, ui.canvas());
         self.bar_bottom = areas.bar.bottom();

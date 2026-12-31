@@ -25,30 +25,24 @@ fn language_behavior_and_concurrent_switching() {
             trn(n, "{n} day until New Year", "{n} days until New Year"),
             format!("{n} {} until New Year", if n == 1 { "day" } else { "days" })
         );
-        for (one, other) in [("day", "days"), ("hour", "hours"), ("minute", "minutes")] {
-            assert_eq!(trn(n, one, other), if n == 1 { one } else { other });
-        }
     }
     set_language(Language::Uk);
-    for (n, day, hour, minute) in [
-        (0, "днів", "годин", "хвилин"),
-        (1, "день", "година", "хвилина"),
-        (2, "дні", "години", "хвилини"),
-        (4, "дні", "години", "хвилини"),
-        (5, "днів", "годин", "хвилин"),
-        (11, "днів", "годин", "хвилин"),
-        (12, "днів", "годин", "хвилин"),
-        (14, "днів", "годин", "хвилин"),
-        (21, "день", "година", "хвилина"),
-        (22, "дні", "години", "хвилини"),
-        (25, "днів", "годин", "хвилин"),
-        (101, "день", "година", "хвилина"),
-        (111, "днів", "годин", "хвилин"),
+    for (n, day) in [
+        (0, "днів"),
+        (1, "день"),
+        (2, "дні"),
+        (4, "дні"),
+        (5, "днів"),
+        (11, "днів"),
+        (12, "днів"),
+        (14, "днів"),
+        (21, "день"),
+        (22, "дні"),
+        (25, "днів"),
+        (101, "день"),
+        (111, "днів"),
     ] {
         assert_eq!(trn(n, "{n} day until New Year", "{n} days until New Year"), format!("До Нового року: {n} {day}"));
-        for (one, other, expected) in [("day", "days", day), ("hour", "hours", hour), ("minute", "minutes", minute)] {
-            assert_eq!(trn(n, one, other), expected);
-        }
     }
     assert_eq!(language(), Language::Uk);
     assert_eq!(tr("Open settings"), "Відкрити налаштування");

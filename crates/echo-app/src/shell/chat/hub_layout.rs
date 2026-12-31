@@ -1,12 +1,17 @@
 //! The scrolling hub viewport and pinned tools. Data stays in the parent module.
 use super::*;
 
-pub(super) fn palette(ui: &Ui<'_, Msg>) -> Palette {
+pub(in crate::shell::chat) fn palette(ui: &Ui<'_, Msg>) -> Palette {
     let mut p = Palette::of(ui.theme());
-    let light = ui.theme().kind == echo_ui::ThemeKind::Light;
-    p.surface0 = hex(if light { 0xf2f3f7 } else { 0x1b1d25 });
-    p.surface1 = hex(if light { 0xffffff } else { 0x262834 });
-    p.ink3 = hex(if light { 0x515c76 } else { 0xaab8d6 });
+    let (base, field, muted) = match ui.theme().kind {
+        echo_ui::ThemeKind::Light => (0xf2f3f7, 0xe7eaf2, 0x51546b),
+        echo_ui::ThemeKind::Midnight => (0x101a2e, 0x19273f, 0xb1c2df),
+        echo_ui::ThemeKind::Dark => (0x1b1d25, 0x242733, 0xb4b9cb),
+        echo_ui::ThemeKind::HighContrast => return p,
+    };
+    p.surface0 = hex(base);
+    p.surface1 = hex(field);
+    p.ink3 = hex(muted);
     p
 }
 impl ChatView {
@@ -86,6 +91,7 @@ impl ChatView {
         let x = rect.x + 16.0;
         let top = rect.y - self.hub.offset;
         let (date, hour, minute) = hub::local_date((data.now / 1_000_000_000) as i64 + data.zone_secs);
+        self.sudoku.prepare_daily(date);
         let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
             [echo_core::calendar::weekday_monday_first(date.year, date.month, date.day)];
         let weather = data.widgets.get("hub:weather").and_then(|w| {
@@ -303,11 +309,14 @@ impl ChatView {
                             &echo_ui::Shadow { dy: 2.0, blur: 10.0, color: hex(0x000000).with_alpha(0.4) },
                         );
                     }
-                    ui.fill(r, 16.0, p.surface1);
-                    if card.id != "projects" {
-                        ui.stroke(r, 16.0, 1.0, p.tint(if hit.hovered { 0.3 } else { 0.10 }));
-                    }
+                    art::card_background(ui, &card.id, r);
+                    ui.stroke(r, 16.0, 1.0, p.tint(if hit.hovered { 0.3 } else { 0.14 }));
                     ui.clip(r, 16.0, |ui| {
+                        if card.id == "sudoku" {
+                            let area = Rect::new(r.x, r.y, r.w, r.h - if self.hub.editing { 36.0 } else { 0.0 });
+                            art::sudoku(ui, area, p, &self.sudoku);
+                            return;
+                        }
                         let key = format!("hub:{}", card.id);
                         let value = self
                             .hub
@@ -396,7 +405,6 @@ impl ChatView {
                                 ((body.h - headline_h - further as f32 * 19.0 - 1.0) / (further + 3) as f32).max(0.0);
                         }
                         let height = match card.id.as_str() {
-                            "newyear" => body.h.min(94.0),
                             "rates" if !value.big.is_empty() => {
                                 if self.hub.editing {
                                     55.0
@@ -452,52 +460,7 @@ impl ChatView {
                         };
                         let inner = centered_body(body, height);
                         ui.clip(inner, 0.0, |ui| {
-                            if card.id == "newyear" {
-                                let days = hub::days_to_new_year(date);
-                                let (a, b, la, lb) = if days == 1 {
-                                    (
-                                        ((1440 - hour * 60 - minute) / 60).to_string(),
-                                        ((1440 - hour * 60 - minute) % 60).to_string(),
-                                        echo_core::i18n::trn(
-                                            u64::from((1440 - hour * 60 - minute) / 60),
-                                            "hour",
-                                            "hours",
-                                        ),
-                                        echo_core::i18n::trn(
-                                            u64::from((1440 - hour * 60 - minute) % 60),
-                                            "minute",
-                                            "minutes",
-                                        ),
-                                    )
-                                } else {
-                                    (
-                                        days.to_string(),
-                                        (date.year + 1).to_string(),
-                                        echo_core::i18n::trn(u64::from(days), "day", "days"),
-                                        tr("New Year").to_owned(),
-                                    )
-                                };
-                                let fw = (inner.w - 10.0).min(200.0) / 2.0;
-                                let fx = inner.x + (inner.w - fw * 2.0 - 10.0) / 2.0;
-                                for (j, (value, label)) in [(a, la), (b, lb)].into_iter().enumerate() {
-                                    let tile = Rect::new(fx + j as f32 * (fw + 10.0), inner.y, fw, inner.h - 24.0);
-                                    ui.fill(tile, 10.0, p.surface0);
-                                    style::centered(ui, &value, tile, text(34.0, 700), p.ink1);
-                                    ui.line(
-                                        Point::new(tile.x, tile.center().y),
-                                        Point::new(tile.right(), tile.center().y),
-                                        1.0,
-                                        p.tint(0.25),
-                                    );
-                                    style::centered(
-                                        ui,
-                                        &label,
-                                        Rect::new(tile.x, tile.bottom() + 4.0, fw, 20.0),
-                                        text(11.0, 400),
-                                        p.ink3,
-                                    );
-                                }
-                            } else if card.id == "rates" && !value.big.is_empty() {
+                            if card.id == "rates" && !value.big.is_empty() {
                                 let main = Rect::new(inner.x, inner.y, r.w * 0.5, 55.0);
                                 style::label(ui, &value.big, main, text(38.0, 700), p.ink1);
                                 if !self.hub.editing {

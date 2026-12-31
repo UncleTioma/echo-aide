@@ -665,7 +665,9 @@ impl Chat {
             .map_err(|e| warn!("chat: drag and drop: {e}"))
             .ok();
         let mut view = ChatView::default();
-        view.sudoku = crate::shell::widgets::sudoku::load(dir);
+        let (now, zone) = clock();
+        view.sudoku =
+            crate::shell::widgets::sudoku::load(dir, echo_core::hub::local_date((now / 1_000_000_000) as i64 + zone).0);
         view.editor = echo_ui::EditorState::from_text(draft);
         view.panel.configure(&settings);
         view.hub.configure(&settings);

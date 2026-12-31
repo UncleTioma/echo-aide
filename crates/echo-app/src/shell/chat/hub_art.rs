@@ -12,18 +12,29 @@ pub(super) fn circle(ui: &mut Ui<'_, Msg>, x: f32, y: f32, radius: f32, color: C
 }
 pub(super) fn sky(ui: &mut Ui<'_, Msg>, r: Rect, scene: Scene) {
     let night = matches!(scene.light, Daylight::Night | Daylight::Evening);
-    let top = hex(match scene.light {
+    let mut top = hex(match scene.light {
         Daylight::Night => 0x11182f,
         Daylight::Evening => 0x171d3a,
         Daylight::Dawn => 0x655b80,
         Daylight::Day => 0x3d4a78,
     });
-    let bottom = hex(match scene.light {
+    let mut bottom = hex(match scene.light {
         Daylight::Night => 0x343e6a,
         Daylight::Evening => 0x3c4878,
         Daylight::Dawn => 0xc19a9d,
         Daylight::Day => 0x8b81a4,
     });
+    match ui.theme().kind {
+        echo_ui::ThemeKind::Midnight => {
+            top = style::mix(top, hex(0x142c50), 0.35);
+            bottom = style::mix(bottom, hex(0x28476c), 0.45);
+        }
+        echo_ui::ThemeKind::Light => {
+            top = style::mix(top, hex(0x63769e), 0.20);
+            bottom = style::mix(bottom, hex(0xb59eac), 0.20);
+        }
+        _ => {}
+    }
     ui.clip(r, 20.0, |ui| {
         for i in 0..40 {
             ui.fill(
@@ -78,15 +89,19 @@ pub(super) fn sky(ui: &mut Ui<'_, Msg>, r: Rect, scene: Scene) {
             Season::Summer => 0x829786,
             Season::Autumn => 0xbba08e,
         };
+        let midnight = ui.theme().kind == echo_ui::ThemeKind::Midnight;
+        let landscape = |rgb| if midnight {
+            style::mix(hex(rgb), hex(0x314e78), 0.42)
+        } else { hex(rgb) };
         ui.path(
             "M0 16.08 C3.04 11.04 5.82 12.48 8.86 15.36 C12.66 18.96 15.44 9.12 19.24 12.24 C21.52 14.16 22.78 11.28 24 10.32 V24 H0 Z",
             r,
-            hex(0x8088b4),
+            landscape(0x8088b4),
         );
         ui.path(
             "M0 19.68 C3.80 15.84 7.59 20.64 11.90 18.24 C15.44 16.32 18.23 14.88 21.01 17.04 C22.53 18.24 23.54 16.80 24 16.08 V24 H0 Z",
             r,
-            hex(ground),
+            landscape(ground),
         );
         for (x, y, size) in [(0.66, 0.48, 48.0), (0.695, 0.61, 28.0), (0.93, 0.44, 54.0), (0.964, 0.62, 26.0)] {
             let tx = r.x + r.w * x;
@@ -164,7 +179,7 @@ pub(super) fn object(
     let cx = r.x + 77.0;
     let cy = r.y + 76.0;
     let muted = p.tint(0.09);
-    let accent = hex(0x9facc8);
+    let accent = p.ink3;
     match id {
         "today" => {
             ui.fill(Rect::new(r.x, r.y, 92.0, 31.0), 0.0, hex(0x7d5868));
@@ -194,15 +209,6 @@ pub(super) fn object(
                 );
             }
             return 108.0;
-        }
-        "projects" => {
-            let light = ui.theme().kind == echo_ui::ThemeKind::Light;
-            let tab = hex(if light { 0xd7d9e8 } else { 0x3b3b57 });
-            let body = hex(if light { 0xe8e9f1 } else { 0x303043 });
-            ui.fill(r, 0.0, p.surface0);
-            ui.fill(Rect::new(r.x, r.y, 120.0, 45.0), 13.0, tab);
-            ui.fill(Rect::new(r.x, r.y + 22.0, r.w, r.h - 22.0), 16.0, body);
-            ui.fill(Rect::new(r.x, r.y + 22.0, 120.0, 20.0), 0.0, body);
         }
         "news" => {
             for y in [27.0, 30.0] {
@@ -250,17 +256,17 @@ pub(super) fn object(
                 circle(ui, cx + 20.0, cy, 18.0, hex(0xad9386));
                 circle(ui, cx + 28.0, cy - 8.0, 3.0, hex(0xeee0c3));
             });
-            ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 88.0, 112.0), 7.0, hex(0x414968));
+            ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 88.0, 112.0), 7.0, p.over(0x747fa6, 0.5));
             circle(ui, r.x + 72.0, r.y + 53.0, 15.0, hex(0xb8a88b));
             ui.path(
                 "M0 24 V15 L8 5 L15 15 L20 10 L24 16 V24 Z",
                 Rect::new(r.x + 14.0, r.y + 70.0, 88.0, 62.0),
-                hex(0x303650),
+                p.over(0x566793, 0.4),
             );
             return 172.0;
         }
         "recorder" => {
-            ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 140.0, 112.0), 12.0, hex(0x202c32));
+            ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 140.0, 112.0), 12.0, p.over(0x387b77, 0.18));
             ui.fill(Rect::new(r.x + 24.0, r.y + 30.0, 120.0, 18.0), 3.0, hex(0xac9e7d));
             for x in [r.x + 52.0, r.x + 115.0] {
                 circle(ui, x, cy, 18.0, accent);
@@ -272,18 +278,6 @@ pub(super) fn object(
         "clipboard" => {
             ui.fill(Rect::new(r.x + 12.0, r.y + 16.0, r.w - 24.0, r.h - 32.0), 9.0, p.surface0);
             ui.fill(Rect::new(cx - 20.0, r.y + 7.0, 70.0, 14.0), 4.0, accent);
-        }
-        "sudoku" => {
-            let size = 120.0;
-            let x = r.x + 14.0;
-            let y = r.center().y - size / 2.0;
-            for i in 0..=9 {
-                let off = i as f32 * size / 9.0;
-                let width = if i % 3 == 0 { 1.7 } else { 0.6 };
-                ui.line(Point::new(x + off, y), Point::new(x + off, y + size), width, p.tint(0.35));
-                ui.line(Point::new(x, y + off), Point::new(x + size, y + off), width, p.tint(0.35));
-            }
-            return 154.0;
         }
         "map" => {
             for i in 0..4 {
@@ -357,6 +351,136 @@ pub(super) fn weather_icon(ui: &mut Ui<'_, Msg>, code: i32, day: bool, r: Rect) 
                 circle(ui, x, r.bottom() + 2.0, 1.3, ink);
             } else {
                 ui.line(Point::new(x, r.bottom()), Point::new(x - 1.5, r.bottom() + 3.0), 1.0, ink);
+            }
+        }
+    }
+}
+
+/// The 8a card colours, with pale and navy counterparts rather than a shared grey wash.
+pub(super) fn card_background(ui: &mut Ui<'_, Msg>, id: &str, r: Rect) {
+    let (dark, light, midnight) = match id {
+        "today" => ((0x3b3540, 0x302c36), (0xf2e4df, 0xeee7ed), (0x303047, 0x22283e)),
+        "projects" => ((0x3a3a55, 0x282a39), (0xe4dff3, 0xeeebf7), (0x303456, 0x1e2943)),
+        "rates" => ((0x35312f, 0x292a34), (0xf5e6cd, 0xf1ebdf), (0x363342, 0x222b41)),
+        "forecast" | "weather" => ((0x2d3249, 0x35384f), (0xe1e9fa, 0xdce4f5), (0x202f50, 0x2b3d60)),
+        "timer" => ((0x3a2d3a, 0x2b2934), (0xf6e2e9, 0xf0e5ee), (0x342d4a, 0x232a43)),
+        "recorder" => ((0x2b3b40, 0x272e35), (0xdcefe9, 0xe5eeef), (0x203b47, 0x1b2c40)),
+        "sudoku" => ((0x3b2e43, 0x2c2935), (0xefdeee, 0xeee4f2), (0x34304e, 0x252a45)),
+        "news" => ((0x303a3c, 0x292e36), (0xe4eee9, 0xedf1ef), (0x233744, 0x1b2b40)),
+        "system" => ((0x2e3941, 0x282d38), (0xe0edf3, 0xe9eef6), (0x23394f, 0x1b2b43)),
+        "limits" => ((0x3b303c, 0x2e2b38), (0xf3e1e9, 0xeee6f1), (0x352e4b, 0x242b45)),
+        "music" => ((0x34394b, 0x2c2e3d), (0xe5e5f2, 0xedeaf4), (0x293856, 0x202c46)),
+        "clipboard" => ((0x373039, 0x2d2b31), (0xf0e6e2, 0xf2edef), (0x303148, 0x212a40)),
+        "map" => ((0x2e393b, 0x2a2f33), (0xe1ede5, 0xe9eeed), (0x203947, 0x1b2c3e)),
+        _ => ((0x2d3244, 0x272a37), (0xe0e9f3, 0xe9edf5), (0x243652, 0x1c2941)),
+    };
+    let (a, b) = match ui.theme().kind {
+        echo_ui::ThemeKind::Dark => dark,
+        echo_ui::ThemeKind::Light => light,
+        echo_ui::ThemeKind::Midnight => midnight,
+        echo_ui::ThemeKind::HighContrast => {
+            ui.fill(r, 16.0, ui.theme().card);
+            return;
+        }
+    };
+    ui.clip(r, 16.0, |ui| {
+        for i in 0..48 {
+            ui.fill(
+                Rect::new(r.x, r.y + r.h * i as f32 / 48.0, r.w, r.h / 48.0 + 1.0),
+                0.0,
+                style::mix(hex(a), hex(b), i as f32 / 47.0),
+            );
+        }
+    });
+}
+
+pub(super) fn sudoku(ui: &mut Ui<'_, Msg>, r: Rect, p: Palette, game: &echo_core::widgets::sudoku::SudokuState) {
+    let size = (r.h - 24.0).min(128.0);
+    let x = r.x + 14.0;
+    let y = r.center().y - size / 2.0;
+    let cell = size / 9.0;
+    for (i, c) in game.grid.iter().enumerate().take(81) {
+        if c.value != 0 {
+            style::centered(
+                ui,
+                &c.value.to_string(),
+                Rect::new(x + (i % 9) as f32 * cell, y + (i / 9) as f32 * cell, cell, cell),
+                text((cell * 0.76).min(11.0), if c.fixed { 700 } else { 500 }),
+                if c.fixed { p.ink2 } else { p.ink3 },
+            );
+        }
+    }
+    for i in 0..=9 {
+        let off = i as f32 * cell;
+        let thick = i % 3 == 0;
+        let color = if thick { p.ink3 } else { p.tint(0.25) };
+        let width = if thick { 2.0 } else { 0.6 };
+        ui.line(Point::new(x + off, y), Point::new(x + off, y + size), width, color);
+        ui.line(Point::new(x, y + off), Point::new(x + size, y + off), width, color);
+    }
+    let tx = x + size + 14.0;
+    let tw = (r.right() - tx - 14.0).max(0.0);
+    let top = r.center().y - 50.0;
+    style::label(ui, tr("DAILY SUDOKU"), Rect::new(tx, top, tw, 18.0), text(11.0, 700), p.ink3);
+    style::label(ui, tr(game.difficulty.label()), Rect::new(tx, top + 21.0, tw, 34.0), text(26.0, 700), p.ink1);
+    let filled = game.grid.iter().filter(|c| c.value != 0).count().to_string();
+    let status = if game.has_progress() || game.resumed || game.won {
+        echo_core::i18n::tr_args("{n}/81 filled", &[("n", &filled)])
+    } else {
+        tr("Puzzle of the day").into()
+    };
+    style::label(ui, &status, Rect::new(tx, top + 58.0, tw, 18.0), text(11.0, 400), p.ink3);
+    style::label(ui, tr("Play →"), Rect::new(tx, top + 81.0, tw, 19.0), text(13.0, 700), p.ink1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use echo_ui::{DrawOp, Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn sudoku_has_real_digits_balanced_insets_and_readable_labels_in_every_size_and_theme() {
+        let mut game = echo_core::widgets::sudoku::SudokuState::daily(echo_core::ics::Date::new(2026, 12, 31));
+        game.seconds = 120;
+        let cell = game.grid.iter().position(|c| !c.fixed).unwrap();
+        game.grid[cell].value = game.solution[cell];
+        let filled = game.grid.iter().filter(|c| c.value != 0).count();
+        for theme in [Theme::dark(), Theme::light(), Theme::midnight()] {
+            for width in [309.0, 628.0, 947.0] {
+                for editing in [false, true] {
+                    let r = Rect::new(0.0, 0.0, width, if editing { 116.0 } else { 152.0 });
+                    let mut canvas = RecordingCanvas::new();
+                    Session::new().run(&mut canvas, &theme, 1.0, &Input::default(), r, |ui| {
+                        sudoku(ui, r, palette(ui), &game);
+                    });
+                    let digits = canvas.ops.iter().filter(|op| matches!(op, DrawOp::Text { text, .. } if text.len() == 1 && text.as_bytes()[0].is_ascii_digit())).count();
+                    assert_eq!(digits, filled);
+                    let mut top = f32::MAX;
+                    let mut bottom = f32::MIN;
+                    for op in &canvas.ops {
+                        if let DrawOp::Line { a, b, .. } = op {
+                            top = top.min(a.y.min(b.y));
+                            bottom = bottom.max(a.y.max(b.y));
+                        }
+                    }
+                    assert!(((top - r.y) - (r.bottom() - bottom)).abs() < 0.01);
+                    assert!(canvas
+                        .ops
+                        .iter()
+                        .any(|op| matches!(op, DrawOp::Text { text, .. } if text == tr("Play →"))));
+                    assert!(canvas
+                        .ops
+                        .iter()
+                        .any(|op| matches!(op, DrawOp::Text { text, .. } if text.contains("/81"))));
+                    assert!(
+                        canvas
+                            .ops
+                            .iter()
+                            .filter(|op| matches!(op, DrawOp::Line { width, .. } if *width == 2.0))
+                            .count()
+                            == 8
+                    );
+                }
             }
         }
     }

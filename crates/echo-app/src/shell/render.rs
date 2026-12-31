@@ -130,6 +130,9 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     let chat = match view {
         "chat" => Some(ChatShot::Conversation),
         "chat-empty" => Some(ChatShot::Empty),
+        "chat-hub-sudoku-m" => Some(ChatShot::HubSudoku(echo_core::hub::Size::Wide)),
+        "chat-hub-sudoku-l" => Some(ChatShot::HubSudoku(echo_core::hub::Size::Large)),
+        "chat-hub-all-edit" => Some(ChatShot::HubAllEdit),
         "chat-hub" | "chat-hub-drag" => Some(ChatShot::Hub(false)),
         "chat-hub-edit-drag" => Some(ChatShot::Hub(true)),
         "chat-hub-edit" | "chat-hub-edit-bottom" => Some(ChatShot::Hub(true)),
@@ -1718,6 +1721,8 @@ fn render_chat_docs(path: &Path, theme: &Theme, scale: f32) -> Result<(), String
 #[derive(Clone, Copy, PartialEq)]
 enum ChatShot {
     Hub(bool),
+    HubSudoku(echo_core::hub::Size),
+    HubAllEdit,
     HubDrag(bool),
     HubEvening,
     HubSnow,
@@ -1846,6 +1851,8 @@ fn render_chat_window(
             }
         }
         ChatShot::Hub(_)
+        | ChatShot::HubSudoku(_)
+        | ChatShot::HubAllEdit
         | ChatShot::HubDrag(_)
         | ChatShot::HubEvening
         | ChatShot::HubRain
@@ -1889,6 +1896,8 @@ fn render_chat_window(
     if matches!(
         shot,
         ChatShot::Hub(_)
+            | ChatShot::HubSudoku(_)
+            | ChatShot::HubAllEdit
             | ChatShot::HubDrag(_)
             | ChatShot::HubEvening
             | ChatShot::HubRain
@@ -1901,10 +1910,19 @@ fn render_chat_window(
         super::chat::hub::sample(
             &mut view,
             &mut live,
-            matches!(shot, ChatShot::Hub(true) | ChatShot::HubDrag(true) | ChatShot::HubEditBottom),
+            matches!(
+                shot,
+                ChatShot::Hub(true) | ChatShot::HubDrag(true) | ChatShot::HubEditBottom | ChatShot::HubAllEdit
+            ),
         );
-        if !matches!(shot, ChatShot::HubAll | ChatShot::HubAllBottom) {
+        if !matches!(shot, ChatShot::HubAll | ChatShot::HubAllBottom | ChatShot::HubAllEdit) {
             view.hub.cards = echo_core::hub::defaults();
+        }
+        if let ChatShot::HubSudoku(size) = shot {
+            view.hub.cards = vec![echo_core::hub::Card { id: "sudoku".into(), size }];
+            view.sudoku = super::widgets::sudoku::sample();
+            let cell = view.sudoku.grid.iter().position(|c| !c.fixed).unwrap_or(0);
+            view.sudoku.grid[cell].value = view.sudoku.solution[cell];
         }
         if shot == ChatShot::HubEditBottom {
             view.hub.cards.retain(|c| !["map", "speedtest", "clipboard"].contains(&c.id.as_str()));

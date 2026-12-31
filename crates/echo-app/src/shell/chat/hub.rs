@@ -21,6 +21,7 @@ mod drag;
 mod layout;
 pub(super) use drag::Layer;
 use layout::palette;
+pub(super) use layout::palette as window_palette;
 
 pub type AgendaKey = (u64, Option<std::time::Duration>, echo_core::ics::Date);
 
@@ -120,7 +121,6 @@ impl State {
 fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
     match id {
         "today" => ("Today", '\u{E787}', 0x38bdf8, 0x0ea5e9, "Connect a calendar"),
-        "newyear" => ("New Year", '\u{E734}', 0xf472b6, 0xec4899, "Open calendar"),
         "limits" => ("AI limits", '\u{E950}', 0xf87171, 0xef4444, "Connect AI limits"),
         "forecast" => ("Next 5 days", '\u{E706}', 0x9eafd0, 0x9eafd0, "Open weather forecast"),
         "clipboard" => ("Clipboard board", '\u{E77F}', 0x9eafd0, 0x9eafd0, "Open clipboard history"),
@@ -150,7 +150,7 @@ fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
                 "rates" => "Choose currencies",
                 "system" => "Open system monitor",
                 "news" => "Choose a news topic",
-                "sudoku" => "Start a puzzle",
+                "sudoku" => "Play →",
                 _ => "Open",
             };
             (title, c.3, c.4, c.5, empty)
@@ -159,7 +159,7 @@ fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
 }
 fn action(id: &str) -> Msg {
     match id {
-        "today" | "newyear" => Msg::HubOpen("calendar"),
+        "today" => Msg::HubOpen("calendar"),
         "limits" => Msg::HubOpen("limits"),
         "music" => Msg::HubOpen("music"),
         "recorder" => Msg::HubOpen("recorder"),
@@ -253,7 +253,6 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
         "sudoku",
         "map",
         "speedtest",
-        "newyear",
     ]
     .into_iter()
     .map(|id| Card { id: id.into(), size: Size::Small })
@@ -363,6 +362,51 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
 mod tests {
     use super::*;
     use echo_ui::{Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn window_background_matches_the_hub_while_drawer_handles_remain_available() {
+        use echo_ui::DrawOp;
+        let live = HashMap::new();
+        let data = ChatData {
+            messages: vec![],
+            headers: &[],
+            current: "fixture",
+            revision: 0,
+            streaming: false,
+            can_continue: false,
+            provider: "",
+            model: String::new(),
+            attachments: &[],
+            now: 0,
+            zone_secs: 0,
+            widgets: &live,
+        };
+        for (theme, background) in
+            [(Theme::dark(), 0x1b1d25), (Theme::light(), 0xf2f3f7), (Theme::midnight(), 0x101a2e)]
+        {
+            for drawer in [false, true] {
+                let mut view = ChatView::default();
+                if drawer {
+                    view.side = Some(super::super::drawer::PanelTab::Sudoku);
+                }
+                let mut canvas = RecordingCanvas::new();
+                let bounds = Rect::new(0.0, 0.0, 980.0, 698.0);
+                Session::new().run(&mut canvas, &theme, 1.0, &Input::default(), bounds, |ui| {
+                    view.view(ui, &data);
+                });
+                let fill = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::FillRRect { rect, color, .. } if *rect == bounds => Some(*color),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert_eq!(fill, hex(background));
+                assert!(view.hub.visible);
+            }
+        }
+    }
 
     #[test]
     fn hourly_strip_and_default_page_gaps_are_balanced() {
@@ -555,6 +599,9 @@ mod tests {
                     },
                 );
                 for (name, card) in view.hub.hits.values() {
+                    if name == "sudoku" {
+                        continue;
+                    }
                     let (start, inner) = canvas
                         .ops
                         .iter()

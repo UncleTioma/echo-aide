@@ -4,13 +4,12 @@ use serde::{Deserialize, Serialize};
 mod reorder;
 pub use reorder::Reorder;
 
-pub const CATALOGUE: [&str; 16] = [
+pub const CATALOGUE: [&str; 15] = [
     "weather",
     "today",
     "timer",
     "projects",
     "rates",
-    "newyear",
     "system",
     "news",
     "limits",
@@ -509,5 +508,18 @@ mod record_tests {
         ] {
             assert_eq!(super::record_spins(playing, hub, visible, reduced), expected, "{reason}");
         }
+    }
+}
+
+#[cfg(test)]
+mod retired_card_tests {
+    #[test]
+    fn saved_layout_drops_retired_cards_without_losing_others() {
+        let (settings, warnings) = crate::settings::parse(
+            r#"{"hub_cards_8a":[{"id":"today","size":"1x1"},{"id":"newyear","size":"2x2"},{"id":"sudoku","size":"2x1"}]}"#,
+        );
+        assert!(warnings.is_empty());
+        assert_eq!(settings.hub_cards_8a.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["today", "sudoku"]);
+        assert_eq!(settings.hub_cards_8a[1].size, super::Size::Wide);
     }
 }

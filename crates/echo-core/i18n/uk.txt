@@ -2,7 +2,6 @@
 # Home hub
 Now playing	Зараз грає
 AI limits	Ліміти ШІ
-New Year	Новий рік
 Start a timer	Запустіть таймер
 Open weather forecast	Відкрити прогноз погоди
 Hub	Огляд
@@ -22,15 +21,12 @@ Remove card	Прибрати картку
 Move earlier	Перемістити раніше
 Move later	Перемістити пізніше
 Pick a city	Виберіть місто
-Open calendar	Відкрити календар
 Connect AI limits	Під’єднайте ліміти ШІ
 Play music in your player	Увімкніть музику у програвачі
 Choose project folders	Виберіть папки проєктів
 Choose currencies	Виберіть валюти
 Open system monitor	Відкрити монітор системи
 Choose a news topic	Виберіть тему новин
-Start a puzzle	Почати головоломку
-Days until New Year	Днів до Нового року
 No events today	Сьогодні подій немає
 1×1	1×1
 2×1	2×1
@@ -2145,8 +2141,6 @@ This PC	Цей ПК
 Open recordings	Відкрити записи
 Open map	Відкрити мапу
 Speed test	Спідтест
-hours	години
-minutes	хвилини
 Partly cloudy	Мінлива хмарність
 Processor	Процесор
 Disk	Диск
@@ -2155,10 +2149,12 @@ Upload	Відвантаження
 Open player	Відкрити плеєр
 {n} day until New Year	До Нового року: {n} день|До Нового року: {n} дні|До Нового року: {n} днів
 {n} days until New Year	До Нового року: {n} днів
-day	день|дні|днів
-hour	година|години|годин
-minute	хвилина|хвилини|хвилин
 File search	Пошук файлів
 IP calc	IP-кальк.
 Timer 5 min	Таймер 5 хв
 Timer: {time} remaining	Таймер: залишилось {time}
+
+DAILY SUDOKU	ЩОДЕННЕ СУДОКУ
+Play →	Грати →
+Puzzle of the day	Головоломка дня
+{n}/81 filled	Заповнено {n}/81

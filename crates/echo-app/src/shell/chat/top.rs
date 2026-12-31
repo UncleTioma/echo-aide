@@ -117,7 +117,7 @@ pub(super) fn attachment_bar_layout(
 
 impl ChatView {
     pub(super) fn paint_bar(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>, areas: &Areas) -> EditorResponse {
-        let p = Palette::of(ui.theme());
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(ui.theme()) };
         let bar = areas.bar;
         // The ring of the focused field, then the field.
         let ring = Rect::new(bar.x - 2.0, bar.y - 2.0, bar.w + 4.0, bar.h + 4.0);
@@ -373,7 +373,7 @@ impl ChatView {
 
     /// The edge tabs that open the companion panel on their side.
     pub(super) fn paint_arrows(&self, ui: &mut Ui<'_, Msg>, bounds: Rect) {
-        let p = Palette::of(ui.theme());
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(ui.theme()) };
         for (left, key, name) in
             [(true, "side-left", tr("Widgets (left)")), (false, "side-right", tr("Widgets (right)"))]
         {
