@@ -81,6 +81,10 @@ impl SpeedCard {
         layout.entries.iter().any(|e| e.id == face::WIDGET)
     }
 
+    pub fn needs_history(layout: &echo_core::settings::BarLayout, hub_card: bool) -> bool {
+        hub_card || Self::placed(layout)
+    }
+
     /// Every turn of the bar with the widget on it: its age, and once the saved results. True when
     /// those were read now.
     pub fn sync_widget(&mut self, dir: &Path, now: i64) -> bool {

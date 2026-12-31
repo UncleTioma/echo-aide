@@ -58,7 +58,10 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self { core: MapState::default_kyiv(), search: TextBox::from_text("Kyiv") }
+        Self {
+            core: MapState { query: String::new(), location_name: String::new(), ..MapState::default_kyiv() },
+            search: TextBox::default(),
+        }
     }
 }
 

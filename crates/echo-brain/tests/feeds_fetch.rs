@@ -277,3 +277,33 @@ fn malformed_and_status_errors() {
     assert!(matches!(fetch_privat(&c, &m.url("/privat")), Err(HttpError::Status { status: 503, .. })));
     assert!(refresh::<FiatRates>(None, 100, Feed::Nbu, false, || fetch_nbu(&c, &m.url("/nbu"), None)).is_err());
 }
+
+#[test]
+fn hub_crypto_fetches_only_selected_symbols_and_quotes_and_reuses_ttl() {
+    use echo_brain::feeds::{rates, shared::SharedFeeds};
+    use echo_brain::http::CancelToken;
+    let m = Mock::new();
+    let dir = std::env::temp_dir().join(format!("echo-hub-selected-{}", std::process::id()));
+    let feeds = SharedFeeds::new(&dir, Arc::new(|| 100));
+    let ends = rates::Endpoints { coingecko: m.url.clone(), ..Default::default() };
+    let client = HttpClient::new(&HttpConfig::default());
+    for _ in 0..2 {
+        rates::crypto_selected(
+            &feeds,
+            &client,
+            &ends,
+            &["BTC".into()],
+            &["EUR".into()],
+            false,
+            &CancelToken::new(),
+            true,
+        )
+        .unwrap();
+    }
+    let hits = m.hits.lock().unwrap();
+    assert_eq!(hits.len(), 1);
+    assert!(hits[0].contains("ids=bitcoin"));
+    assert!(hits[0].contains("vs_currencies=eur"));
+    assert!(!hits[0].contains("ethereum") && !hits[0].contains("usd") && !hits[0].contains("uah"));
+    std::fs::remove_dir_all(dir).unwrap();
+}

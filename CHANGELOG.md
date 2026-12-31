@@ -27,6 +27,8 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 - Hub music cards now offer accessible playback controls and a marked record that spins while playing, respecting visibility and reduced motion.
 
+- Hub cards load saved results and cached readings before opening their panels; This PC has values on its first frame, AI limits explain missing data, and Map follows the weather city unless set separately. Rates can save a base currency and up to three fiat or crypto selections with their sources.
+
 - Balanced the Hub newspaper spacing around measured headlines; short headlines show three further stories.
 
 - Hub tools stay at the bottom with matching side margins; spare window height expands the landscape, while shorter windows keep scrolling.

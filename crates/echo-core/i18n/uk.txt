@@ -2158,3 +2158,7 @@ DAILY SUDOKU	ЩОДЕННЕ СУДОКУ
 Play →	Грати →
 Puzzle of the day	Головоломка дня
 {n}/81 filled	Заповнено {n}/81
+Choose	Обрати
+Main pair	Основна пара
+Extra pair 1	Додаткова пара 1
+Extra pair 2	Додаткова пара 2

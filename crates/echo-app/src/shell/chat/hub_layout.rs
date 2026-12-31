@@ -462,7 +462,9 @@ impl ChatView {
                         ui.clip(inner, 0.0, |ui| {
                             if card.id == "rates" && !value.big.is_empty() {
                                 let main = Rect::new(inner.x, inner.y, r.w * 0.5, 55.0);
-                                style::label(ui, &value.big, main, text(38.0, 700), p.ink1);
+                                let measured = ui.canvas().measure_text(&value.big, &text(38.0, 700)).x;
+                                let size = (38.0 * main.w / measured.max(main.w)).min(38.0);
+                                style::label(ui, &value.big, main, text(size, 700), p.ink1);
                                 if !self.hub.editing {
                                     style::label(
                                         ui,
@@ -477,17 +479,27 @@ impl ChatView {
                                     let stub_center = r.y + (r.h - if self.hub.editing { 39.0 } else { 0.0 }) / 2.0;
                                     let y = (stub_center - stub_h / 2.0).max(inner.y) + j as f32 * 30.0;
                                     let stub = r.x + r.w * 0.6;
+                                    let sourced = code.contains('\u{b7}');
                                     style::label(
                                         ui,
                                         code,
-                                        Rect::new(stub, y, r.w * 0.14, 20.0),
+                                        Rect::new(
+                                            stub,
+                                            y,
+                                            r.w * if sourced { 0.34 } else { 0.14 },
+                                            if sourced { 14.0 } else { 20.0 },
+                                        ),
                                         text(10.0, 600),
                                         p.ink1,
                                     );
                                     right(
                                         ui,
                                         rate,
-                                        Rect::new(stub + r.w * 0.14, y, r.w * 0.20, 20.0),
+                                        if sourced {
+                                            Rect::new(stub, y + 13.0, r.w * 0.34, 16.0)
+                                        } else {
+                                            Rect::new(stub + r.w * 0.14, y, r.w * 0.20, 20.0)
+                                        },
                                         text(10.0, 400),
                                         p.ink3,
                                     );
@@ -508,13 +520,14 @@ impl ChatView {
                                     );
                                 }
                             } else if card.id == "map" {
+                                let map_label = if value.note.is_empty() { tr("Open map") } else { &value.note };
                                 let chip_w =
-                                    (ui.canvas().measure_text(tr("Open map"), &text(12.0, 600)).x + 20.0).min(inner.w);
+                                    (ui.canvas().measure_text(map_label, &text(12.0, 600)).x + 20.0).min(inner.w);
                                 let chip = Rect::new(inner.x, inner.y, chip_w, 27.0);
                                 ui.fill(chip, 6.0, p.surface1);
                                 style::label(
                                     ui,
-                                    tr("Open map"),
+                                    map_label,
                                     Rect::new(chip.x + 10.0, chip.y, chip.w - 20.0, chip.h),
                                     text(12.0, 600),
                                     p.ink1,
@@ -620,6 +633,17 @@ impl ChatView {
                     }
                     style::focus_ring(ui, &hit, 16.0);
                     if self.hub.editing {
+                        if card.id == "rates" {
+                            control(
+                                ui,
+                                "hub-rates-choose",
+                                tr("Choose"),
+                                tr("Choose currencies"),
+                                Rect::new(r.right() - 86.0, r.y + 5.0, 78.0, 24.0),
+                                Msg::HubChooseRates,
+                                self.hub.rates_choosing,
+                            );
+                        }
                         dashed(ui, r, p);
                         let bar = Rect::new(r.x + 7.0, r.bottom() - 39.0, r.w - 14.0, 32.0);
                         ui.fill(bar, 8.0, p.surface0);
@@ -700,6 +724,9 @@ impl ChatView {
             Msg::HubCustomize,
             self.hub.editing,
         );
+        if self.hub.editing && self.hub.rates_choosing {
+            self.paint_rates_choice(ui, rect);
+        }
     }
 }
 fn music_controls(ui: &mut Ui<'_, Msg>, music: &crate::shell::actions_view::MusicView, r: Rect) {

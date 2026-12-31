@@ -135,6 +135,16 @@ impl Chat {
         self.save_settings(|s| s.hub_cards_8a = cards)
     }
 
+    pub(super) fn save_map_location(&mut self, location: echo_core::widgets::map::MapLocation) -> std::io::Result<()> {
+        self.save_settings(|s| s.map_location = Some(location))
+    }
+
+    pub(super) fn save_hub_rates(&mut self, choice: echo_core::hub::RatesChoice) -> std::io::Result<()> {
+        self.widgets.live.remove("hub:rates");
+        self.view.hub.due = None;
+        self.save_settings(|s| s.hub_rates = choice)
+    }
+
     fn save_settings(&mut self, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
         let settings = settings_store::update(&self.dir, change)?;
         self.set_settings(&settings);

@@ -461,6 +461,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
     let sky = echo_core::hub::SkyData {
         utc_offset_seconds: Some(f.utc_offset_seconds),
         latitude: Some(c.latitude),
+        longitude: Some(c.longitude),
         sunrise: f.daily.sunrise.first().cloned().unwrap_or_default(),
         sunset: f.daily.sunset.first().cloned().unwrap_or_default(),
         code: Some(f.current.weather_code),

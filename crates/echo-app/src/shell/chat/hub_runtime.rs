@@ -26,21 +26,13 @@ impl Chat {
             let key = (data.calendar.seq, data.calendar.last_fetched, date);
             if self.view.hub.agenda_key != Some(key) {
                 if let Some(calendar) = data.calendar.calendar.clone() {
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    if std::thread::Builder::new()
-                        .name("echo-hub-agenda".into())
-                        .spawn(move || {
-                            let events =
-                                calendar.between(date, date.plus_days(1), &echo_platform::timefmt::local_offset_secs);
-                            let _ = tx.send((key, events));
-                            uiloop::post(Event::WorkerReady);
-                        })
-                        .is_ok()
-                    {
-                        self.view.hub.agenda_key = Some(key);
-                        self.view.hub.agenda_rx = Some(rx);
-                        self.view.hub.agenda = None;
-                    }
+                    let events = calendar.between(date, date.plus_days(1), &echo_platform::timefmt::local_offset_secs);
+                    self.view.hub.agenda_key = Some(key);
+                    self.view.hub.agenda = Some(Content {
+                        rows: echo_core::hub::agenda_rows(&events),
+                        note: tr("No events today").into(),
+                        ..Content::default()
+                    });
                 }
             }
             if let Some((received, events)) = self.view.hub.agenda_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
@@ -82,19 +74,18 @@ impl Chat {
             }
         }
         if self.hub_has("limits") {
-            let rows = data
-                .readings
-                .quota
-                .iter()
-                .enumerate()
-                .filter(|(_, q)| q.available)
-                .flat_map(|(i, q)| {
-                    q.windows.iter().map(move |w| {
-                        (format!("{} · {}", echo_core::quota_view::NAMES[i], w.label), format!("{:.0}%", w.used()))
-                    })
-                })
-                .collect();
-            values.insert("limits", Content { rows, ..Content::default() });
+            let mut quotas = data.readings.quota.clone();
+            let lang = if echo_core::i18n::language() == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+            let cache = crate::shell::quota_sources::shared(lang);
+            for (i, id) in ["claude", "chatgpt"].into_iter().enumerate() {
+                if let Some(q) = cache.peek(id) {
+                    quotas[i] = crate::shell::quota_sources::view(q);
+                }
+            }
+            let rows = echo_core::hub::limits_rows(&quotas);
+            let note =
+                if rows.is_empty() { echo_core::quota_view::reason(0, &quotas[0]).into() } else { String::new() };
+            values.insert("limits", Content { rows, note, ..Content::default() });
         }
         if self.hub_has("clipboard") {
             values.insert(
@@ -132,13 +123,98 @@ impl Chat {
                 );
             }
         }
+        if self.hub_has("map") {
+            let city = self.view.map.core.location_name.trim();
+            values.insert(
+                "map",
+                Content {
+                    note: if city.is_empty() { tr("Open map").into() } else { format!("{} · {city}", tr("Map")) },
+                    ..Content::default()
+                },
+            );
+        }
         if self.view.hub.external != values {
             self.view.hub.external = values;
             self.dirty = true;
         }
     }
+    pub(super) fn prime_hub(&mut self) {
+        if !self.hub_visible() {
+            return;
+        }
+        let s = &self.conversation.settings;
+        for id in ["weather", "news", "projects"] {
+            if (id == "weather" || self.hub_has(id)) && !self.widgets.live.contains_key(&format!("hub:{id}")) {
+                if let Some(w) = widgets::hub_cached(&self.dir, s, id) {
+                    self.widgets.live.insert(format!("hub:{id}"), w);
+                }
+            }
+        }
+        if self.hub_has("rates") && !self.widgets.live.contains_key("hub:rates") {
+            if let Ok(rates) = widgets::hub_rates(&self.dir, s, true) {
+                self.widgets.live.insert(
+                    "hub:rates".into(),
+                    Widget::Currency {
+                        crypto: false,
+                        query: (1.0, rates.from.clone(), rates.to.clone()),
+                        state: echo_core::widgets::Load::Ready(rates),
+                    },
+                );
+            }
+        }
+        if self.hub_has("system") {
+            self.sample_hub_system();
+        }
+        self.hub_map_city();
+    }
+
+    fn sample_hub_system(&mut self) {
+        let h = echo_platform::hardware::immediate();
+        self.widgets.live.insert(
+            "hub:system".into(),
+            Widget::Hardware {
+                state: echo_core::widgets::Load::Ready(echo_core::widgets::Hardware {
+                    cpu: h.cpu,
+                    ram_used_gb: h.ram_used_gb,
+                    ram_total_gb: h.ram_total_gb,
+                    disks: h.disks,
+                }),
+            },
+        );
+        self.view.hub.system_due = Some(Instant::now() + Duration::from_secs(1));
+    }
+
+    fn hub_map_city(&mut self) {
+        if !self.view.map.core.query.is_empty() {
+            return;
+        }
+        let weather = self.widgets.live.get("hub:weather").and_then(|w| {
+            if let Widget::Weather { state: echo_core::widgets::Load::Ready(w), .. } = w {
+                Some(w)
+            } else {
+                None
+            }
+        });
+        let city =
+            echo_core::hub::map_city(&self.conversation.settings.default_city, weather.map_or("", |w| w.city.as_str()))
+                .to_owned();
+        let coords = weather
+            .and_then(|w| w.sky.latitude.zip(w.sky.longitude))
+            .or_else(|| echo_brain::feeds::weather::builtin_city(&city).map(|c| (c.latitude, c.longitude)));
+        if let Some((lat, lon)) = coords {
+            self.view.map.core.apply_location(echo_core::widgets::map::MapLocation {
+                lat,
+                lon,
+                display_name: city.clone(),
+            });
+        }
+        self.view.map.search = echo_core::textbox::TextBox::from_text(&city);
+        self.view.map.core.location_name = city;
+    }
+
     pub(crate) fn hub_visible(&self) -> bool {
         self.visible
+            && !self.minimized()
             && self.conversation.messages().next().is_none()
             && self.view.side.is_none()
             && self.view.settings.is_none()
@@ -152,6 +228,25 @@ impl Chat {
     }
 
     pub(super) fn sync_hub(&mut self) {
+        let reply = self.view.hub.rates_rx.as_ref().map(|rx| rx.try_recv());
+        if matches!(reply, Some(Err(std::sync::mpsc::TryRecvError::Disconnected))) {
+            self.view.hub.rates_rx = None;
+        }
+        if let Some(Ok((choice, rates))) = reply {
+            self.view.hub.rates_rx = None;
+            if choice == self.conversation.settings {
+                self.widgets.live.insert(
+                    "hub:rates".into(),
+                    Widget::Currency {
+                        crypto: false,
+                        query: (1.0, rates.from.clone(), rates.to.clone()),
+                        state: echo_core::widgets::Load::Ready(rates),
+                    },
+                );
+                self.dirty = true;
+            }
+        }
+
         if let Some(name) = self.view.hub.account_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.view.hub.account = name;
             self.view.hub.account_loaded = true;
@@ -160,13 +255,36 @@ impl Chat {
         }
         if !self.hub_visible() {
             self.view.hub.due = None;
+            self.view.hub.system_due = None;
             return;
         }
+        if self.hub_has("system") && self.view.hub.system_due.is_none_or(|at| at <= Instant::now()) {
+            self.sample_hub_system();
+            self.dirty = true;
+        }
+        self.hub_map_city();
         if self.view.hub.due.is_some_and(|at| at > Instant::now()) {
             return;
         }
         self.view.hub.due = Some(Instant::now() + Duration::from_secs(60));
         self.dirty = true;
+        self.prime_hub();
+        if self.hub_has("rates") && self.view.hub.rates_rx.is_none() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (dir, s) = (self.dir.clone(), self.conversation.settings.clone());
+            if std::thread::Builder::new()
+                .name("echo-hub-rates".into())
+                .spawn(move || {
+                    if let Ok(rates) = widgets::hub_rates(&dir, &s, false) {
+                        let _ = tx.send((s, rates));
+                    }
+                    uiloop::post(Event::WorkerReady);
+                })
+                .is_ok()
+            {
+                self.view.hub.rates_rx = Some(rx);
+            }
+        }
         if !self.view.hub.account_loaded && self.view.hub.account_rx.is_none() {
             let (tx, rx) = std::sync::mpsc::channel();
             if std::thread::Builder::new()
@@ -186,8 +304,8 @@ impl Chat {
         for id in ids {
             let tab = match id.as_str() {
                 "weather" if !self.conversation.settings.default_city.trim().is_empty() => SideTab::Weather,
-                "rates" => SideTab::Currency,
-                "system" => SideTab::Hardware,
+                "rates" => continue,
+                "system" => continue,
                 "projects" => SideTab::Projects,
                 "news" => SideTab::News,
                 _ => continue,

@@ -668,6 +668,11 @@ impl Chat {
         let (now, zone) = clock();
         view.sudoku =
             crate::shell::widgets::sudoku::load(dir, echo_core::hub::local_date((now / 1_000_000_000) as i64 + zone).0);
+        if let Some(location) = &settings.map_location {
+            view.map.core.apply_location(location.clone());
+            view.map.core.query = location.display_name.clone();
+            view.map.search = echo_core::textbox::TextBox::from_text(&location.display_name);
+        }
         view.editor = echo_ui::EditorState::from_text(draft);
         view.panel.configure(&settings);
         view.hub.configure(&settings);
@@ -845,6 +850,23 @@ impl Chat {
     }
 
     pub fn set_settings(&mut self, settings: &Settings) {
+        let old = &self.conversation.settings;
+        if old.default_city != settings.default_city || old.weather_units != settings.weather_units {
+            self.widgets.live.remove("hub:weather");
+            self.view.hub.due = None;
+        }
+        if old.hub_rates != settings.hub_rates
+            || old.currency_provider != settings.currency_provider
+            || old.currency_base != settings.currency_base
+            || old.currency_quote != settings.currency_quote
+        {
+            self.widgets.live.remove("hub:rates");
+            self.view.hub.due = None;
+        }
+        if old.news_language != settings.news_language {
+            self.widgets.live.remove("hub:news");
+            self.view.hub.due = None;
+        }
         // Another window (the wizard) may have changed what the panel shows.
         if let Some(page) = self.view.settings.as_mut().filter(|p| p.settings != *settings) {
             page.reload();
@@ -878,7 +900,14 @@ impl Chat {
     }
 
     /// Opens next to `anchor` (screen px of the pill) or centred, or brings the window forward.
-    pub fn show(&mut self, gfx: &Gfx, theme: &Theme, monitor: Monitor, anchor: Option<(i32, i32)>) {
+    pub fn show(
+        &mut self,
+        gfx: &Gfx,
+        theme: &Theme,
+        monitor: Monitor,
+        anchor: Option<(i32, i32)>,
+        data: &crate::shell::view::BarData,
+    ) {
         let test = std::env::var_os("ECHO_TEST").is_some();
         // A wait to hide from before ends here; Windows may refuse the focus below.
         self.blur = BlurHide::default();
@@ -893,6 +922,8 @@ impl Chat {
             let rect = placement(work, anchor, px(w), px(h), px(8.0));
             DRAG_ZONE.with(|z| z.set((RECT::default(), self.scale)));
             self.visible = true;
+            self.prime_hub();
+            self.hub_snapshot(data);
             self.dirty = true;
             self.sync_placeholder_timer(true);
             // SAFETY: positions our own window without showing or activating it.
@@ -1018,6 +1049,11 @@ impl Chat {
     }
 
     /// The timer the loop needs: only while the feed is easing towards a wheel target.
+    pub(super) fn minimized(&self) -> bool {
+        // SAFETY: reading our own window's minimized state.
+        unsafe { IsIconic(self.hwnd).as_bool() }
+    }
+
     pub fn next_wake(&self) -> Option<Duration> {
         if !self.visible {
             return None;
@@ -1054,6 +1090,12 @@ impl Chat {
         }
         if let Some(d) = self.view.settings.as_ref().and_then(|p| p.runtime_wake()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));
+        }
+        if self.hub_has("system") {
+            if let Some(at) = self.view.hub.system_due {
+                let d = at.saturating_duration_since(Instant::now());
+                wake = Some(wake.map_or(d, |w| w.min(d)));
+            }
         }
         // The player position, only while something plays.
         if let Some(d) = self.view.recordings_page.as_ref().and_then(|p| p.wake()) {
@@ -1110,6 +1152,7 @@ impl Chat {
                 self.widgets.live.get(&id)
             {
                 self.view.map.core.apply_location(loc.clone());
+                self.view.map.core.query = loc.display_name.clone();
                 self.view.map.search = echo_core::textbox::TextBox::from_text(&loc.display_name);
             }
             self.open_widget(tab_id);
@@ -1421,6 +1464,18 @@ impl Chat {
         self.widget_updates();
         self.sync_hub();
         if self.map_host.poll(&mut self.view.map.core, &mut self.map_images) {
+            let map = &self.view.map.core;
+            if !map.query.is_empty() && !map.loading && map.error.is_none() {
+                if let Some((lat, lon)) = map.pin {
+                    let location =
+                        echo_core::widgets::map::MapLocation { lat, lon, display_name: map.location_name.clone() };
+                    if self.conversation.settings.map_location.as_ref() != Some(&location) {
+                        if let Err(e) = self.save_map_location(location) {
+                            self.view.notice = e.to_string();
+                        }
+                    }
+                }
+            }
             self.view.tile_ids = self.map_host.tile_ids().clone();
             self.dirty = true;
         }
@@ -1935,6 +1990,10 @@ impl Chat {
                 self.run_suggestion(i);
                 Ok(())
             }
+            Msg::HubChooseRates => {
+                self.view.hub.rates_choosing = !self.view.hub.rates_choosing;
+                Ok(())
+            }
             Msg::HubCustomize => {
                 self.view.hub.cancel_drag();
                 self.view.hub.editing = !self.view.hub.editing;
@@ -2409,6 +2468,11 @@ impl Chat {
             }
             if painted.editor.submitted {
                 self.submit();
+            }
+            if let Some(choice) = self.view.hub.pending_rates.take() {
+                if let Err(e) = self.save_hub_rates(choice) {
+                    self.view.notice = e.to_string();
+                }
             }
             if let Some(cards) = self.view.hub.pending_order.take() {
                 if let Err(e) = self.save_hub_cards(cards) {

@@ -311,6 +311,7 @@ fn clock_text() -> String {
 
 impl App {
     fn new(dir: &Path, try_mode: bool) -> Result<App> {
+        echo_platform::hardware::baseline();
         crate::shell::perf::init(dir);
         let (config, settings) = load_config(dir, try_mode);
         services::apply_language(&settings.language);
@@ -508,7 +509,16 @@ impl App {
             }
         }
         if let Some(chat) = &mut self.chat {
-            chat.show(&self.gfx, &self.theme, monitor, anchor);
+            if popups::SpeedCard::needs_history(
+                &self.data.layout,
+                self.settings.hub_cards_8a.iter().any(|c| c.id == "speedtest"),
+            ) {
+                self.data.speed.sync_widget(&self.dir, unix_now());
+            }
+            self.actions.refresh(&mut self.data.actions);
+            self.actions
+                .hub_recorder(self.settings.hub_cards_8a.iter().any(|c| c.id == "recorder"), &mut self.data.actions);
+            chat.show(&self.gfx, &self.theme, monitor, anchor, &self.data);
         }
     }
 
@@ -2502,7 +2512,11 @@ impl App {
     /// ends its test.
     fn sync_speed_test(&mut self) {
         let test = crate::shell::speedtest::app();
-        if popups::SpeedCard::placed(&self.data.layout) && self.data.speed.sync_widget(&self.dir, unix_now()) {
+        if popups::SpeedCard::needs_history(
+            &self.data.layout,
+            self.chat.as_ref().is_some_and(|c| c.hub_has("speedtest")),
+        ) && self.data.speed.sync_widget(&self.dir, unix_now())
+        {
             self.scheduler.mark(DATA);
         }
         let shown = self.screens.iter().position(|s| !s.is_fullscreen());
@@ -3160,6 +3174,7 @@ impl Handler for App {
         if self.dialogs.update(&self.gfx) {
             self.apply_settings();
         }
+        self.actions.hub_recorder(self.chat.as_ref().is_some_and(|c| c.hub_has("recorder")), &mut self.data.actions);
         self.actions.hub_media(self.chat.as_ref().is_some_and(|c| c.hub_has("music")), &mut self.data.actions);
         self.data.hub_notes =
             if self.chat.as_ref().is_some_and(|c| c.hub_has("clipboard")) { self.clip.hub_notes() } else { Vec::new() };
@@ -3581,12 +3596,8 @@ impl Handler for App {
             Needs::default()
         };
         if self.chat.as_ref().is_some_and(|c| c.hub_has("limits")) {
-            let enabled = Needs::from_widgets(
-                self.data.layout.entries.iter().filter(|e| e.r#type == "widget").map(|e| e.id.as_str()),
-            );
-            for (target, enabled) in needs.quota.iter_mut().zip(enabled.quota) {
-                *target |= enabled;
-            }
+            needs.quota[0] = true;
+            needs.quota[1] = true;
         }
         if let Some(d) = self.sources.tick(needs, self.started.elapsed()) {
             wait = Some(wait.map_or(d, |w| w.min(d)));
