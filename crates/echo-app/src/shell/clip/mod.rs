@@ -29,7 +29,7 @@ use echo_gfx::{windows::Win32::Foundation::HWND, Gfx};
 use echo_platform::{
     clip::{
         drag::DragEnd,
-        drop::{self, Over, ShelfTarget},
+        drop::{self, Over, PinDrop, ShelfTarget},
         listen::now_ms,
         paste::{self, Outcome},
         service::{has_data, Dropped, To, Use},
@@ -255,10 +255,16 @@ impl Clip {
         let dropped = self.service().1.clone();
         let state = Rc::new(DropState::default());
         let on = state.clone();
-        drop::register(HWND(window as *mut _), dropped, Box::new(move |over| on.hear(over)))
-            .map_err(|e| warn!("bar drop target: {e}"))
-            .ok()
-            .map(|target| BarDrop { _target: target, state })
+        let on_pin = state.clone();
+        drop::register_bar(
+            HWND(window as *mut _),
+            dropped,
+            Box::new(move |over| on.hear(over)),
+            Box::new(move |pin| on_pin.hear_pin(pin)),
+        )
+        .map_err(|e| warn!("bar drop target: {e}"))
+        .ok()
+        .map(|target| BarDrop { _target: target, state })
     }
 
     /// What the bar shows; `over` is a drag above it.
@@ -595,9 +601,21 @@ pub struct BarClip {
     pub over: Option<bool>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinDropFiles {
+    pub x: i32,
+    pub y: i32,
+    pub files: Vec<PathBuf>,
+}
+
 #[derive(Default)]
 struct DropState {
     spots: RefCell<Vec<Rect>>,
+    pin_area: RefCell<Option<(Rect, Vec<Rect>)>>,
+    pin_enter: RefCell<Option<Vec<PathBuf>>>,
+    pin_over: Cell<Option<(i32, i32)>>,
+    pin_left: Cell<bool>,
+    pin_drop: RefCell<Option<PinDropFiles>>,
     over: Cell<Option<bool>>,
     own: Cell<bool>,
 }
@@ -619,6 +637,51 @@ impl DropState {
         }
         now == Some(true)
     }
+
+    fn hear_pin(&self, event: PinDrop) -> bool {
+        let contains = |r: &Rect, x: i32, y: i32| (r.left..r.right).contains(&x) && (r.top..r.bottom).contains(&y);
+        match event {
+            PinDrop::Enter(files) => {
+                if files.is_empty() {
+                    return false;
+                }
+                *self.pin_enter.borrow_mut() = Some(files);
+                self.pin_left.set(false);
+                uiloop::post(uiloop::Event::WorkerReady);
+                true
+            }
+            PinDrop::At { x, y } => {
+                let ok =
+                    self.pin_area.borrow().as_ref().is_some_and(|(bar, blocked)| {
+                        contains(bar, x, y) && !blocked.iter().any(|r| contains(r, x, y))
+                    });
+                let next = ok.then_some((x, y));
+                if self.pin_over.replace(next) != next {
+                    uiloop::post(uiloop::Event::WorkerReady);
+                }
+                ok
+            }
+            PinDrop::Leave => {
+                *self.pin_enter.borrow_mut() = None;
+                self.pin_over.set(None);
+                self.pin_left.set(true);
+                uiloop::post(uiloop::Event::WorkerReady);
+                false
+            }
+            PinDrop::Drop { x, y, files } => {
+                *self.pin_enter.borrow_mut() = None;
+                self.pin_over.set(None);
+                if files.is_empty() {
+                    self.pin_left.set(true);
+                    uiloop::post(uiloop::Event::WorkerReady);
+                    return false;
+                }
+                *self.pin_drop.borrow_mut() = Some(PinDropFiles { x, y, files });
+                uiloop::post(uiloop::Event::WorkerReady);
+                true
+            }
+        }
+    }
 }
 
 /// The drop target of one bar.
@@ -633,6 +696,10 @@ impl BarDrop {
         *self.state.spots.borrow_mut() = spots;
     }
 
+    pub fn set_pin_area(&self, area: Option<(Rect, Vec<Rect>)>) {
+        *self.state.pin_area.borrow_mut() = area;
+    }
+
     pub fn over(&self) -> Option<bool> {
         self.state.over.get()
     }
@@ -640,6 +707,22 @@ impl BarDrop {
     /// True once after something of our own popup was dropped here.
     pub fn take_own(&self) -> bool {
         self.state.own.take()
+    }
+
+    pub fn take_pin_enter(&self) -> Option<Vec<PathBuf>> {
+        self.state.pin_enter.borrow_mut().take()
+    }
+
+    pub fn pin_over(&self) -> Option<(i32, i32)> {
+        self.state.pin_over.get()
+    }
+
+    pub fn take_pin_left(&self) -> bool {
+        self.state.pin_left.take()
+    }
+
+    pub fn take_pin_drop(&self) -> Option<PinDropFiles> {
+        self.state.pin_drop.borrow_mut().take()
     }
 }
 

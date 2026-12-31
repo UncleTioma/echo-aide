@@ -39,7 +39,7 @@ pub const WIDGETS: &[Widget] = widgets![
     // Off with its provider (echo-app, quota_sources.rs).
     // "quota_gemini" 1 "Gemini Quota" '\u{E9D9}' "Used Antigravity model quotas",
     "start" 2 "Start" '\u{E80F}' "Windows Start menu",
-    "pinned" 2 "Apps" '\u{E71D}' "Pinned apps: drag outside the bar to unpin",
+    "pinned" 2 "Apps" '\u{E71D}' "Pinned apps: right-click, search, or drop a shortcut to pin; drag outside the bar to unpin",
     "filesearch" 2 "Search" '\u{E721}' "Apps, files, commands and settings",
     "projects" 2 "Projects" '\u{E8B7}' "Work projects",
     "terminal" 2 "Terminal" '\u{E756}' "Command line",

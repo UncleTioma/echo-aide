@@ -81,7 +81,7 @@ pub enum Msg {
         from: usize,
         to: usize,
     },
-    AppDrag(Option<usize>),
+    AppDrag(Option<echo_core::bar_edit::place::AppSlot>),
     Unpin(usize),
     SetVolume(u8),
     VolumeDragEnd,
@@ -128,6 +128,12 @@ pub enum Msg {
     Update(popups::update::UpdateMsg),
     Notif(popups::NotifMsg),
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppDropPreview {
+    pub slot: echo_core::bar_edit::place::AppSlot,
+    pub icon: Option<ImageId>,
+    pub name: String,
+}
 #[derive(Clone, Debug)]
 pub struct AppButton {
     pub key: String,
@@ -172,7 +178,7 @@ pub struct BarData {
     pub timer_custom: TextBox,
     pub password: PasswordPopup,
     pub menu: Option<super::app_buttons::AppMenu>,
-    pub app_drop: Option<usize>,
+    pub app_drop: Option<AppDropPreview>,
     pub media_window: Option<u64>,
     /// The pill's field as typed on the bar.
     pub ask: FieldView,

@@ -39,6 +39,9 @@ impl BarMotionPrefs {
             // Stops by itself after about ten seconds if no window ever appears.
             bounces: (10.0 / (0.62 / k)).ceil() as u32,
             stagger: Stagger::new(if still { 0.0 } else { 0.11 / k }, 900.0, 0.15),
+            app_slot: (!still).then(|| Spring::new(26.0, 0.92).with_speed(self.speed)),
+            drop_land: (!still).then(|| Spring::new(26.0, 0.62).with_speed(self.speed)),
+            drop_land_scale: if still { 1.0 } else { 1.15 },
         }
     }
 }
@@ -59,6 +62,9 @@ pub struct BarMotion {
     pub bounce_secs: f64,
     pub bounces: u32,
     pub stagger: Stagger,
+    pub app_slot: Option<Spring>,
+    pub drop_land: Option<Spring>,
+    pub drop_land_scale: f64,
 }
 
 impl BarMotion {
@@ -115,6 +121,7 @@ mod tests {
     fn calm_and_reduced_stand_still() {
         for m in [BarMotionPrefs::parse(true, "normal").resolve(false), BarMotionPrefs::default().resolve(true)] {
             assert!(m.slide.is_none() && m.magnify == 0.0 && m.bounce_height == 0.0);
+            assert!(m.app_slot.is_none() && m.drop_land.is_none() && m.drop_land_scale == 1.0);
             assert!(m.delays(&[500.0], 0.0)[0] == 0.0 && m.scale_at(0.0) == 1.0);
         }
         assert!(BarMotionPrefs::default().resolve(true).squash.is_none());
@@ -127,6 +134,9 @@ mod tests {
         let (slow, normal, fast) = (at("slow"), at("?"), at("fast"));
         assert!(slow.slide.unwrap().omega < normal.slide.unwrap().omega);
         assert!(normal.slide.unwrap().omega < fast.slide.unwrap().omega);
+        assert!(slow.app_slot.unwrap().omega < normal.app_slot.unwrap().omega);
+        assert!(normal.app_slot.unwrap().omega < fast.app_slot.unwrap().omega);
+        assert!(slow.drop_land.unwrap().omega < fast.drop_land.unwrap().omega);
         assert!(slow.bounce_secs > fast.bounce_secs && slow.bounces < fast.bounces);
     }
 }

@@ -7,11 +7,14 @@ use super::{
     widgets::{self, view as card, Runner, TimerRequest},
 };
 use echo_core::{
+    app_menu,
+    apps::Identity,
     blur_hide::{BlurHide, Front, Now, TYPING_GRACE},
     commands::config::CommandsConfig,
     i18n::{language, tr, Language},
+    settings_store,
     slash::{self, RecordAction, SlashCommand},
-    spotlight::{Intent, Row},
+    spotlight::{is_pinnable_row, Intent, Row},
     textbox::TextBox,
     widgets::{Cmd, Widget},
 };
@@ -41,7 +44,7 @@ use echo_ui::{Button, Cursor, Input, Key, KeyPress, Mods, Point, Rect, Role, Ses
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
-    path::Path,
+    path::{Path, PathBuf},
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -76,6 +79,7 @@ pub struct State {
     pub selected: usize,
     pub offset: f32,
     pub menu: bool,
+    pub pin_menu: Option<bool>,
     pub widget: Option<LiveWidget>,
     /// The arrows moved the selection last: a screen reader follows it instead of the field.
     pub arrowed: bool,
@@ -223,20 +227,22 @@ pub fn view(ui: &mut Ui<'_, Msg>, state: &mut State) -> echo_ui::FieldResponse {
         TextOpts::default(),
     );
     if state.menu {
-        let rect = Rect::new(bounds.w - 240.0, 92.0, 220.0, 188.0);
-        ui.modal(rect, tr("Commands"));
-        ui.fill(rect, t.radius_md, t.popup_solid);
-        ui.stroke(rect, t.radius_md, 1.0, t.border);
-        for (i, (label, op)) in [
+        let mut actions = vec![
             ("Open", Operation::Open),
             ("Run as administrator", Operation::Admin),
             ("Show in Explorer", Operation::Reveal),
             ("Copy path", Operation::Copy),
             ("Open with", Operation::OpenWith),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        ];
+        if let Some(pinned) = state.pin_menu {
+            let item = if pinned { ("Unpin from bar", Operation::Unpin) } else { ("Pin to bar", Operation::Pin) };
+            actions.insert(3, item);
+        }
+        let rect = Rect::new(bounds.w - 240.0, 92.0, 220.0, 13.0 + actions.len() as f32 * 35.0);
+        ui.modal(rect, tr("Commands"));
+        ui.fill(rect, t.radius_md, t.popup_solid);
+        ui.stroke(rect, t.radius_md, 1.0, t.border);
+        for (i, (label, op)) in actions.into_iter().enumerate() {
             let r = Rect::new(rect.x + 6.0, rect.y + 6.0 + i as f32 * 35.0, rect.w - 12.0, 35.0);
             let id = ui.make_id(&("action", i));
             if i == 0 {
@@ -485,6 +491,8 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
 }
 
 pub struct Spotlight {
+    dir: PathBuf,
+    pinned: Vec<Identity>,
     surface: Option<Surface>,
     glass: Glass,
     target: WindowTarget,
@@ -603,6 +611,8 @@ impl Spotlight {
         let worker = Worker::start(dir).map_err(|_| echo_gfx::windows::core::Error::from_thread())?;
         let appearance = echo_gfx::Appearance::new(|| uiloop::post(Event::SystemChanged))?;
         let s = Self {
+            dir: dir.to_owned(),
+            pinned: Vec::new(),
             surface: None,
             glass,
             target,
@@ -723,6 +733,7 @@ impl Spotlight {
         self.state.selected = 0;
         self.state.offset = 0.0;
         self.state.menu = false;
+        self.state.pin_menu = None;
         self.state.arrowed = false;
         self.query();
         self.dirty = true;
@@ -750,6 +761,21 @@ impl Spotlight {
     pub fn set_monitor(&mut self, monitor: Option<echo_platform::monitors::Monitor>) {
         self.close();
         self.monitor = monitor;
+    }
+    pub fn set_pinned(&mut self, pinned: Vec<Identity>) {
+        self.pinned = pinned;
+    }
+    fn row_pin_state(&self) -> Option<bool> {
+        let row = self.state.rows.get(self.state.selected)?;
+        if !is_pinnable_row(row) {
+            return None;
+        }
+        let Intent::Target(target) = &row.intent else {
+            return None;
+        };
+        let pin = echo_platform::windows::pins::pin_from_target(target, &row.title)?;
+        let layout = settings_store::load(&self.dir).0.bar_layout;
+        Some(app_menu::is_app_pinned(&self.pinned, &layout, &pin.identity))
     }
     /// The query of a picked "Ask Echo" row.
     pub fn take_ask(&mut self) -> Option<String> {
@@ -809,6 +835,7 @@ impl Spotlight {
         let intent = if matches!(op, Operation::Copy | Operation::Reveal | Operation::OpenWith) {
             let Some(path) = &row.path else {
                 self.state.menu = false;
+                self.state.pin_menu = None;
                 self.dirty = true;
                 return;
             };
@@ -857,6 +884,10 @@ impl Spotlight {
         for outcome in outcomes {
             match outcome {
                 ExecOutcome::Close => self.close(),
+                ExecOutcome::SettingsChanged => {
+                    self.settings_changed = true;
+                    self.close();
+                }
                 ExecOutcome::Widget { prompt, widget, effect, settings_changed } if self.visible => {
                     if settings_changed {
                         self.settings_changed = true;
@@ -929,6 +960,7 @@ impl Spotlight {
                         }
                     }
                     self.state.menu = !self.state.menu;
+                    self.state.pin_menu = if self.state.menu { self.row_pin_state() } else { None };
                     self.dirty = true;
                 }
                 WindowEvent::Input(mut input) => {
@@ -949,6 +981,7 @@ impl Spotlight {
                             Key::Escape => {
                                 if self.state.menu {
                                     self.state.menu = false;
+                                    self.state.pin_menu = None;
                                     self.dirty = true;
                                 } else if self.state.widget.is_some() {
                                     self.clear_widget();
@@ -1089,6 +1122,7 @@ impl Spotlight {
             self.state.selected = 0;
             self.state.offset = 0.0;
             self.state.menu = false;
+            self.state.pin_menu = None;
             self.state.arrowed = false;
             self.query();
             self.dirty = true;

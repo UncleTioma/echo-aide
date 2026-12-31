@@ -1,7 +1,9 @@
 //! Blocking search and shell calls. The UI only exchanges small request/result messages.
 use echo_core::{
+    bar_apps,
     catalog::CatalogEntry,
     projects::AliasStore,
+    settings_store,
     slash::{self, RecordAction, Surface},
     spotlight::{self, Intent, Row, RowIcon},
     system_tools,
@@ -40,6 +42,8 @@ pub enum Operation {
     Reveal,
     Copy,
     OpenWith,
+    Pin,
+    Unpin,
 }
 /// The rows of a query with the icons already known, then the other icons as they are found.
 pub struct Reply {
@@ -81,6 +85,7 @@ fn load_icons(
 
 pub enum ExecOutcome {
     Close,
+    SettingsChanged,
     Widget { prompt: String, widget: Box<Widget>, effect: Option<Effect>, settings_changed: bool },
     Ask(String),
     ChatCommand(String),
@@ -257,6 +262,29 @@ pub(super) fn execute(intent: Intent, op: Operation, entries: &[CatalogEntry], a
     let _ = execute_with_outcome(intent, op, entries, aliases, dir);
 }
 
+fn pin_or_unpin(dir: &Path, target: &str, entries: &[CatalogEntry], pin: bool) -> bool {
+    let name = entries.iter().find(|e| spotlight::target(&e.launch) == target).map_or("", |e| e.name.as_str());
+    let Some(pin_target) = echo_platform::windows::pins::pin_from_target(target, name) else {
+        return false;
+    };
+    let windows_pins = echo_platform::windows::pins::load(&echo_platform::windows::pins::sources());
+    let before = settings_store::load(dir).0.bar_layout;
+    let res = settings_store::update(dir, |s| {
+        if pin {
+            bar_apps::pin_app(s, &windows_pins, &pin_target);
+        } else {
+            bar_apps::unpin_app(s, &windows_pins, &pin_target.identity);
+        }
+    });
+    match res {
+        Ok(after) => after.bar_layout != before,
+        Err(e) => {
+            warn!("Spotlight pin: {e}");
+            false
+        }
+    }
+}
+
 fn execute_with_outcome(
     intent: Intent,
     op: Operation,
@@ -281,6 +309,13 @@ fn execute_with_outcome(
             Operation::Copy => {
                 copy(path);
                 return ExecOutcome::Close;
+            }
+            Operation::Pin | Operation::Unpin => {
+                return if pin_or_unpin(dir, path, entries, op == Operation::Pin) {
+                    ExecOutcome::SettingsChanged
+                } else {
+                    ExecOutcome::Close
+                };
             }
             _ => {}
         }

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use echo_core::bar_edit::{
     edit::{self, Drop, EditMsg},
+    place::{self, AppSlot, Part},
     release::{self, Release},
     wheel::{self, WheelGesture},
 };
@@ -23,7 +24,7 @@ use echo_platform::monitors::Monitor;
 use echo_platform::overlay::Overlay;
 use echo_platform::uiloop::{MouseButton, MouseKind};
 use echo_platform::{info, warn};
-use echo_ui::{Button, Event, Hit, Input, Key, KeyPress, Mods, Point, Session, Theme, Topics, Ui};
+use echo_ui::{Button, Event, Hit, ImageId, Input, Key, KeyPress, Mods, Point, Session, Theme, Topics, Ui};
 use windows_numerics::{Vector2, Vector3};
 
 use super::actions_view::ActionMsg;
@@ -130,6 +131,7 @@ struct Island {
     pager: Option<PageLayer>,
     /// Drawn or moved since screen readers were last told.
     repainted: bool,
+    pending_land: Option<ImageId>,
 }
 
 impl Island {
@@ -175,6 +177,7 @@ impl Island {
             pages: false,
             pager: None,
             repainted: false,
+            pending_land: None,
         })
     }
 
@@ -297,8 +300,10 @@ impl Island {
         let (ops, icons, bell) = match &self.layers {
             Some(_) => {
                 let data = &*cx.data;
+                let preview = data.app_drop.as_ref().and_then(|d| d.icon);
                 let (ops, icons) = motion_layers::split_icons(&canvas.ops, |id| {
-                    data.apps.iter().any(|a| a.icon == Some(id))
+                    preview == Some(id)
+                        || data.apps.iter().any(|a| a.icon == Some(id))
                         || data.actions.shortcuts.iter().any(|s| s.1 == Some(id))
                 });
                 let (ops, bell) = motion_layers::split_bell(&ops, bell_rect);
@@ -325,7 +330,13 @@ impl Island {
                 f.add(format_args!("surface={painted} resized={resized}"));
             }
         }
+        let faded = cx.data.app_drop.as_ref().and_then(|d| match d.slot {
+            AppSlot::Insert(_) => d.icon,
+            AppSlot::Move { from, .. } => cx.data.apps.get(from).and_then(|a| a.icon),
+        });
+        let land = self.pending_land.take();
         if let (Some(layers), Some(surface)) = (&mut self.layers, &self.surface) {
+            layers.set_app_drag(faded, land);
             let motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
             let islands = motion_layers::islands(&self.drawn.ops, (w, h), self.vertical);
             let look = (motion, scale, self.vertical);
@@ -454,6 +465,8 @@ pub struct Screen {
     update: bool,
     apps: AppPointer,
     pinned_count: usize,
+    resting_pinned_slots: Vec<(usize, f32, f32)>,
+    pinned_span: Option<(f32, f32)>,
     suppress_menu_up: bool,
     escape_captured: bool,
     outside_captured: bool,
@@ -598,6 +611,8 @@ impl Screen {
             update: false,
             apps: AppPointer::default(),
             pinned_count: 0,
+            resting_pinned_slots: Vec::new(),
+            pinned_span: None,
             suppress_menu_up: false,
             escape_captured: false,
             outside_captured: false,
@@ -745,6 +760,79 @@ impl Screen {
     pub fn pill_place(&self) -> Option<(Rect, Dock)> {
         let card = Msg::Card(CardMsg::Open);
         self.button_anchor(&Msg::Open(PanelKind::Echo)).or_else(|| self.button_anchor(&card))
+    }
+
+    /// Where `.exe`/`.lnk` drops can pin an app: the shown bar outside edit mode and outside
+    /// non-pinned widgets (and any open popup), in screen pixels.
+    pub fn pin_area(&self) -> Option<(Rect, Vec<Rect>)> {
+        if !self.bar.shown || self.editing {
+            return None;
+        }
+        let origin = self.monitor.rect;
+        let bar = Rect::new(
+            origin.left + self.bar.rect.left,
+            origin.top + self.bar.rect.top,
+            origin.left + self.bar.rect.right,
+            origin.top + self.bar.rect.bottom,
+        );
+        let scale = self.scale();
+        let bounds = self.bar.session.frame().bounds;
+        let mut blocked: Vec<Rect> = self
+            .bar
+            .session
+            .frame()
+            .hits
+            .iter()
+            .filter(|h| match &h.action {
+                Some(Msg::Activate(_)) | Some(Msg::Action(ActionMsg::Shortcut(_))) => false,
+                Some(_) => true,
+                None => h.rect != bounds,
+            })
+            .map(|h| {
+                let r = h.clip.map_or(h.rect, |c| h.rect.intersect(&c));
+                super::bar_tray::to_px(r, (bar.left, bar.top), scale)
+            })
+            .filter(|r| !r.is_empty())
+            .collect();
+        if self.panel.shown && !self.panel.rect.is_empty() {
+            blocked.push(Rect::new(
+                origin.left + self.panel.rect.left,
+                origin.top + self.panel.rect.top,
+                origin.left + self.panel.rect.right,
+                origin.top + self.panel.rect.bottom,
+            ));
+        }
+        Some((bar, blocked))
+    }
+
+    pub fn pin_slot_at(&self, x: i32, y: i32, prev_gap: Option<usize>) -> Option<usize> {
+        if !self.bar.shown || self.editing {
+            return None;
+        }
+        let origin = self.monitor.rect;
+        let bar = Rect::new(
+            origin.left + self.bar.rect.left,
+            origin.top + self.bar.rect.top,
+            origin.left + self.bar.rect.right,
+            origin.top + self.bar.rect.bottom,
+        );
+        if !bar.contains(x, y) {
+            return None;
+        }
+        let scale = self.scale();
+        let pos = if self.bar.vertical { (y - bar.top) as f32 / scale } else { (x - bar.left) as f32 / scale };
+        let (lo, hi) = self.pinned_span?;
+        if pos < lo || pos > hi {
+            return None;
+        }
+        let base = self.resting_pinned_slots.first().map_or(0, |s| s.0);
+        let slots: Vec<(f32, f32)> = self.resting_pinned_slots.iter().map(|&(_, a, b)| (a, b)).collect();
+        let local_prev = prev_gap.and_then(|g| g.checked_sub(base));
+        bar_apps::drop_slot(&slots, None, pos, local_prev).map(|(_, gap)| base + gap)
+    }
+
+    pub fn land_app_icon(&mut self, id: ImageId) {
+        self.bar.pending_land = Some(id);
     }
 
     pub fn is_fullscreen(&self) -> bool {
@@ -1451,23 +1539,7 @@ impl Screen {
     }
 
     fn pinned_slots(&self) -> Vec<(f32, f32)> {
-        let mut slots: Vec<(usize, f32, f32)> = self
-            .bar
-            .session
-            .frame()
-            .hits
-            .iter()
-            .filter_map(|h| match h.action {
-                Some(Msg::Activate(i)) if i < self.pinned_count => {
-                    let (a, b) =
-                        if self.bar.vertical { (h.rect.y, h.rect.bottom()) } else { (h.rect.x, h.rect.right()) };
-                    Some((i, a, b))
-                }
-                _ => None,
-            })
-            .collect();
-        slots.sort_by_key(|s| s.0);
-        slots.into_iter().map(|(_, a, b)| (a, b)).collect()
+        self.resting_pinned_slots.iter().map(|&(_, a, b)| (a, b)).collect()
     }
     pub fn appearance_changed(&mut self) {
         let on = self.appearance.transparency_enabled();
@@ -2129,6 +2201,46 @@ impl Screen {
                     self.scroll = self.scroll.min(f64::from(max_scroll));
                     self.page_count = page_count;
                     self.page = self.page.min(page_count - 1);
+
+                    let length = if vertical { self.bar.rect.height() } else { self.bar.rect.width() } as f32 / scale;
+                    let (lead, tail) = super::bar_layout_view::insets(cx.data.edit.is_some());
+                    let room = (length - lead - tail).max(0.0);
+                    let mut content = super::bar_layout_view::content(cx.data, vertical, length);
+                    let current = place::place(&cx.data.layout, content, room);
+                    content.app_slot = None;
+                    let resting = place::place(&cx.data.layout, content, room);
+                    let pages = place::screens(&cx.data.layout.entries).len();
+                    let scrolled = |max_s: f32| {
+                        if self.page + 1 == pages {
+                            (self.scroll as f32).min(max_s)
+                        } else {
+                            0.0
+                        }
+                    };
+                    let cur_shift = lead - scrolled(current.last_scroll);
+                    let rest_shift = lead - scrolled(resting.last_scroll);
+                    let pinned_entry = cx.data.layout.entries.iter().position(|e| e.id == "pinned");
+                    self.pinned_span = pinned_entry.and_then(|ei| {
+                        let mut lo = f32::MAX;
+                        let mut hi = f32::MIN;
+                        for item in current.items.iter().filter(|i| i.page == self.page && i.unit.entry == ei) {
+                            lo = lo.min(item.x + cur_shift);
+                            hi = hi.max(item.x + cur_shift + item.unit.width);
+                        }
+                        (lo < hi).then(|| (lo.max(lead), hi.min(lead + room))).filter(|(a, b)| a < b)
+                    });
+                    self.resting_pinned_slots = resting
+                        .items
+                        .iter()
+                        .filter(|i| i.page == self.page)
+                        .filter_map(|item| match item.unit.part {
+                            Part::App(i) if i < self.pinned_count => {
+                                let a = item.x + rest_shift;
+                                Some((i, a, a + item.unit.width))
+                            }
+                            _ => None,
+                        })
+                        .collect();
                 }
                 self.motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
                 result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in()).and_then(|()| {
@@ -2427,7 +2539,8 @@ impl Screen {
                 let bar_pos = ((x - self.bar.rect.left) as f32 / scale, (y - self.bar.rect.top) as f32 / scale);
                 let bar_size = (self.bar.rect.width() as f32 / scale, self.bar.rect.height() as f32 / scale);
                 if let Some(gap) = self.apps.moved(at, &slots, bar_pos, bar_size, self.bar.vertical) {
-                    self.actions.push(Msg::AppDrag(gap));
+                    let slot = gap.map(|(from, to)| AppSlot::Move { from, to });
+                    self.actions.push(Msg::AppDrag(slot));
                 }
             }
             _ => {}

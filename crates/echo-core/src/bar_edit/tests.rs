@@ -30,8 +30,16 @@ fn entry<'a>(l: &'a BarLayout, id: &str) -> &'a BarEntry {
     l.entries.iter().find(|e| e.id == id).unwrap()
 }
 
-const CONTENT: Content =
-    Content { apps: 2, pinned_apps: 0, battery: true, ticker: 0.0, compact: false, editing: false, music: Room::Card };
+const CONTENT: Content = Content {
+    apps: 2,
+    pinned_apps: 0,
+    battery: true,
+    ticker: 0.0,
+    compact: false,
+    editing: false,
+    music: Room::Card,
+    app_slot: None,
+};
 
 #[test]
 fn imported_old_layout_looks_the_same() {

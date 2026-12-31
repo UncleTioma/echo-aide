@@ -176,7 +176,7 @@ fn indirect(text: &str) -> Option<String> {
 }
 
 /// The program behind an entry of the Apps folder that is not a package.
-fn desktop_app(target: &str) -> Option<String> {
+pub(crate) fn desktop_app(target: &str) -> Option<String> {
     ensure_com();
     let name = wide(target);
     // SAFETY: COM calls on an item we own; the string is copied and freed once.

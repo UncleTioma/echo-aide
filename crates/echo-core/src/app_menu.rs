@@ -1,6 +1,6 @@
 //! Pure app context menu model and bar pin/unpin helpers.
 
-use crate::apps::{AppGroup, Identity, PinnedApp, WindowId};
+use crate::apps::{same_app, AppGroup, Identity, PinnedApp, WindowId};
 use crate::i18n::tr;
 use crate::settings::{BarEntry, BarLayout, Settings};
 use serde::{Deserialize, Serialize};
@@ -105,6 +105,12 @@ pub fn pin_in_layout(layout: &mut BarLayout, target: &PinTarget) -> bool {
             .map_or(layout.entries.len(), |i| i + 1);
         layout.entries.insert(insert_at, entry);
     }
+    for (key, meta) in &mut layout.items {
+        if key != &id && same_app(&identity_from_entry(key, Some(meta)), &target.identity) {
+            meta.remove("hidden");
+        }
+    }
+    layout.items.retain(|key, meta| key == &id || !meta.is_empty());
     let meta = layout.items.entry(id).or_default();
     meta.remove("hidden");
     set_opt_str(meta, "name", &target.name);
@@ -247,11 +253,32 @@ pub fn merge_pins(windows_pins: &[PinnedApp], layout: &BarLayout) -> Vec<PinnedA
     }
     for pin in pinned_apps_from_layout(layout) {
         let key = pin.identity.key();
-        if !key.is_empty() && seen.insert(key) {
+        if !key.is_empty() && seen.insert(key) && !out.iter().any(|p| same_app(&p.identity, &pin.identity)) {
             out.push(pin);
         }
     }
     out
+}
+
+/// True when `identity` is currently pinned on the bar (either in `layout` or in `pinned_on_bar`).
+pub fn is_app_pinned(pinned_on_bar: &[Identity], layout: &BarLayout, identity: &Identity) -> bool {
+    if identity.key().is_empty() {
+        return false;
+    }
+    if is_pinned_in_layout(layout, identity) {
+        return true;
+    }
+    if is_hidden_in_layout(layout, identity) {
+        return false;
+    }
+    let hidden_match = layout.items.iter().any(|(key, meta)| {
+        meta.get("hidden").and_then(Value::as_bool) == Some(true)
+            && same_app(&identity_from_entry(key, Some(meta)), identity)
+    });
+    if hidden_match {
+        return false;
+    }
+    pinned_on_bar.iter().any(|p| same_app(p, identity))
 }
 
 fn location_target(group: &AppGroup) -> Option<String> {
@@ -584,5 +611,53 @@ mod tests {
         ] {
             assert!(map.contains_key(key), "missing key in uk.txt: {key}");
         }
+    }
+
+    #[test]
+    fn pinning_already_pinned_or_hidden_app_behaves_correctly() {
+        let mut s = Settings::default();
+        let target = PinTarget {
+            identity: Identity {
+                exe_path: r"C:\Apps\Tool.exe".into(),
+                aumid: "Vendor.Tool_1234567890abc!App".into(),
+                ..Default::default()
+            },
+            name: "Tool".into(),
+            launch_target: r"shell:AppsFolder\Vendor.Tool_1234567890abc!App".into(),
+        };
+        assert!(pin_to_bar(&mut s, &target));
+        assert!(pin_to_bar(&mut s, &target));
+        assert_eq!(s.bar_layout.entries.iter().filter(|e| e.r#type == "app").count(), 1);
+        assert_eq!(pinned_apps_from_layout(&s.bar_layout).len(), 1);
+
+        assert!(unpin_from_bar(&mut s, &target.identity, true));
+        assert!(is_hidden_in_layout(&s.bar_layout, &target.identity));
+        assert!(!is_pinned_in_layout(&s.bar_layout, &target.identity));
+        assert!(!is_app_pinned(&[], &s.bar_layout, &target.identity));
+
+        assert!(pin_to_bar(&mut s, &target));
+        assert!(!is_hidden_in_layout(&s.bar_layout, &target.identity));
+        assert!(is_pinned_in_layout(&s.bar_layout, &target.identity));
+        assert!(is_app_pinned(&[], &s.bar_layout, &target.identity));
+        assert_eq!(pinned_apps_from_layout(&s.bar_layout).len(), 1);
+    }
+
+    #[test]
+    fn is_app_pinned_respects_windows_pins_and_hidden_overrides() {
+        let mut s = Settings::default();
+        let win_id = Identity { exe_path: r"C:\Apps\Win.exe".into(), ..Default::default() };
+        assert!(is_app_pinned(std::slice::from_ref(&win_id), &s.bar_layout, &win_id));
+
+        assert!(unpin_from_bar(&mut s, &win_id, true));
+        assert!(!is_app_pinned(std::slice::from_ref(&win_id), &s.bar_layout, &win_id));
+
+        let target = PinTarget {
+            identity: Identity { exe_path: r"C:\Apps\Win.exe".into(), aumid: "Win.App".into(), ..Default::default() },
+            name: "Win".into(),
+            launch_target: r"C:\Apps\Win.lnk".into(),
+        };
+        assert!(pin_to_bar(&mut s, &target));
+        assert!(is_app_pinned(std::slice::from_ref(&win_id), &s.bar_layout, &target.identity));
+        assert!(!is_hidden_in_layout(&s.bar_layout, &win_id));
     }
 }

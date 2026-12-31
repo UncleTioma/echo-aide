@@ -1,7 +1,10 @@
 //! App buttons of the bar: pins and their order, reorder math, hover timing and popup sizes.
 
-use crate::app_menu::{merge_pins, pinned_apps_from_layout, unpin_from_bar, AppMenuItem};
-use crate::apps::{Identity, MiddleClick, PinnedApp};
+use crate::app_menu::{
+    bar_pin_id, is_hidden_in_layout, merge_pins, pin_to_bar, pinned_apps_from_layout, unpin_from_bar, AppMenuItem,
+    PinTarget,
+};
+use crate::apps::{same_app, Identity, MiddleClick, PinnedApp};
 use crate::settings::{BarEntry, BarLayout, Settings};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -40,8 +43,10 @@ fn legacy_pins(layout: &BarLayout) -> Vec<PinnedApp> {
 pub fn pins(windows_pins: &[PinnedApp], layout: &BarLayout) -> Vec<PinnedApp> {
     let mut out = merge_pins(windows_pins, layout);
     for pin in legacy_pins(layout) {
-        let hidden = crate::app_menu::is_hidden_in_layout(layout, &pin.identity);
-        if !hidden && !out.iter().any(|p| p.identity.key() == pin.identity.key()) {
+        let hidden = is_hidden_in_layout(layout, &pin.identity);
+        if !hidden
+            && !out.iter().any(|p| p.identity.key() == pin.identity.key() || same_app(&p.identity, &pin.identity))
+        {
             out.push(pin);
         }
     }
@@ -67,6 +72,48 @@ pub fn unpin(settings: &mut Settings, identity: &Identity) {
     unpin_from_bar(settings, identity, true);
 }
 
+pub fn is_pinned(windows_pins: &[PinnedApp], layout: &BarLayout, identity: &Identity) -> bool {
+    !identity.key().is_empty() && pins(windows_pins, layout).iter().any(|p| same_app(&p.identity, identity))
+}
+
+/// Pins `target` when not already on the bar; clears any hidden override on matching Windows pins.
+pub fn pin_app(settings: &mut Settings, windows_pins: &[PinnedApp], target: &PinTarget) -> bool {
+    if is_pinned(windows_pins, &settings.bar_layout, &target.identity) {
+        return false;
+    }
+    if let Some(win) = windows_pins.iter().find(|p| same_app(&p.identity, &target.identity)) {
+        if let Some(id) = bar_pin_id(&win.identity) {
+            if let Some(meta) = settings.bar_layout.items.get_mut(&id) {
+                meta.remove("hidden");
+                if meta.is_empty() {
+                    settings.bar_layout.items.remove(&id);
+                }
+            }
+        }
+        return true;
+    }
+    pin_to_bar(settings, target)
+}
+
+/// Unpins `identity` and any matching Windows taskbar pin or Echo entry.
+pub fn unpin_app(settings: &mut Settings, windows_pins: &[PinnedApp], identity: &Identity) -> bool {
+    if identity.key().is_empty() {
+        return false;
+    }
+    let mut extra: Vec<Identity> =
+        windows_pins.iter().filter(|p| same_app(&p.identity, identity)).map(|p| p.identity.clone()).collect();
+    for p in pinned_apps_from_layout(&settings.bar_layout) {
+        if same_app(&p.identity, identity) {
+            extra.push(p.identity);
+        }
+    }
+    unpin(settings, identity);
+    for id in &extra {
+        unpin(settings, id);
+    }
+    true
+}
+
 /// Moves `from` to where `to` is: after it when moving right, before it when moving left.
 pub fn move_item<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
     if from == to || from >= list.len() || to >= list.len() {
@@ -80,6 +127,52 @@ pub fn move_item<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
 pub fn set_order(layout: &mut BarLayout, keys: Vec<String>) {
     let item = layout.items.entry(PINNED.into()).or_default();
     item.insert("order".into(), Value::Array(keys.into_iter().map(Value::String).collect()));
+}
+
+/// Pins `targets` sequentially starting at `at`, or appends new ones at the end when `at` is `None`.
+pub fn pin_at(settings: &mut Settings, windows_pins: &[PinnedApp], targets: &[PinTarget], at: Option<usize>) -> bool {
+    let mut unique: Vec<PinTarget> = Vec::new();
+    for t in targets {
+        if t.identity.key().is_empty() {
+            continue;
+        }
+        if !unique.iter().any(|u| same_app(&u.identity, &t.identity)) {
+            unique.push(t.clone());
+        }
+    }
+    if unique.is_empty() {
+        return false;
+    }
+    let before = settings.bar_layout.clone();
+    let Some(pos) = at else {
+        let mut changed = false;
+        for target in &unique {
+            changed |= pin_app(settings, windows_pins, target);
+        }
+        return changed || settings.bar_layout != before;
+    };
+    let mut keys: Vec<String> =
+        pins(windows_pins, &settings.bar_layout).into_iter().map(|p| order_key(&p.identity)).collect();
+    let mut insert_at = pos.min(keys.len());
+    for target in &unique {
+        pin_app(settings, windows_pins, target);
+        let current = pins(windows_pins, &settings.bar_layout);
+        let Some(key) =
+            current.iter().find(|p| same_app(&p.identity, &target.identity)).map(|p| order_key(&p.identity))
+        else {
+            continue;
+        };
+        if let Some(old) = keys.iter().position(|k| k == &key) {
+            keys.remove(old);
+            if old < insert_at {
+                insert_at -= 1;
+            }
+        }
+        keys.insert(insert_at, key);
+        insert_at += 1;
+    }
+    set_order(&mut settings.bar_layout, keys);
+    settings.bar_layout != before
 }
 
 pub fn middle_click(layout: &BarLayout) -> MiddleClick {
@@ -138,17 +231,38 @@ pub fn should_unpin_on_drop(x: f32, y: f32, w: f32, h: f32) -> bool {
     bar_distance_dip(x, y, w, h) > UNPIN_DISTANCE_DIP
 }
 
-pub fn drop_slot(slots: &[(f32, f32)], from: usize, pos: f32) -> Option<(usize, usize)> {
+pub const HYSTERESIS_DIP: f32 = 6.0;
+
+pub fn drop_slot(slots: &[(f32, f32)], from: Option<usize>, pos: f32, prev: Option<usize>) -> Option<(usize, usize)> {
     let n = slots.len();
-    if n <= 1 || from >= n {
-        return None;
+    if let Some(from) = from {
+        if n <= 1 || from >= n {
+            return None;
+        }
     }
-    let gap = slots.iter().filter(|&&(start, end)| pos >= (start + end) * 0.5).count();
-    if gap == from || gap == from + 1 {
-        return None;
+    let gap = slots
+        .iter()
+        .enumerate()
+        .filter(|&(i, &(start, end))| {
+            let mid = (start + end) * 0.5;
+            let hyst = ((end - start).max(0.0) * 0.25).min(HYSTERESIS_DIP);
+            let thresh = match prev {
+                Some(g) if i < g => mid - hyst,
+                Some(g) if i >= g => mid + hyst,
+                _ => mid,
+            };
+            pos >= thresh
+        })
+        .count();
+    if let Some(from) = from {
+        if gap == from || gap == from + 1 {
+            return None;
+        }
+        let to = if gap < from { gap } else { gap - 1 };
+        Some((gap, to))
+    } else {
+        Some((gap, gap))
     }
-    let to = if gap < from { gap } else { gap - 1 };
-    Some((gap, to))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +275,7 @@ pub enum PinnedDrop {
 pub fn pinned_drop(
     slots: &[(f32, f32)],
     from: usize,
+    prev_gap: Option<usize>,
     bar_pos: (f32, f32),
     bar_size: (f32, f32),
     vertical: bool,
@@ -169,7 +284,7 @@ pub fn pinned_drop(
         return PinnedDrop::Unpin;
     }
     let along = if vertical { bar_pos.1 } else { bar_pos.0 };
-    match drop_slot(slots, from, along) {
+    match drop_slot(slots, Some(from), along, prev_gap) {
         Some((gap, to)) => PinnedDrop::Reorder { gap, to },
         None => PinnedDrop::None,
     }
@@ -399,19 +514,134 @@ mod tests {
     #[test]
     fn drop_slot_and_unpin_on_pinned_drag() {
         let slots = [(10.0, 46.0), (49.0, 85.0), (88.0, 124.0), (127.0, 163.0)];
-        assert_eq!(drop_slot(&slots, 0, 15.0), None);
-        assert_eq!(drop_slot(&slots, 0, 40.0), None);
-        assert_eq!(drop_slot(&slots, 0, 67.0), Some((2, 1)));
-        assert_eq!(drop_slot(&slots, 0, 170.0), Some((4, 3)));
-        assert_eq!(drop_slot(&slots, 3, 20.0), Some((0, 0)));
-        assert_eq!(drop_slot(&slots, 3, 55.0), Some((1, 1)));
-        assert_eq!(drop_slot(&slots, 2, 95.0), None);
-        assert_eq!(drop_slot(&slots, 2, 110.0), None);
-        assert_eq!(drop_slot(&[(0.0, 36.0)], 0, 50.0), None);
+        assert_eq!(drop_slot(&slots, Some(0), 15.0, None), None);
+        assert_eq!(drop_slot(&slots, Some(0), 40.0, None), None);
+        assert_eq!(drop_slot(&slots, Some(0), 67.0, None), Some((2, 1)));
+        assert_eq!(drop_slot(&slots, Some(0), 170.0, None), Some((4, 3)));
+        assert_eq!(drop_slot(&slots, Some(3), 20.0, None), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, Some(3), 55.0, None), Some((1, 1)));
+        assert_eq!(drop_slot(&slots, Some(2), 95.0, None), None);
+        assert_eq!(drop_slot(&slots, Some(2), 110.0, None), None);
+        assert_eq!(drop_slot(&[(0.0, 36.0)], Some(0), 50.0, None), None);
 
-        assert_eq!(pinned_drop(&slots, 0, (67.0, 20.0), (400.0, 40.0), false), PinnedDrop::Reorder { gap: 2, to: 1 });
-        assert_eq!(pinned_drop(&slots, 0, (67.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
-        assert_eq!(pinned_drop(&[(0.0, 36.0)], 0, (20.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
-        assert_eq!(pinned_drop(&slots, 0, (20.0, 67.0), (40.0, 400.0), true), PinnedDrop::Reorder { gap: 2, to: 1 });
+        assert_eq!(
+            pinned_drop(&slots, 0, None, (67.0, 20.0), (400.0, 40.0), false),
+            PinnedDrop::Reorder { gap: 2, to: 1 }
+        );
+        assert_eq!(pinned_drop(&slots, 0, None, (67.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
+        assert_eq!(pinned_drop(&[(0.0, 36.0)], 0, None, (20.0, -25.0), (400.0, 40.0), false), PinnedDrop::Unpin);
+        assert_eq!(
+            pinned_drop(&slots, 0, None, (20.0, 67.0), (40.0, 400.0), true),
+            PinnedDrop::Reorder { gap: 2, to: 1 }
+        );
+    }
+
+    #[test]
+    fn drop_slot_external_handles_empty_edges_vertical_and_hysteresis() {
+        assert_eq!(drop_slot(&[], None, 10.0, None), Some((0, 0)));
+        let slots = [(10.0, 46.0), (49.0, 85.0), (88.0, 124.0)];
+        assert_eq!(drop_slot(&slots, None, 5.0, None), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, None, 27.9, None), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, None, 28.0, None), Some((1, 1)));
+        assert_eq!(drop_slot(&slots, None, 67.0, None), Some((2, 2)));
+        assert_eq!(drop_slot(&slots, None, 106.0, None), Some((3, 3)));
+        assert_eq!(drop_slot(&slots, None, 200.0, None), Some((3, 3)));
+
+        // Hysteresis keeps current gap near boundary (mid 28.0 +/- 6.0).
+        assert_eq!(drop_slot(&slots, None, 23.0, Some(1)), Some((1, 1)));
+        assert_eq!(drop_slot(&slots, None, 21.9, Some(1)), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, None, 33.9, Some(0)), Some((0, 0)));
+        assert_eq!(drop_slot(&slots, None, 34.0, Some(0)), Some((1, 1)));
+
+        // Reorder hysteresis too.
+        assert_eq!(drop_slot(&slots, Some(0), 62.0, Some(2)), Some((2, 1)));
+        assert_eq!(drop_slot(&slots, Some(0), 60.0, Some(2)), None);
+
+        // Vertical axis uses the exact same slot ranges along y.
+        let v_slots = [(8.0, 44.0), (47.0, 83.0)];
+        assert_eq!(drop_slot(&v_slots, None, 25.0, None), Some((0, 0)));
+        assert_eq!(drop_slot(&v_slots, None, 60.0, None), Some((1, 1)));
+        assert_eq!(drop_slot(&v_slots, None, 70.0, None), Some((2, 2)));
+    }
+
+    #[test]
+    fn pin_at_inserts_moves_existing_and_appends_outside() {
+        let target = |exe: &str| PinTarget {
+            identity: Identity { exe_path: exe.into(), ..Default::default() },
+            name: exe.into(),
+            launch_target: exe.into(),
+        };
+        let win = [pin(r"C:\a.exe"), pin(r"C:\b.exe"), pin(r"C:\c.exe")];
+        let mut s = Settings::default();
+
+        // Insert multiple new files at position 1.
+        assert!(pin_at(&mut s, &win, &[target(r"C:\x.exe"), target(r"C:\y.exe")], Some(1)));
+        assert_eq!(
+            names(&pins(&win, &s.bar_layout)),
+            ["C:\\a.exe", "C:\\x.exe", "C:\\y.exe", "C:\\b.exe", "C:\\c.exe"]
+        );
+
+        // Dropping an already-pinned app moves it there without duplicating.
+        assert!(pin_at(&mut s, &win, &[target(r"C:\a.exe")], Some(4)));
+        assert_eq!(
+            names(&pins(&win, &s.bar_layout)),
+            ["C:\\x.exe", "C:\\y.exe", "C:\\b.exe", "C:\\a.exe", "C:\\c.exe"]
+        );
+
+        // Dropping outside the widget (`None`) appends at the end.
+        assert!(pin_at(&mut s, &win, &[target(r"C:\z.exe")], None));
+        assert_eq!(
+            names(&pins(&win, &s.bar_layout)),
+            ["C:\\x.exe", "C:\\y.exe", "C:\\b.exe", "C:\\a.exe", "C:\\c.exe", "C:\\z.exe"]
+        );
+
+        // Empty widget at slot 0.
+        let mut empty = Settings::default();
+        assert!(pin_at(&mut empty, &[], &[target(r"C:\m.exe"), target(r"C:\n.exe")], Some(0)));
+        assert_eq!(names(&pins(&[], &empty.bar_layout)), ["C:\\m.exe", "C:\\n.exe"]);
+    }
+
+    #[test]
+    fn pin_app_handles_already_pinned_and_hidden_windows_pins() {
+        let win = pin(r"C:\a.exe");
+        let windows = [win.clone()];
+        let mut s = Settings::default();
+        let target_a = PinTarget {
+            identity: Identity { exe_path: r"C:\a.exe".into(), aumid: "A.Id".into(), ..Default::default() },
+            name: "A".into(),
+            launch_target: r"C:\a.lnk".into(),
+        };
+        assert!(!pin_app(&mut s, &windows, &target_a));
+        assert_eq!(pins(&windows, &s.bar_layout).len(), 1);
+
+        assert!(unpin_app(&mut s, &windows, &target_a.identity));
+        assert!(!is_pinned(&windows, &s.bar_layout, &target_a.identity));
+        assert!(pins(&windows, &s.bar_layout).is_empty());
+
+        assert!(pin_app(&mut s, &windows, &target_a));
+        assert!(is_pinned(&windows, &s.bar_layout, &target_a.identity));
+        assert_eq!(pins(&windows, &s.bar_layout).len(), 1);
+    }
+
+    #[test]
+    fn pin_app_supports_store_apps_and_repinning_after_unpin() {
+        let mut s = Settings::default();
+        let store = PinTarget {
+            identity: Identity { aumid: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into(), ..Default::default() },
+            name: "Calculator".into(),
+            launch_target: r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into(),
+        };
+        assert!(pin_app(&mut s, &[], &store));
+        assert!(!pin_app(&mut s, &[], &store));
+        assert!(is_pinned(&[], &s.bar_layout, &store.identity));
+        assert_eq!(pins(&[], &s.bar_layout).len(), 1);
+
+        assert!(unpin_app(&mut s, &[], &store.identity));
+        assert!(!is_pinned(&[], &s.bar_layout, &store.identity));
+        assert!(pins(&[], &s.bar_layout).is_empty());
+
+        assert!(pin_app(&mut s, &[], &store));
+        assert!(is_pinned(&[], &s.bar_layout, &store.identity));
+        assert_eq!(pins(&[], &s.bar_layout).len(), 1);
     }
 }

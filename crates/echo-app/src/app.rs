@@ -48,6 +48,14 @@ use echo_platform::tray_icon::TrayIcon;
 /// Told the "Mode" setting at start and after every settings change (the taskbar follows it).
 pub type ShellModeSink = Box<dyn FnMut(&str)>;
 
+struct PinDrag {
+    gen: u64,
+    target: Option<echo_core::app_menu::PinTarget>,
+    icon: Option<echo_ui::ImageId>,
+    bitmap: Option<Arc<echo_platform::icons::IconBitmap>>,
+    gap: Option<usize>,
+}
+
 /// Runs the bar until quit; returns the process exit code.
 pub fn run(dir: &Path, try_mode: bool, mut shell_mode: ShellModeSink) -> i32 {
     monitors::set_dpi_aware();
@@ -131,6 +139,10 @@ struct App {
     services: Services,
     worker: Option<AppWorker>,
     groups: Vec<AppGroup>,
+    windows_pins: Vec<echo_core::apps::PinnedApp>,
+    layout_gen: u64,
+    pin_preview_gen: u64,
+    pin_drag: Option<PinDrag>,
     jump_list: Option<std::sync::mpsc::Receiver<Vec<echo_core::app_menu::JumpListItem>>>,
     next_image: u32,
     app_icons: crate::shell::app_icons::Held,
@@ -379,6 +391,10 @@ impl App {
             services,
             worker,
             groups: Vec::new(),
+            windows_pins: Vec::new(),
+            layout_gen: 0,
+            pin_preview_gen: 0,
+            pin_drag: None,
             jump_list: None,
             next_image: 0,
             app_icons: Default::default(),
@@ -547,13 +563,219 @@ impl App {
         bars.chain(pill).chain(self.spotlight.as_ref().and_then(|s| s.open_id())).collect()
     }
 
-    fn sync_clipboard(&mut self) {
-        use crate::shell::clip::Effect;
+    fn sync_bar_drops(&self) {
         for (drop, screen) in self.bar_drops.iter().zip(&self.screens) {
             let shelf = screen.button_anchor(&Msg::Clipboard { shelf: true });
             drop.set_spots(screen.pill_place().into_iter().chain(shelf).map(|(r, _)| r).collect());
+            drop.set_pin_area(screen.pin_area());
+        }
+    }
+
+    fn clear_pin_drag(&mut self) {
+        if let Some(id) = self.pin_drag.take().and_then(|d| d.icon) {
+            self.data.images.remove(&id);
+        }
+    }
+
+    fn optimistic_pin(
+        &mut self,
+        targets: &[echo_core::app_menu::PinTarget],
+        at: Option<usize>,
+        mut drag: Option<PinDrag>,
+    ) {
+        let Some(pos) = at else {
+            if let Some(id) = drag.and_then(|d| d.icon) {
+                self.data.images.remove(&id);
+            }
+            return;
+        };
+        let pinned_len = self.groups.iter().take_while(|g| g.pinned).count();
+        let mut insert_at = pos.min(pinned_len);
+        for (idx, target) in targets.iter().enumerate() {
+            if let Some(old) = self.groups.iter().position(|g| echo_core::apps::same_app(&g.identity, &target.identity))
+            {
+                let mut group = self.groups.remove(old);
+                let mut btn = self.data.apps.remove(old);
+                group.pinned = true;
+                btn.pinned = true;
+                if old < insert_at {
+                    insert_at -= 1;
+                }
+                let at_idx = insert_at.min(self.groups.len());
+                if idx == 0 {
+                    if let Some(id) = btn.icon {
+                        for s in &mut self.screens {
+                            s.land_app_icon(id);
+                        }
+                    }
+                    if let Some(id) = drag.as_mut().and_then(|d| d.icon.take()) {
+                        self.data.images.remove(&id);
+                    }
+                }
+                self.groups.insert(at_idx, group);
+                self.data.apps.insert(at_idx, btn);
+            } else {
+                let mut icon = None;
+                if idx == 0 {
+                    if let Some(mut d) = drag.take() {
+                        if let (Some(id), Some(bmp)) = (d.icon.take(), d.bitmap.take()) {
+                            self.app_icons.adopt(bmp, id);
+                            for s in &mut self.screens {
+                                s.land_app_icon(id);
+                            }
+                            icon = Some(id);
+                        } else if let Some(id) = d.icon.take() {
+                            self.data.images.remove(&id);
+                        }
+                    }
+                }
+                let at_idx = insert_at.min(self.groups.len());
+                self.groups.insert(
+                    at_idx,
+                    AppGroup {
+                        key: target.identity.key(),
+                        identity: target.identity.clone(),
+                        name: target.name.clone(),
+                        launch_target: target.launch_target.clone(),
+                        pinned: true,
+                        ..Default::default()
+                    },
+                );
+                self.data.apps.insert(
+                    at_idx,
+                    AppButton {
+                        key: target.identity.key(),
+                        name: target.name.clone(),
+                        icon,
+                        pinned: true,
+                        active: false,
+                        running: false,
+                        attention: false,
+                        windows: Vec::new(),
+                    },
+                );
+            }
+            insert_at += 1;
+        }
+        if let Some(id) = drag.and_then(|d| d.icon) {
+            self.data.images.remove(&id);
+        }
+    }
+
+    fn sync_clipboard(&mut self) {
+        use crate::shell::clip::Effect;
+        use crate::shell::view::AppDropPreview;
+        use echo_core::bar_edit::place::AppSlot;
+        self.sync_bar_drops();
+        if let Some(worker) = &self.worker {
+            for preview in worker.preview_rx.try_iter() {
+                let Some(drag) = &mut self.pin_drag else { continue };
+                if preview.gen != drag.gen {
+                    continue;
+                }
+                drag.target = preview.target;
+                drag.bitmap = preview.icon.clone();
+                if let Some(bmp) = preview.icon {
+                    let id = echo_ui::ImageId(self.next_image);
+                    self.next_image = self.next_image.wrapping_add(1);
+                    self.data.images.insert(id, echo_gfx::Image::from_pbgra(bmp.width, bmp.height, bmp.bgra.clone()));
+                    if let Some(old) = drag.icon.replace(id) {
+                        self.data.images.remove(&old);
+                    }
+                    if let Some(p) = &mut self.data.app_drop {
+                        p.icon = Some(id);
+                        if let Some(t) = &drag.target {
+                            p.name = t.name.clone();
+                        }
+                        self.scheduler.mark(DATA);
+                    }
+                }
+            }
+        }
+        let mut over = None;
+        let mut dropped = None;
+        let mut any_left = false;
+        let mut entered: Option<std::path::PathBuf> = None;
+        for (idx, drop) in self.bar_drops.iter().enumerate() {
             if drop.take_own() {
                 self.clip.shelve_dragged();
+            }
+            if drop.take_pin_left() {
+                any_left = true;
+            }
+            if let Some(files) = drop.take_pin_enter().filter(|_| entered.is_none()) {
+                entered = files.into_iter().next();
+            }
+            if let Some(pos) = drop.pin_over() {
+                over = Some((idx, pos.0, pos.1));
+            }
+            if let Some(pin) = drop.take_pin_drop() {
+                dropped = Some((idx, pin.x, pin.y, pin.files));
+            }
+        }
+        if let Some(path) = entered {
+            self.clear_pin_drag();
+            self.pin_preview_gen += 1;
+            let gen = self.pin_preview_gen;
+            if let Some(worker) = &self.worker {
+                worker.load_preview(gen, path);
+            }
+            self.pin_drag = Some(PinDrag { gen, target: None, icon: None, bitmap: None, gap: None });
+        }
+        if let Some((idx, x, y, pin_files)) = dropped {
+            self.data.app_drop = None;
+            let drag = self.pin_drag.take();
+            let prev_gap = drag.as_ref().and_then(|d| d.gap);
+            let at = self.screens.get(idx).and_then(|s| s.pin_slot_at(x, y, prev_gap));
+            let mut targets = Vec::new();
+            for path in pin_files {
+                let Some(pin) = echo_platform::windows::pins::pin_from_file(&path) else { continue };
+                let dup = targets
+                    .iter()
+                    .any(|t: &echo_core::app_menu::PinTarget| echo_core::apps::same_app(&t.identity, &pin.identity));
+                if !dup {
+                    targets.push(pin);
+                }
+            }
+            if targets.is_empty() {
+                if let Some(id) = drag.as_ref().and_then(|d| d.icon) {
+                    self.data.images.remove(&id);
+                }
+                self.scheduler.mark(DATA);
+            } else {
+                let windows_pins = self.windows_pins.clone();
+                let saved = app_actions::save_layout(&self.dir, |s| {
+                    echo_core::bar_apps::pin_at(s, &windows_pins, &targets, at);
+                });
+                if saved.is_some() {
+                    self.optimistic_pin(&targets, at, drag);
+                    self.take_layout(saved);
+                } else {
+                    if let Some(id) = drag.as_ref().and_then(|d| d.icon) {
+                        self.data.images.remove(&id);
+                    }
+                    self.scheduler.mark(DATA);
+                }
+            }
+        } else if let Some((idx, x, y)) = over {
+            let prev_gap = self.pin_drag.as_ref().and_then(|d| d.gap);
+            let next_gap = self.screens.get(idx).and_then(|s| s.pin_slot_at(x, y, prev_gap));
+            if let Some(drag) = &mut self.pin_drag {
+                drag.gap = next_gap;
+                let next_drop = next_gap.map(|gap| AppDropPreview {
+                    slot: AppSlot::Insert(gap),
+                    icon: drag.icon,
+                    name: drag.target.as_ref().map_or_else(String::new, |t| t.name.clone()),
+                });
+                if self.data.app_drop != next_drop {
+                    self.data.app_drop = next_drop;
+                    self.scheduler.mark(DATA);
+                }
+            }
+        } else if any_left {
+            self.clear_pin_drag();
+            if self.data.app_drop.take().is_some() {
+                self.scheduler.mark(DATA);
             }
         }
         for effect in self.clip.update(&self.gfx, &self.theme, &mut self.data) {
@@ -675,6 +897,7 @@ impl App {
             self.scheduler.mark(PANEL);
         }
         if let Some(s) = &mut self.spotlight {
+            s.set_pinned(self.groups.iter().filter(|g| g.pinned).map(|g| g.identity.clone()).collect());
             let monitor = index.and_then(|i| self.screens.get(i)).map(Screen::monitor);
             s.toggle(&self.gfx, &self.theme, requested, monitor);
         }
@@ -1034,9 +1257,7 @@ impl App {
             self.actions.apply(&settings, &mut self.data.actions, &mut self.data.images, self.icon_px);
             self.bar_layout = settings.bar_layout.clone();
             self.data.layout = settings.bar_layout.clone();
-            if let Some(worker) = &self.worker {
-                worker.set_layout(&settings.bar_layout);
-            }
+            self.push_layout(&settings.bar_layout);
             self.configure_bar();
             self.follow_player();
         }
@@ -1153,6 +1374,13 @@ impl App {
         }
     }
 
+    fn push_layout(&mut self, layout: &settings::BarLayout) {
+        self.layout_gen += 1;
+        if let Some(worker) = &self.worker {
+            worker.set_layout(self.layout_gen, layout);
+        }
+    }
+
     fn receive_apps(&mut self) {
         let Some(worker) = &self.worker else {
             return;
@@ -1160,6 +1388,10 @@ impl App {
         let Some(snapshot) = worker.rx.try_iter().last() else {
             return;
         };
+        if snapshot.layout_gen < self.layout_gen {
+            return;
+        }
+        self.windows_pins = snapshot.windows_pins;
         let ids = self.app_icons.update(&mut self.data.images, snapshot.icons, &mut self.next_image);
         self.data.apps = snapshot
             .groups
@@ -1177,6 +1409,9 @@ impl App {
             })
             .collect();
         self.groups = snapshot.groups;
+        if let Some(s) = &mut self.spotlight {
+            s.set_pinned(self.groups.iter().filter(|g| g.pinned).map(|g| g.identity.clone()).collect());
+        }
         self.sync_media_window();
         self.scheduler.mark(DATA | PANEL);
     }
@@ -1196,9 +1431,7 @@ impl App {
         let Some(settings) = saved else { return };
         self.data.layout = settings.bar_layout.clone();
         self.bar_layout = settings.bar_layout.clone();
-        if let Some(worker) = &self.worker {
-            worker.set_layout(&settings.bar_layout);
-        }
+        self.push_layout(&settings.bar_layout);
         self.settings = settings;
         self.follow_player();
         self.sync_notifications();
@@ -1558,12 +1791,31 @@ impl App {
             }
             Msg::Reorder { from, to } => {
                 self.data.app_drop = None;
+                let land_id = self.data.apps.get(from).and_then(|a| a.icon);
+                if let Some(id) = land_id {
+                    for s in &mut self.screens {
+                        s.land_app_icon(id);
+                    }
+                }
                 let saved = app_actions::reorder(&self.dir, &self.groups, from, to);
-                self.take_layout(saved);
+                if saved.is_some() {
+                    let pinned_len = self.groups.iter().take_while(|g| g.pinned).count();
+                    if from < pinned_len && to < pinned_len {
+                        let g = self.groups.remove(from);
+                        self.groups.insert(to, g);
+                        let b = self.data.apps.remove(from);
+                        self.data.apps.insert(to, b);
+                    }
+                    self.take_layout(saved);
+                } else {
+                    self.scheduler.mark(DATA);
+                }
             }
-            Msg::AppDrag(gap) => {
-                if self.data.app_drop != gap {
-                    self.data.app_drop = gap;
+            Msg::AppDrag(slot) => {
+                let next =
+                    slot.map(|slot| crate::shell::view::AppDropPreview { slot, icon: None, name: String::new() });
+                if self.data.app_drop != next {
+                    self.data.app_drop = next;
                     self.scheduler.mark(DATA);
                 }
             }
@@ -2025,9 +2277,7 @@ impl App {
             }) {
                 Ok(settings) => {
                     self.actions.apply(&settings, &mut self.data.actions, &mut self.data.images, self.icon_px);
-                    if let Some(worker) = &self.worker {
-                        worker.set_layout(&settings.bar_layout);
-                    }
+                    self.push_layout(&settings.bar_layout);
                     self.bar_layout = settings.bar_layout.clone();
                     self.settings = settings;
                     // An open settings panel shows the bar mode too.
@@ -3167,6 +3417,7 @@ impl Handler for App {
                 }
             }
             self.screens.iter_mut().for_each(|s| s.update_region(&self.data));
+            self.sync_bar_drops();
             self.log_first_frame();
             if let (Some(tray), Some(screen)) = (&self.tray, self.screens.first()) {
                 tray.set_fallback(screen.tray_anchor());

@@ -16,6 +16,12 @@ const ICON: f32 = 36.0;
 const PILL: f32 = 236.0;
 const PILL_MIN: f32 = 148.0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppSlot {
+    Insert(usize),
+    Move { from: usize, to: usize },
+}
+
 /// What the bar has to show besides the layout.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Content {
@@ -31,6 +37,7 @@ pub struct Content {
     pub editing: bool,
     /// What the music widget shows now.
     pub music: Room,
+    pub app_slot: Option<AppSlot>,
 }
 
 /// One drawable piece: a widget, or one button of the app list.
@@ -49,6 +56,7 @@ pub enum Part {
     Whole,
     Shortcut(usize),
     App(usize),
+    DropSlot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -158,11 +166,27 @@ fn units(layout: &BarLayout, range: std::ops::Range<usize>, c: Content) -> Vec<U
         let unit = |part, width| Unit { entry: i, part, width, divided: false };
         if e.id == "pinned" {
             let before = out.len();
-            out.extend((0..shortcuts(layout).len()).map(|s| unit(Part::Shortcut(s), ICON)));
-            // Only between two non-empty groups; custom shortcuts count as pinned.
-            let pinned = out.len() - before + c.pinned_apps.min(c.apps);
+            let shortcut_count = shortcuts(layout).len();
+            out.extend((0..shortcut_count).map(|s| unit(Part::Shortcut(s), ICON)));
+            let pinned_count = c.pinned_apps.min(c.apps);
+            let mut pinned_parts: Vec<Part> = (0..pinned_count).map(Part::App).collect();
+            match c.app_slot {
+                Some(AppSlot::Insert(at)) => {
+                    pinned_parts.insert(at.min(pinned_parts.len()), Part::DropSlot);
+                }
+                Some(AppSlot::Move { from, to })
+                    if from < pinned_parts.len() && to < pinned_parts.len() && from != to =>
+                {
+                    let item = pinned_parts.remove(from);
+                    pinned_parts.insert(to, item);
+                }
+                _ => {}
+            }
+            let pinned = shortcut_count + pinned_parts.len();
+            out.extend(pinned_parts.into_iter().map(|part| unit(part, ICON)));
             out.extend(
-                (0..c.apps).map(|a| Unit { divided: a == c.pinned_apps && pinned > 0, ..unit(Part::App(a), ICON) }),
+                (pinned_count..c.apps)
+                    .map(|a| Unit { divided: a == pinned_count && pinned > 0, ..unit(Part::App(a), ICON) }),
             );
             if out.len() == before && c.editing {
                 out.push(unit(Part::Whole, ICON));
@@ -391,5 +415,46 @@ mod tests {
         assert!(echo.unit.width < PILL && echo.unit.width >= PILL_MIN);
         assert_eq!(notifications.unit.part, Part::Whole);
         assert_eq!(notifications.unit.width, ICON);
+    }
+
+    #[test]
+    fn app_slot_opens_free_space_and_reorders_within_pinned() {
+        let layout = BarLayout {
+            entries: vec![
+                BarEntry { id: "pinned".into(), r#type: "widget".into(), at: Some(0.0), ..Default::default() },
+                BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let base = Content { apps: 3, pinned_apps: 2, ..Default::default() };
+        let at_rest = place(&layout, base, 1000.0);
+        let with_insert = place(&layout, Content { app_slot: Some(AppSlot::Insert(1)), ..base }, 1000.0);
+        let parts: Vec<_> = with_insert.items.iter().map(|i| (i.unit.part, i.unit.divided)).collect();
+        assert_eq!(
+            parts,
+            [
+                (Part::App(0), false),
+                (Part::DropSlot, false),
+                (Part::App(1), false),
+                (Part::App(2), true),
+                (Part::Whole, false),
+            ]
+        );
+        assert!((with_insert.items[4].x - (at_rest.items[3].x + ICON + APP_GAP)).abs() < 0.01);
+
+        let moved = place(&layout, Content { app_slot: Some(AppSlot::Move { from: 0, to: 1 }), ..base }, 1000.0);
+        let moved_parts: Vec<_> = moved.items.iter().map(|i| i.unit.part).collect();
+        assert_eq!(moved_parts, [Part::App(1), Part::App(0), Part::App(2), Part::Whole]);
+        assert!((moved.items[3].x - at_rest.items[3].x).abs() < 0.01);
+
+        let empty_running = place(
+            &layout,
+            Content { apps: 1, pinned_apps: 0, app_slot: Some(AppSlot::Insert(0)), ..Default::default() },
+            1000.0,
+        );
+        assert_eq!(
+            empty_running.items.iter().take(2).map(|i| (i.unit.part, i.unit.divided)).collect::<Vec<_>>(),
+            [(Part::DropSlot, false), (Part::App(0), true)]
+        );
     }
 }

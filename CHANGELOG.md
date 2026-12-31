@@ -31,6 +31,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 - **Install with Scoop.** This repository is now a Scoop bucket.
 - The properties of the program file now show its name and version.
 - **Notifications widget on the bar.** Placed by default right after the Echo pill (and added there once for existing bar layouts). Incoming Windows notifications pop out of the pill in a glass card and stay in the bell popup to read, open, or clear; Echo's own notices (such as finished timers) are counted in the bell list too without popping a card. While the widget is on the bar, Windows toast banners are hidden and restored when you remove the widget, exit, after a crash, or via `--restore`.
+- **More ways to pin apps to the bar.** Pin or unpin apps (including Store apps) and `.exe` or `.lnk` files from search row actions, drag `.exe` or `.lnk` shortcuts from Explorer or the desktop into any position among your pinned apps with a live sliding preview (or onto an empty part of the bar to append), and see Windows taskbar pin changes without restarting Echo.
 
 ### Fixed
 

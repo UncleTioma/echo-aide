@@ -650,6 +650,7 @@ fn strip(ui: &mut Ui<Msg>, data: &BarData, edit: &EditState, r: Rect, tip: &mut 
         editing: false,
         // As much as it takes once something plays.
         music: Default::default(),
+        app_slot: None,
     };
     let room = if edit.bar_length > 0.0 { edit.bar_length } else { 1100.0 } - 20.0;
     let fills = place::fills(layout, content, room);

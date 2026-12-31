@@ -7,7 +7,7 @@ use echo_core::{
         drag::{self, Held, Label, Plan, Track},
         edit::{EditMsg, EditState, Slot},
         group,
-        place::{self, Content, Part, Placement, Unit},
+        place::{self, AppSlot, Content, Part, Placement, Unit},
         release::Release,
     },
     bar_tooltip,
@@ -137,11 +137,22 @@ fn hit(ui: &mut Ui<Msg>, key: &str, r: Rect, name: &str, action: Msg) {
 fn app(ui: &mut Ui<Msg>, data: &BarData, index: usize, r: Rect) {
     let t = ui.theme();
     let a = &data.apps[index];
-    hit(ui, "app", r, &a.name, Msg::Activate(index));
+    let moving = matches!(data.app_drop.as_ref().map(|d| d.slot), Some(AppSlot::Move { from, .. }) if from == index);
+    if moving {
+        let id = ui.make_id("app");
+        ui.widget(id, r, Spec::clickable(Role::Button, &a.name, Msg::Activate(index)));
+    } else {
+        hit(ui, "app", r, &a.name, Msg::Activate(index));
+    }
     let icon = Rect::new(r.x + (r.w - 24.0) / 2.0, r.y + (r.h - 24.0) / 2.0, 24.0, 24.0);
-    match a.icon {
+    let draw = |ui: &mut Ui<Msg>| match a.icon {
         Some(id) => ui.image(id, icon),
         None => ui.glyph('\u{E8A5}', icon, t.icon),
+    };
+    if moving {
+        ui.opacity(0.55, draw);
+    } else {
+        draw(ui);
     }
     if a.running {
         let color = if a.attention {
@@ -153,6 +164,15 @@ fn app(ui: &mut Ui<Msg>, data: &BarData, index: usize, r: Rect) {
         };
         ui.fill(Rect::new(r.x + r.w / 2.0 - 6.0, r.bottom() - 3.0, 12.0, 2.0), 1.0, color);
     }
+}
+
+fn drop_slot_face(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let t = ui.theme();
+    let icon = Rect::new(r.x + (r.w - 24.0) / 2.0, r.y + (r.h - 24.0) / 2.0, 24.0, 24.0);
+    ui.opacity(0.55, |ui| match data.app_drop.as_ref().and_then(|d| d.icon) {
+        Some(id) => ui.image(id, icon),
+        None => ui.glyph('\u{E8A5}', icon, t.icon),
+    });
 }
 
 fn network_glyph(data: &BarData) -> char {
@@ -219,6 +239,7 @@ fn tooltip(data: &BarData, u: Unit) -> Option<String> {
     match u.part {
         Part::App(i) => return data.apps.get(i).map(|a| a.name.clone()),
         Part::Shortcut(i) => return data.actions.shortcuts.get(i).map(|s| s.0.name.clone()),
+        Part::DropSlot => return None,
         _ if e.id == "notifications" => {
             let unread = data.notifications.unread;
             return Some(if unread > 0 {
@@ -315,6 +336,7 @@ fn face(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, verti
             actions_view::draw(ui, &data.actions, &action(ActionKind::Shortcut(i)), r, compact, vertical)
         }
         ("pinned", Part::App(i)) => app(ui, data, i, r),
+        ("pinned", Part::DropSlot) => drop_slot_face(ui, data, r),
         ("notifications", _) => bell_face(ui, data, r),
         ("echo", _) => view::draw_pill(ui, r, data, compact),
         ("clock", _) => {
@@ -398,7 +420,7 @@ fn card(ui: &mut Ui<Msg>, r: Rect) {
 }
 
 /// The row the widgets sit in, centred across the bar.
-fn row(r: Rect, vertical: bool) -> Rect {
+pub(super) fn row(r: Rect, vertical: bool) -> Rect {
     let cross = if vertical { r.w } else { r.h };
     let inset = ((cross - if vertical { 48.0 } else { 44.0 }) / 2.0).max(0.0);
     if vertical {
@@ -417,10 +439,11 @@ pub fn insets(editing: bool) -> (f32, f32) {
     }
 }
 
-fn content(data: &BarData, vertical: bool, length: f32) -> Content {
+pub(super) fn content(data: &BarData, vertical: bool, length: f32) -> Content {
     Content {
         apps: data.apps.len(),
         pinned_apps: data.apps.iter().take_while(|a| a.pinned).count(),
+        app_slot: data.app_drop.as_ref().map(|d| d.slot),
         battery: data.system.battery.is_some()
             || data.system.battery_state.is_some_and(|b| b.available && !b.has_battery),
         ticker: data.readings.crypto.as_ref().map_or(0.0, echo_core::bar_faces::ticker_width),
@@ -505,64 +528,6 @@ pub fn bar(ui: &mut Ui<Msg>, data: &BarData, vertical: bool, scroll: f64, pos: f
             draw(ui);
         }
     });
-    // The drop line between pinned app buttons while one is dragged.
-    let pinned_rects: Vec<(usize, Rect)> = p
-        .items
-        .iter()
-        .filter(|i| visible(i.page))
-        .filter_map(|item| match item.unit.part {
-            Part::App(i) if data.apps.get(i).is_some_and(|a| a.pinned) => {
-                Some((i, inner.at(item.x + shift(item.page), item.unit.width)))
-            }
-            _ => None,
-        })
-        .collect();
-    if let Some(gap) = data.app_drop {
-        let pinned_count = data.apps.iter().take_while(|a| a.pinned).count();
-        let line_pos = if gap == 0 {
-            pinned_rects.first().filter(|(i, _)| *i == 0).map(|(_, rect)| {
-                if vertical {
-                    rect.y - r.y - 1.5
-                } else {
-                    rect.x - r.x - 1.5
-                }
-            })
-        } else if gap == pinned_count {
-            pinned_rects.last().filter(|(i, _)| *i + 1 == pinned_count).map(|(_, rect)| {
-                if vertical {
-                    rect.bottom() - r.y + 0.5
-                } else {
-                    rect.right() - r.x + 0.5
-                }
-            })
-        } else {
-            let prev = pinned_rects.iter().find(|(i, _)| *i + 1 == gap).map(|(_, r)| r);
-            let next = pinned_rects.iter().find(|(i, _)| *i == gap).map(|(_, r)| r);
-            match (prev, next) {
-                (Some(a), Some(b)) => Some(if vertical {
-                    (a.bottom() + b.y) * 0.5 - r.y - 1.0
-                } else {
-                    (a.right() + b.x) * 0.5 - r.x - 1.0
-                }),
-                (Some(a), None) => Some(if vertical { a.bottom() - r.y + 0.5 } else { a.right() - r.x + 0.5 }),
-                (None, Some(b)) => Some(if vertical { b.y - r.y - 1.5 } else { b.x - r.x - 1.5 }),
-                (None, None) => None,
-            }
-        };
-        if let Some(pos) = line_pos {
-            let min = lead;
-            let max = (lead + room - 2.0).max(min);
-            let clamped = pos.clamp(min, max);
-            let cross = inner.at(clamped, 2.0);
-            let inset = 6.0;
-            let marker = if vertical {
-                Rect::new(cross.x + inset, cross.y, (cross.w - 2.0 * inset).max(4.0), 2.0)
-            } else {
-                Rect::new(cross.x, cross.y + inset, 2.0, (cross.h - 2.0 * inset).max(4.0))
-            };
-            ui.fill(marker, 1.0, t.accent);
-        }
-    }
     if let Some(edit) = edit {
         let view = EditView { data, edit, p: &p, axis, inner, length, content };
         edit_overlay(ui, &view, page, shift(page));
@@ -762,4 +727,32 @@ fn drag_image(ui: &mut Ui<Msg>, v: &EditView<'_>) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shell::render;
+    use crate::shell::view::AppDropPreview;
+    use echo_ui::{DrawOp, ImageId, Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn drop_slot_draws_faded_preview_without_accent_line() {
+        let mut data = render::sample_data();
+        let preview_id = ImageId(999);
+        data.app_drop =
+            Some(AppDropPreview { slot: AppSlot::Insert(0), icon: Some(preview_id), name: "Preview".into() });
+        let mut canvas = RecordingCanvas::new();
+        let bounds = Rect::new(0.0, 0.0, 1200.0, 64.0);
+        let t = Theme::dark();
+        Session::<Msg>::new().paint(&mut canvas, &t, 1.0, &Input::default(), &[], bounds, |ui| {
+            bar(ui, &data, false, 0.0, 0.0);
+        });
+        assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Image { id, .. } if *id == preview_id)));
+        assert!(!canvas.ops.iter().any(|op| matches!(
+            op,
+            DrawOp::FillRRect { rect, color, .. }
+                if *color == t.accent && (rect.w - 2.0).abs() < 0.1
+        )));
+    }
 }

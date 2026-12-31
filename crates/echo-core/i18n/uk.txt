@@ -866,7 +866,7 @@ Used Codex limits	Використані ліміти Codex
 Gemini Quota	Квота Gemini
 Used Antigravity model quotas	Використані квоти моделей Antigravity
 Windows Start menu	Меню запуску Windows
-Pinned apps: drag outside the bar to unpin	Закріплені програми: перетягніть за межі бару, щоб відкріпити
+Pinned apps: right-click, search, or drop a shortcut to pin; drag outside the bar to unpin	Закріплені програми: закріпіть через праву кнопку, пошук або перетягування ярлика; витягніть за бар, щоб відкріпити
 Apps, files, commands and settings	Програми, файли, команди й налаштування
 Work projects	Робочі проєкти
 Command line	Командний рядок
