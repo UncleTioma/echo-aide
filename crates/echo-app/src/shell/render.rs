@@ -395,6 +395,14 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         data.clip = super::clip::BarClip { shelf: 3, open: None, over: (view == "bar-clip-drop").then_some(true) };
         return render_bar(path, &theme, scale, data, None, false);
     }
+    if let Some(variant) = view.strip_prefix("bar-weather-") {
+        let variant = if variant == "now" { "chip" } else { variant };
+        data.weather_card.now = Some(super::popups::weather::sample_now());
+        for e in data.layout.entries.iter_mut().filter(|e| e.id == "weather") {
+            e.variant = variant.into();
+        }
+        return weather_faces(path, &theme, scale, data);
+    }
     if view == "bar" {
         return render_bar(path, &theme, scale, data, None, false);
     }
@@ -683,6 +691,8 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         }
         "weather"
         | "popup-weather"
+        | "popup-weather-day"
+        | "popup-weather-week"
         | "popup-weather-edit"
         | "popup-weather-error"
         | "popup-weather-stale"
@@ -699,10 +709,15 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 humidity: 92,
                 wind: 6.3,
                 stale: has("stale"),
+                ..super::popups::weather::Now::default()
             });
             if has("edit") || has("error") {
                 card.edit = Some(echo_core::textbox::TextBox::from_text(city()));
                 card.error = has("error").then_some("City not found");
+            }
+            if has("day") || has("week") {
+                card.forecast = echo_core::weather::Forecast::variant(if has("day") { "day" } else { "week" });
+                card.now = Some(super::popups::weather::sample_now());
             }
             Some(PanelKind::Weather)
         }
@@ -1993,6 +2008,28 @@ fn render_chat_window(
             super::chat::view::paint_tooltip(&mut canvas, theme, at, (width, height), text);
         }
         canvas.error.map_or(Ok(()), Err)
+    })
+    .map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+fn weather_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Result<(), String> {
+    data.layout.entries.retain(|e| e.id == "weather");
+    let bg = theme.bar_bg;
+    let strips = [
+        (Rect::new(12.0, 12.0, 640.0, 40.0), false),
+        (Rect::new(12.0, 68.0, 260.0, 40.0), false),
+        (Rect::new(12.0, 124.0, 260.0, 72.0), false),
+        (Rect::new(12.0, 212.0, 40.0, 240.0), true),
+    ];
+    let bytes = echo_gfx::render_png(664.0, 464.0, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+        let mut canvas = PainterCanvas::new(p);
+        for (r, vertical) in strips {
+            Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], r, |ui| {
+                view::bar(ui, &data, vertical, 0.0, 0.0);
+            });
+        }
+        Ok(())
     })
     .map_err(|e| e.to_string())?;
     std::fs::write(path, bytes).map_err(|e| e.to_string())

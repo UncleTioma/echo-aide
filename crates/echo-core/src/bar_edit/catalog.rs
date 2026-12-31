@@ -90,6 +90,8 @@ pub fn variant_label(variant: &str) -> &'static str {
     match variant {
         "compact" | "chip" => "Compact",
         "details" => "Detailed",
+        "day" => "Day",
+        "week" => "Week",
         "full" => "Full",
         "icon" => "Icon",
         "ring" => "Ring",

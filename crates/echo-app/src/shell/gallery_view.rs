@@ -220,6 +220,7 @@ pub(super) fn sample(data: &BarData) -> BarData {
     s.system.layout = data.system.layout.clone();
     s.weather = Some("☁️ -1° · Kyiv".into());
     s.weather_detail = Some("↓−5° ↑1°".into());
+    s.weather_card.now = Some(super::popups::weather::sample_now());
     s.speed = super::popups::speed_sample("face");
     s.readings = Readings {
         cpu: Some(37.0),
@@ -275,6 +276,8 @@ fn tiles(id: &str) -> &'static [&'static str] {
 pub(super) fn face_width(id: &str, variant: &str) -> f32 {
     match (id, variant) {
         ("echo", _) => 77.0,
+        ("weather", "day") => 160.0,
+        ("weather", "week") => 200.0,
         ("pinned", _) => 4.0 * 36.0 + 9.0,
         ("clock", "date") => 111.0,
         ("aliases", "row") => 44.0,

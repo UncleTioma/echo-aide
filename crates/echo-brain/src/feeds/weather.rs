@@ -359,10 +359,62 @@ pub struct WeatherData {
     pub wind_speed: f64,
     pub humidity: i32,
     pub is_day: bool,
+    #[serde(default)]
+    pub hourly: Vec<HourlyWeather>,
+    #[serde(default)]
+    pub daily: Vec<DailyWeather>,
+    #[serde(default)]
+    pub utc_offset_seconds: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DailyWeather {
+    pub time: String,
+    pub min: f64,
+    pub max: f64,
+    pub code: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HourlyWeather {
+    pub time: String,
+    pub temp: f64,
+    pub code: i32,
+    pub is_day: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Hourly {
+    time: Vec<String>,
+    temperature_2m: Vec<Option<f64>>,
+    weather_code: Vec<Option<i32>>,
+    is_day: Vec<Option<i32>>,
+}
+impl Hourly {
+    fn readings(self) -> Vec<HourlyWeather> {
+        self.time
+            .into_iter()
+            .zip(self.temperature_2m)
+            .zip(self.weather_code)
+            .zip(self.is_day)
+            .filter_map(|(((time, temp), code), day)| {
+                let temp = temp.filter(|t| t.is_finite())?;
+                if time.len() != 16 || time.as_bytes().get(10) != Some(&b'T') {
+                    return None;
+                }
+                Some(HourlyWeather { time, temp, code: code?, is_day: day? == 1 })
+            })
+            .collect()
+    }
 }
 #[derive(Debug, Deserialize)]
 pub struct Forecast {
+    #[serde(default)]
+    utc_offset_seconds: i32,
     current: Current,
+    #[serde(default)]
+    hourly: Hourly,
     #[serde(default)]
     daily: Daily,
 }
@@ -378,9 +430,9 @@ struct Current {
 #[serde(default)]
 struct Daily {
     time: Vec<String>,
-    weather_code: Vec<i32>,
-    temperature_2m_max: Vec<f64>,
-    temperature_2m_min: Vec<f64>,
+    weather_code: Vec<Option<i32>>,
+    temperature_2m_max: Vec<Option<f64>>,
+    temperature_2m_min: Vec<Option<f64>>,
     wind_speed_10m_max: Vec<f64>,
     relative_humidity_2m_mean: Vec<i32>,
 }
@@ -389,12 +441,25 @@ pub fn parse_forecast(bytes: &[u8], coords: &Coordinates, target: &str, lang: &s
 }
 pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> Result<WeatherData> {
     let (i, day_label) = target_day(target, &f.daily.time, lang);
+    let daily =
+        f.daily
+            .time
+            .iter()
+            .zip(&f.daily.temperature_2m_min)
+            .zip(&f.daily.temperature_2m_max)
+            .zip(&f.daily.weather_code)
+            .filter_map(|(((time, min), max), code)| {
+                let (min, max, code) = ((*min)?, (*max)?, (*code)?);
+                (echo_core::weather::weekday(time).is_some() && min.is_finite() && max.is_finite())
+                    .then(|| DailyWeather { time: time.clone(), min, max, code })
+            })
+            .collect();
     let d = f.daily;
     let (temp, min, max, code, wind, humidity, is_day, date) = if i == 0 || i >= d.time.len() {
         (
             f.current.temperature_2m,
-            *d.temperature_2m_min.first().unwrap_or(&0.0),
-            *d.temperature_2m_max.first().unwrap_or(&0.0),
+            d.temperature_2m_min.first().copied().flatten().unwrap_or(0.0),
+            d.temperature_2m_max.first().copied().flatten().unwrap_or(0.0),
             f.current.weather_code,
             f.current.wind_speed_10m,
             f.current.relative_humidity_2m,
@@ -402,13 +467,13 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
             d.time.first().cloned().unwrap_or_default(),
         )
     } else {
-        let min = *d.temperature_2m_min.get(i).ok_or_else(|| invalid("incomplete daily forecast"))?;
-        let max = *d.temperature_2m_max.get(i).ok_or_else(|| invalid("incomplete daily forecast"))?;
+        let min = d.temperature_2m_min.get(i).copied().flatten().ok_or_else(|| invalid("incomplete daily forecast"))?;
+        let max = d.temperature_2m_max.get(i).copied().flatten().ok_or_else(|| invalid("incomplete daily forecast"))?;
         (
             max,
             min,
             max,
-            *d.weather_code.get(i).ok_or_else(|| invalid("missing daily code"))?,
+            d.weather_code.get(i).copied().flatten().ok_or_else(|| invalid("missing daily code"))?,
             *d.wind_speed_10m_max.get(i).ok_or_else(|| invalid("missing daily wind"))?,
             *d.relative_humidity_2m_mean.get(i).ok_or_else(|| invalid("missing daily humidity"))?,
             true,
@@ -416,6 +481,9 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
         )
     };
     Ok(WeatherData {
+        hourly: f.hourly.readings(),
+        daily,
+        utc_offset_seconds: f.utc_offset_seconds,
         city: c.name.clone(),
         country: c.country.clone(),
         date,
@@ -434,7 +502,7 @@ pub fn forecast_data(f: Forecast, c: &Coordinates, target: &str, lang: &str) -> 
 pub fn forecast_url(endpoint: &str, c: &Coordinates, units: &str) -> String {
     let unit_param = if units.eq_ignore_ascii_case("fahrenheit") { "&temperature_unit=fahrenheit" } else { "" };
     format!(
-        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
+        "{endpoint}?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean&timezone=auto{unit_param}",
         c.latitude, c.longitude
     )
 }
@@ -464,6 +532,30 @@ pub fn fetch_forecast_with_units(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_cache_remains_readable_and_forecast_arrays_are_optional() {
+        let json = r#"{"city":"Test City","country":"Test","date":"2026-12-30","day_label":"Today","temp":-0.1,"temp_min":-2.0,"temp_max":3.0,"condition":"Cloudy","weather_code":3,"icon_id":"cloud","wind_speed":2.0,"humidity":80,"is_day":true}"#;
+        let data: WeatherData = serde_json::from_str(json).unwrap();
+        assert!(data.hourly.is_empty() && data.daily.is_empty());
+        assert_eq!(data.temp, -0.1);
+    }
+
+    #[test]
+    fn one_response_carries_current_hourly_and_daily_with_city_timezone() {
+        let json = br#"{"utc_offset_seconds":7200,"current":{"temperature_2m":2,"relative_humidity_2m":80,"is_day":1,"weather_code":3,"wind_speed_10m":4},"hourly":{"time":["2026-12-30T10:00","2026-12-30T11:00","bad","2026-12-30T13:00"],"temperature_2m":[2,null,4,5],"weather_code":[3,0,0],"is_day":[1,1,1,1]},"daily":{"time":["2026-12-30","2026-12-31","2027-01-01"],"temperature_2m_min":[-2,null,-1],"temperature_2m_max":[3,4,5],"weather_code":[3,0,61]}}"#;
+        let coords = Coordinates { latitude: 50.0, longitude: 30.0, name: "Test City".into(), country: "Test".into() };
+        let data = parse_forecast(json, &coords, "today", "en").unwrap();
+        assert_eq!(data.utc_offset_seconds, 7200);
+        assert_eq!(data.hourly.len(), 1);
+        assert_eq!(data.hourly[0].temp, 2.0);
+        assert_eq!(data.daily.len(), 2);
+        assert_eq!(data.daily[0].min, -2.0);
+        assert_eq!(data.daily[1].code, 61);
+        let url = forecast_url(FORECAST_URL, &coords, "fahrenheit");
+        assert!(url.contains("&hourly=temperature_2m,weather_code,is_day&daily="));
+        assert!(url.contains("&timezone=auto"));
+    }
 
     #[test]
     fn forecast_url_adds_fahrenheit_only_when_requested() {

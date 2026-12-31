@@ -136,7 +136,8 @@ pub fn variants(id: &str) -> &'static [&'static str] {
         "recycle_bin" => &["full", "icon"],
         "quick_settings" => &["strips", "percent"],
         "clock" => &["digital", "analog", "date"],
-        "weather" | "speedtest" => &["chip", "details"],
+        "weather" => &["chip", "details", "day", "week"],
+        "speedtest" => &["chip", "details"],
         "music" => &["full", "compact", "mini"],
         "hardware" => &["rings", "bars", "percent"],
         "timer" => &["pomodoro", "timer", "stopwatch"],
@@ -204,6 +205,7 @@ pub fn groupable(entry: &BarEntry) -> bool {
         (entry.id.as_str(), entry.variant.as_str()),
         ("volume", "slider")
             | ("battery" | "weather" | "speedtest", "details")
+            | ("weather", "day" | "week")
             | ("clock", "analog")
             | ("aliases", "row")
     )

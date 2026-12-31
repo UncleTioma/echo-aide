@@ -172,7 +172,11 @@ impl Popups {
                 password::regenerate(data);
             }
             PanelKind::Weather => {
-                data.weather_card = weather::Card { now: data.weather_card.now.take(), ..Default::default() };
+                data.weather_card = weather::Card {
+                    now: data.weather_card.now.take(),
+                    forecast: echo_core::weather::Forecast::Now,
+                    ..Default::default()
+                };
             }
             PanelKind::Quota(_) => {
                 let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);

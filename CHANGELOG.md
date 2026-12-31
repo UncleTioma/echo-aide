@@ -23,6 +23,8 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Weather widgets now offer Day (next 24 hours) and Week (seven days) forecasts alongside the existing Compact and Detailed current weather. Forecasts use city-local time and your temperature units.
+
 ### Added
 
 - **Drag widgets onto the bar.** Drag a preview from the Widgets page straight to the place you want, or onto a screen card. A click still works, and Undo takes a drag back in one step.
