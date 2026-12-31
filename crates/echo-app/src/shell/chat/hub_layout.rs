@@ -339,6 +339,8 @@ impl ChatView {
                         }
                         let body_top = if card.id == "today" && r.w >= 270.0 {
                             8.0
+                        } else if card.id == "news" {
+                            30.5
                         } else if card.id == "clipboard" {
                             48.0
                         } else if card.id == "map" {
@@ -362,12 +364,21 @@ impl ChatView {
                         } else {
                             3
                         };
-                        let count = value.rows.len().min(row_limit);
+                        let mut count = value.rows.len().min(row_limit);
                         let headline_h = if card.id == "news" && count > 0 {
                             ui.canvas().measure_serif(&value.rows[0].0, body.w, 17.0, 700).y
                         } else {
                             0.0
                         };
+                        // Keep the same rhythm when fewer stories are available; centre the shorter group.
+                        let mut news_gap = 0.0;
+                        if card.id == "news" && count > 0 {
+                            let line_h = ui.canvas().measure_serif("M", body.w, 17.0, 700).y;
+                            let further = if headline_h > line_h * 1.5 { 2 } else { 3 };
+                            count = value.rows.len().min(if self.hub.editing { 1 } else { further + 1 });
+                            news_gap =
+                                ((body.h - headline_h - further as f32 * 19.0 - 1.0) / (further + 3) as f32).max(0.0);
+                        }
                         let height = match card.id.as_str() {
                             "newyear" => body.h.min(94.0),
                             "rates" if !value.big.is_empty() => {
@@ -399,7 +410,14 @@ impl ChatView {
                             }
                             "limits" if count > 0 => count as f32 * 32.0 - 4.0,
                             "music" if count > 0 => 54.0,
-                            "news" if count > 0 => headline_h + (count - 1) as f32 * 27.0,
+                            "news" if count > 0 => {
+                                headline_h
+                                    + if count > 1 {
+                                        1.0 + (count - 1) as f32 * 19.0 + count as f32 * news_gap
+                                    } else {
+                                        0.0
+                                    }
+                            }
                             _ if count > 0 => count as f32 * 32.0 - 4.0,
                             _ if !value.big.is_empty() => {
                                 if self.hub.editing || value.note.is_empty() {
@@ -539,31 +557,18 @@ impl ChatView {
                                     p.ink3,
                                 );
                             } else if !value.rows.is_empty() {
-                                for (j, (label, note)) in value
-                                    .rows
-                                    .iter()
-                                    .take(if self.hub.editing {
-                                        if card.id == "news" {
-                                            1
-                                        } else {
-                                            2
-                                        }
-                                    } else {
-                                        3
-                                    })
-                                    .enumerate()
-                                {
+                                for (j, (label, note)) in value.rows.iter().take(count).enumerate() {
                                     let y = inner.y
                                         + if card.id == "news" && j > 0 {
-                                            headline_h + 8.0 + (j - 1) as f32 * 27.0
+                                            headline_h + 2.0 * news_gap + 1.0 + (j - 1) as f32 * (19.0 + news_gap)
                                         } else {
                                             j as f32 * 32.0
                                         };
                                     if card.id == "news" {
                                         if j == 1 {
                                             ui.line(
-                                                Point::new(inner.x, y - 4.0),
-                                                Point::new(inner.right(), y - 4.0),
+                                                Point::new(inner.x, inner.y + headline_h + news_gap + 0.5),
+                                                Point::new(inner.right(), inner.y + headline_h + news_gap + 0.5),
                                                 1.0,
                                                 p.tint(0.17),
                                             );

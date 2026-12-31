@@ -274,9 +274,10 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
     view.hub.external.insert(
         "news",
         rows(&[
-            ("A new observatory opens its doors", "Science · fixture"),
+            ("Observatory opens", "Science · fixture"),
             ("City gardens welcome winter visitors", "Local · fixture"),
             ("A spacecraft begins its next journey", "Science · fixture"),
+            ("New trails open this weekend", "Local · fixture"),
         ]),
     );
     live.insert(
@@ -582,6 +583,8 @@ mod tests {
                     let body_top = card.y
                         + if name == "today" && card.w >= 270.0 {
                             8.0
+                        } else if name == "news" {
+                            30.5
                         } else if name == "clipboard" {
                             48.0
                         } else if name == "map" {
@@ -593,6 +596,106 @@ mod tests {
                         ((top - body_top) - (card.bottom() - 14.0 - bottom)).abs() < 0.1,
                         "balanced insets: {name}, short={short}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn newspaper_spacing_follows_measured_headline_height() {
+        use echo_ui::DrawOp;
+        for (headline, available, expected) in [
+            ("Short news", 5, 4),
+            ("A new observatory opens its doors to visitors", 5, 3),
+            ("Short news", 2, 2),
+            ("Short news", 1, 1),
+            ("A new observatory opens its doors to visitors", 2, 2),
+        ] {
+            let mut view = ChatView::default();
+            let mut live = HashMap::new();
+            sample(&mut view, &mut live, false);
+            view.hub.cards = hub::defaults();
+            view.hub.external.insert(
+                "news",
+                Content {
+                    rows: (0..available)
+                        .map(|i| (if i == 0 { headline.into() } else { format!("Further {i}") }, String::new()))
+                        .collect(),
+                    ..Content::default()
+                },
+            );
+            let data = ChatData {
+                messages: vec![],
+                headers: &[],
+                current: "fixture",
+                revision: 0,
+                streaming: false,
+                can_continue: false,
+                provider: "",
+                model: String::new(),
+                attachments: &[],
+                now: 0,
+                zone_secs: 0,
+                widgets: &live,
+            };
+            let mut canvas = RecordingCanvas::new();
+            Session::new().run(
+                &mut canvas,
+                &Theme::dark(),
+                1.5,
+                &Input::default(),
+                Rect::new(0.0, 0.0, 980.0, 698.0),
+                |ui| {
+                    view.view(ui, &data);
+                },
+            );
+            let card = view.hub.hits.values().find(|(name, _)| name == "news").unwrap().1;
+            let stories: Vec<_> = canvas
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    DrawOp::Serif { text, rect, .. } if text == headline || text.starts_with("Further ") => Some(*rect),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(stories.len(), expected);
+            let close = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{headline}: {a} != {b}");
+            assert_eq!(stories[0].h > 30.0, headline.starts_with("A new"));
+            let top = canvas
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    DrawOp::Line { a, width, .. } if a.x == card.x + 13.0 && a.y >= card.y && a.y < stories[0].y => {
+                        Some(a.y + width / 2.0)
+                    }
+                    _ => None,
+                })
+                .max_by(f32::total_cmp)
+                .expect("masthead double rule");
+            let bottom = card.bottom() - 14.0;
+            close(stories[0].y - top, bottom - stories.last().unwrap().bottom());
+            assert!(stories[0].y > top);
+            if stories.len() > 1 {
+                let divider = canvas
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::Line { a, b, width, .. }
+                            if a.y > stories[0].bottom() && b.y < stories[1].y && a.x == stories[0].x =>
+                        {
+                            Some((a.y, *width))
+                        }
+                        _ => None,
+                    })
+                    .expect("divider between stories");
+                let gap = divider.0 - divider.1 / 2.0 - stories[0].bottom();
+                assert!(gap > 0.0);
+                close(gap, stories[1].y - divider.0 - divider.1 / 2.0);
+                for pair in stories[1..].windows(2) {
+                    close(gap, pair[1].y - pair[0].bottom());
+                }
+                if available == 5 {
+                    close(gap, stories[0].y - top);
                 }
             }
         }
