@@ -2120,3 +2120,14 @@ Hide from pill	Прибрати з пілюлі
 Remove notification	Прибрати сповіщення
 +{n} more	ще +{n}
 Just now	Щойно
+
+# Weather forecast variants
+Day	День
+Week	Тиждень
+Mon	Пн
+Tue	Вт
+Wed	Ср
+Thu	Чт
+Fri	Пт
+Sat	Сб
+Max / Min	Макс. / Мін.

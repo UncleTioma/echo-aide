@@ -130,6 +130,7 @@ pub fn widget_width(entry: &BarEntry, c: Content) -> f32 {
         "battery" => size(if entry.variant == "details" { 148.0 } else { ICON }),
         "weather" => size(match entry.variant.as_str() {
             "details" => 172.0,
+            "day" | "week" => crate::bar_faces::width("weather", &entry.variant).unwrap_or(48.0),
             "chip" => 48.0,
             _ => 100.0,
         }),

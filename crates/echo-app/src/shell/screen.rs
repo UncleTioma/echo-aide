@@ -458,6 +458,7 @@ pub struct Screen {
     panel_open: bool,
     panel_kind: PanelKind,
     radio_page: Option<super::quick_view::View>,
+    weather_forecast: echo_core::weather::Forecast,
     menu_anchor: Option<(i32, i32)>,
     /// The music widget, bar DIPs.
     music_at: Option<echo_ui::Rect>,
@@ -606,6 +607,7 @@ impl Screen {
             panel_open: false,
             panel_kind: PanelKind::Calendar,
             radio_page: None,
+            weather_forecast: echo_core::weather::Forecast::Now,
             menu_anchor: None,
             music_at: None,
             update: false,
@@ -2742,6 +2744,16 @@ impl Screen {
                     self.close_panel();
                     changed |= PANEL;
                 }
+                Msg::Weather(super::popups::weather::WeatherMsg::Forecast(forecast)) => {
+                    self.panel_open =
+                        !self.panel_open || self.panel_kind != PanelKind::Weather || self.weather_forecast != forecast;
+                    self.panel_kind = PanelKind::Weather;
+                    self.weather_forecast = forecast;
+                    self.radio_page = None;
+                    self.menu_anchor = Some((x, y));
+                    self.actions.push(action);
+                    changed |= PANEL;
+                }
                 Msg::Weather(_) | Msg::Player(_) => self.actions.push(action),
                 Msg::Quota(super::quota_view::QuotaMsg::Close) => {
                     self.close_panel();
@@ -2760,8 +2772,13 @@ impl Screen {
                 }
                 Msg::Open(kind) => {
                     self.radio_page = None;
-                    self.panel_open = !self.panel_open || self.panel_kind != kind;
+                    self.panel_open = !self.panel_open
+                        || self.panel_kind != kind
+                        || (kind == PanelKind::Weather && self.weather_forecast != echo_core::weather::Forecast::Now);
                     self.panel_kind = kind;
+                    if kind == PanelKind::Weather {
+                        self.weather_forecast = echo_core::weather::Forecast::Now;
+                    }
                     info!("panel open: {}", self.panel_open);
                     // Several chips open it: it comes up at the one clicked.
                     if kind == PanelKind::SystemLoad {

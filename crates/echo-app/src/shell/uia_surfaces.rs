@@ -203,6 +203,9 @@ fn bar_frame(frame: &mut Frame<Msg>, data: &BarData) -> Option<WidgetId> {
                 };
                 status = Some(node(STATUS, Role::Text, text, strip(n.rect)));
             }
+            Some(Msg::Weather(super::popups::weather::WeatherMsg::Forecast(forecast))) => {
+                n.expanded = Some(open == Some(PanelKind::Weather) && data.weather_card.forecast == forecast);
+            }
             Some(Msg::Open(kind)) => {
                 n.expanded = Some(open == Some(kind));
                 match kind {

@@ -24,6 +24,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 ## [Unreleased]
 
 - The empty chat is now a configurable hub with a local greeting, live widget summaries, hourly weather, and a Tools row. Customize the card order and sizes, remove or add cards, and set your greeting name in Settings; the layout survives a restart.
+- Weather widgets now offer Day (next 24 hours) and Week (seven days) forecasts alongside the existing Compact and Detailed current weather. Forecasts use city-local time and your temperature units.
 
 ### Added
 

@@ -532,6 +532,12 @@ pub fn width(id: &str, variant: &str) -> Option<f32> {
                 84.0
             }
         }
+        "weather" => match variant {
+            "day" => 240.0,
+            "week" => 300.0,
+            "details" => 172.0,
+            _ => 48.0,
+        },
         "currency" => 100.0,
         "crypto" => 128.0,
         _ => return None,

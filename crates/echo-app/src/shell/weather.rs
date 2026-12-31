@@ -172,6 +172,9 @@ fn format_weather(data: &WeatherData, stale: bool) -> Reading {
             humidity: data.humidity,
             wind: data.wind_speed,
             stale,
+            hourly: data.hourly.clone(),
+            daily: data.daily.clone(),
+            utc_offset_seconds: data.utc_offset_seconds,
         },
     }
 }
@@ -212,7 +215,6 @@ mod tests {
             }
             self.seen.lock().unwrap().push((city.into(), units.into(), language.into()));
             Ok(WeatherData {
-                hourly: Vec::new(),
                 city: city.into(),
                 country: "Ukraine".into(),
                 date: "2026-12-26".into(),
@@ -221,6 +223,9 @@ mod tests {
                 temp_min: self.temp - 3.0,
                 temp_max: self.temp + 2.0,
                 condition: "Clear sky".into(),
+                hourly: Vec::new(),
+                daily: Vec::new(),
+                utc_offset_seconds: 0,
                 weather_code: 0,
                 icon_id: "sun".into(),
                 wind_speed: 5.0,
