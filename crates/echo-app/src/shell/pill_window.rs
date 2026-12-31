@@ -293,6 +293,9 @@ struct Live {
     session: Option<String>,
     id: u64,
     cancel: CancelToken,
+    /// Worded voice replies stream straight to the chat when `open_chat_on_reply` is on;
+    /// failures and widgets unhide and show above the pill.
+    hidden: bool,
 }
 
 pub struct PillWindow {
@@ -384,10 +387,14 @@ impl PillWindow {
         })
     }
 
+    fn has_panel(&self) -> bool {
+        self.live.as_ref().is_some_and(|l| !l.hidden) || !self.input.list().is_empty()
+    }
+
     /// Shows the voice state over the pill without taking the focus; `None` gives the field back.
     pub fn set_voice(&mut self, gfx: &Gfx, theme: &Theme, anchor: Option<Anchor>, view: Option<voice::View>) {
         let anchor_changed = self.voice.is_some() && anchor.is_some() && self.anchor != anchor;
-        let panel_needed = self.voice.is_some() && self.live.is_some() && self.window.is_none();
+        let panel_needed = self.has_panel() && self.window.is_none();
         if self.voice == view && !anchor_changed && !panel_needed {
             return;
         }
@@ -395,7 +402,7 @@ impl PillWindow {
         if self.voice.is_none() {
             // Saying it took a while: the answer gets its full time on screen from here.
             let now = self.started.elapsed();
-            if let Some(live) = &mut self.live {
+            if let Some(live) = self.live.as_mut().filter(|l| !l.hidden) {
                 live.answer.restart(now);
             } else if !self.focused {
                 self.close();
@@ -413,8 +420,8 @@ impl PillWindow {
 
     fn show_voice(&mut self, gfx: &Gfx, theme: &Theme, anchor: Option<Anchor>) -> Result<()> {
         // Without a bar there is nowhere to show it; the reply is still spoken.
-        if let Some(anchor) = anchor.filter(|_| self.voice.is_some()) {
-            let plan = voice_window_plan(anchor, self.live.is_some() || !self.input.list().is_empty());
+        if let Some(anchor) = anchor.filter(|_| self.voice.is_some() || (self.has_panel() && !self.focused)) {
+            let plan = voice_window_plan(anchor, self.has_panel());
             self.inline = plan.inline;
             if !plan.need_window && !self.focused {
                 self.anchor = Some(anchor);
@@ -435,7 +442,11 @@ impl PillWindow {
                 unsafe {
                     let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
                     let none = WS_EX_NOACTIVATE.0 as isize;
-                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, if self.inline { style | none } else { style & !none });
+                    SetWindowLongPtrW(
+                        hwnd,
+                        GWL_EXSTYLE,
+                        if self.inline || self.voice.is_none() { style | none } else { style & !none },
+                    );
                     let _ =
                         SetWindowPos(hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE);
                     let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -446,8 +457,9 @@ impl PillWindow {
         self.paint(gfx, theme, Input::default())
     }
 
-    /// Sends a spoken request the same way as a typed one.
-    pub fn voice_ask(&mut self, turn: u64, text: String) {
+    /// Sends a spoken request the same way as a typed one; `hide_card` keeps streaming and
+    /// worded answers off the pill when the chat opens instead.
+    pub fn voice_ask(&mut self, turn: u64, text: String, hide_card: bool) {
         if let Some(live) = self.live.take() {
             live.cancel.cancel();
         }
@@ -464,11 +476,16 @@ impl PillWindow {
             session: None,
             id: self.next_id,
             cancel,
+            hidden: hide_card,
         };
         self.voice_ask = Some((live.id, turn));
         let job = Job::Ask { id: live.id, text, voice: true, cancel: live.cancel.clone() };
         self.live = Some(live);
         if self.worker.tx.send(job).is_err() {
+            if let Some(live) = &mut self.live {
+                live.hidden = false;
+                live.answer.fail(String::new(), self.started.elapsed());
+            }
             self.voice_reply = Some((turn, VoiceReply::Failed(String::new())));
         }
     }
@@ -645,7 +662,7 @@ impl PillWindow {
         let keep = self.voice.is_some()
             || self.live.as_ref().is_some_and(|live| match &live.widget {
                 Some(widget) => widget.runs_here(),
-                None => live.answer.status() == Status::Streaming,
+                None => !live.hidden && live.answer.status() == Status::Streaming,
             });
         if keep {
             self.focused = false;
@@ -681,11 +698,28 @@ impl PillWindow {
             session: None,
             id: self.next_id,
             cancel: CancelToken::new(),
+            hidden: false,
         });
         if !self.input.list().is_empty() {
             let _ = self.input.key(NavKey::Escape);
         }
         let _ = self.paint(gfx, theme, Input::default());
+    }
+
+    #[cfg(test)]
+    pub(super) fn test_live_id(&self) -> Option<u64> {
+        self.live.as_ref().map(|l| l.id)
+    }
+
+    #[cfg(test)]
+    pub(super) fn handle_test_reply(&mut self, reply: Reply) {
+        let now = self.started.elapsed();
+        self.handle_reply(reply, now);
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_test_panel(&self) -> bool {
+        self.window.as_ref().is_some_and(|w| !w.panel.rect.is_empty())
     }
 
     /// The bar holds the keyboard while this is true.
@@ -694,7 +728,7 @@ impl PillWindow {
     }
 
     pub fn field_view(&self) -> FieldView {
-        let busy = self.live.as_ref().is_some_and(|l| l.answer.status() == Status::Streaming);
+        let busy = self.live.as_ref().is_some_and(|l| !l.hidden && l.answer.status() == Status::Streaming);
         FieldView::of(&self.input.text, self.keyboard_wanted(), busy)
     }
 
@@ -903,7 +937,7 @@ impl PillWindow {
 
     /// A finished answer makes way for the suggestions as soon as the user types again.
     fn drop_finished_answer(&mut self) {
-        if self.live.as_ref().is_some_and(|l| l.answer.status() != Status::Streaming) {
+        if self.live.as_ref().is_some_and(|l| !l.hidden && l.answer.status() != Status::Streaming) {
             self.live = None;
         }
     }
@@ -935,6 +969,7 @@ impl PillWindow {
                     session: None,
                     id: self.next_id,
                     cancel,
+                    hidden: false,
                 };
                 let _ = self.worker.tx.send(Job::Ask { id: live.id, text, voice: false, cancel: live.cancel.clone() });
                 self.live = Some(live);
@@ -959,111 +994,121 @@ impl PillWindow {
     fn receive(&mut self) {
         let now = self.started.elapsed();
         while let Ok(reply) = self.worker.rx.try_recv() {
-            let current = |live: &Option<Live>, id| live.as_ref().is_some_and(|l| l.id == id);
-            match reply {
-                Reply::Sources { entries, aliases, workflows } => {
-                    self.entries = entries;
-                    self.aliases = aliases;
-                    self.workflows = workflows;
-                    self.rebuild_commands();
-                    self.reload();
-                }
-                Reply::Delta { id, text } if current(&self.live, id) => {
-                    if let Some(live) = &mut self.live {
-                        live.answer.push(&text);
-                        live.md.append(&text);
-                        self.dirty = true;
-                    }
-                }
-                Reply::Restart { id } if current(&self.live, id) => {
-                    if let Some(live) = &mut self.live {
-                        live.answer.clear_streamed();
-                        live.md = Markdown::parse("");
-                        self.dirty = true;
-                    }
-                }
-                Reply::Switched { id, name } if current(&self.live, id) => {
-                    if let Some(live) = &mut self.live {
-                        live.answer.switch(&format!("*↪ {} {name}*", tr("switched to")));
-                        live.md = Markdown::parse(live.answer.text());
-                        self.dirty = true;
-                    }
-                }
-                Reply::Notice { id, text } if current(&self.live, id) => {
-                    if let Some(live) = &mut self.live {
-                        live.answer.notice = text;
-                        self.dirty = true;
-                    }
-                }
-                Reply::Done { id, text, session } if current(&self.live, id) => {
-                    if self.voice_ask.as_ref().is_some_and(|(asked, _)| *asked == id) {
-                        self.voice_chat_session = session.clone();
-                    }
-                    self.answered(id, VoiceReply::Text(text.clone()));
-                    if let Some(session_id) = &session {
-                        self.last_synced_session = session_id.clone();
-                        self.session_updated = Some(session_id.clone());
-                    }
-                    if let Some(live) = &mut self.live {
-                        live.session = session;
-                        live.answer.finish(text, now);
-                        live.md = Markdown::parse(live.answer.text());
-                        self.dirty = true;
-                    }
-                }
-                Reply::Saved { id, session } => {
-                    self.last_synced_session = session.clone();
-                    self.session_updated = Some(session.clone());
-                    if let Some(live) = self.live.as_mut().filter(|l| l.id == id) {
-                        live.session = Some(session);
-                    }
-                }
-                Reply::Failed { id, message } if current(&self.live, id) => {
-                    self.answered(id, VoiceReply::Failed(message.clone()));
-                    if let Some(live) = &mut self.live {
-                        live.answer.fail(message, now);
-                        live.md = Markdown::parse(live.answer.text());
-                        self.dirty = true;
-                    }
-                }
-                Reply::WidgetReady { id, widget, effect, settings_changed } if current(&self.live, id) => {
-                    let ms = widgets::now_ms();
-                    let summary = widget.summary(ms);
-                    self.answered(id, widget_reply(&widget));
-                    if settings_changed {
-                        self.settings_changed = true;
-                    }
-                    if let Some(effect) = effect {
-                        self.runner.perform(&id.to_string(), effect);
-                    }
-                    if let Some(live) = &mut self.live {
-                        live.answer.finish(summary, now);
-                        live.widget = Some(*widget);
-                        live.widget_scroll = 0.0;
-                        self.dirty = true;
-                    }
-                }
-                Reply::OpenSettings { id } if current(&self.live, id) => {
-                    self.answered(id, VoiceReply::Performed);
-                    self.open_settings = true;
-                    self.close();
-                }
-                Reply::Record { id, action, arg } if current(&self.live, id) => {
-                    self.answered(id, VoiceReply::Performed);
-                    self.record_action = Some((action, arg));
-                    self.close();
-                }
-                Reply::ChatCommand { id, line } if current(&self.live, id) => {
-                    self.answered(id, VoiceReply::Performed);
-                    self.chat_command = Some(line);
-                    self.close();
-                }
-                Reply::Performed { id } if current(&self.live, id) => {
-                    self.answered(id, VoiceReply::Performed);
-                    self.close();
-                }
-                _ => {}
+            self.handle_reply(reply, now);
+        }
+    }
+
+    fn handle_reply(&mut self, reply: Reply, now: Duration) {
+        let current = |live: &Option<Live>, id| live.as_ref().is_some_and(|l| l.id == id);
+        match reply {
+            Reply::Sources { entries, aliases, workflows } => {
+                self.entries = entries;
+                self.aliases = aliases;
+                self.workflows = workflows;
+                self.rebuild_commands();
+                self.reload();
             }
+            Reply::Delta { id, text } if current(&self.live, id) => {
+                if let Some(live) = &mut self.live {
+                    live.answer.push(&text);
+                    live.md.append(&text);
+                    self.dirty |= !live.hidden;
+                }
+            }
+            Reply::Restart { id } if current(&self.live, id) => {
+                if let Some(live) = &mut self.live {
+                    live.answer.clear_streamed();
+                    live.md = Markdown::parse("");
+                    self.dirty |= !live.hidden;
+                }
+            }
+            Reply::Switched { id, name } if current(&self.live, id) => {
+                if let Some(live) = &mut self.live {
+                    live.answer.switch(&format!("*↪ {} {name}*", tr("switched to")));
+                    live.md = Markdown::parse(live.answer.text());
+                    self.dirty |= !live.hidden;
+                }
+            }
+            Reply::Notice { id, text } if current(&self.live, id) => {
+                if let Some(live) = &mut self.live {
+                    live.answer.notice = text;
+                    self.dirty |= !live.hidden;
+                }
+            }
+            Reply::Done { id, text, session } if current(&self.live, id) => {
+                if self.voice_ask.as_ref().is_some_and(|(asked, _)| *asked == id) {
+                    self.voice_chat_session = session.clone();
+                }
+                self.answered(id, VoiceReply::Text(text.clone()));
+                if let Some(session_id) = &session {
+                    self.last_synced_session = session_id.clone();
+                    self.session_updated = Some(session_id.clone());
+                }
+                if self.live.as_ref().is_some_and(|l| l.hidden) {
+                    // Worded voice replies go straight to the chat, so drop the hidden card state.
+                    self.live = None;
+                    self.dirty = true;
+                } else if let Some(live) = &mut self.live {
+                    live.session = session;
+                    live.answer.finish(text, now);
+                    live.md = Markdown::parse(live.answer.text());
+                    self.dirty = true;
+                }
+            }
+            Reply::Saved { id, session } => {
+                self.last_synced_session = session.clone();
+                self.session_updated = Some(session.clone());
+                if let Some(live) = self.live.as_mut().filter(|l| l.id == id) {
+                    live.session = Some(session);
+                }
+            }
+            Reply::Failed { id, message } if current(&self.live, id) => {
+                self.answered(id, VoiceReply::Failed(message.clone()));
+                if let Some(live) = &mut self.live {
+                    live.hidden = false;
+                    live.answer.fail(message, now);
+                    live.md = Markdown::parse(live.answer.text());
+                    self.dirty = true;
+                }
+            }
+            Reply::WidgetReady { id, widget, effect, settings_changed } if current(&self.live, id) => {
+                let ms = widgets::now_ms();
+                let summary = widget.summary(ms);
+                self.answered(id, widget_reply(&widget));
+                if settings_changed {
+                    self.settings_changed = true;
+                }
+                if let Some(effect) = effect {
+                    self.runner.perform(&id.to_string(), effect);
+                }
+                if let Some(live) = &mut self.live {
+                    live.hidden = false;
+                    live.answer.finish(summary, now);
+                    live.widget = Some(*widget);
+                    live.widget_scroll = 0.0;
+                    self.dirty = true;
+                }
+            }
+            Reply::OpenSettings { id } if current(&self.live, id) => {
+                self.answered(id, VoiceReply::Performed);
+                self.open_settings = true;
+                self.close();
+            }
+            Reply::Record { id, action, arg } if current(&self.live, id) => {
+                self.answered(id, VoiceReply::Performed);
+                self.record_action = Some((action, arg));
+                self.close();
+            }
+            Reply::ChatCommand { id, line } if current(&self.live, id) => {
+                self.answered(id, VoiceReply::Performed);
+                self.chat_command = Some(line);
+                self.close();
+            }
+            Reply::Performed { id } if current(&self.live, id) => {
+                self.answered(id, VoiceReply::Performed);
+                self.close();
+            }
+            _ => {}
         }
     }
 
@@ -1098,7 +1143,7 @@ impl PillWindow {
         if let Some(widget) = self.busy_widget() {
             return widget.tick_every(widgets::now_ms()).filter(|_| self.window.is_some());
         }
-        let at = self.live.as_ref()?.answer.collapse_at()?;
+        let at = self.live.as_ref().filter(|l| !l.hidden)?.answer.collapse_at()?;
         Some(at.saturating_sub(self.started.elapsed()))
     }
 
@@ -1110,7 +1155,7 @@ impl PillWindow {
         // Each wake of a counting widget repaints it.
         self.dirty |= self.busy_widget().is_some_and(|w| w.tick_every(widgets::now_ms()).is_some());
         // Voice mode keeps the answer until it has finished saying it.
-        if !busy && self.voice.is_none() && self.live.as_ref().is_some_and(|l| l.answer.expired(now)) {
+        if !busy && self.voice.is_none() && self.live.as_ref().is_some_and(|l| !l.hidden && l.answer.expired(now)) {
             if self.focused {
                 self.live = None;
                 self.dirty = true;
@@ -1190,7 +1235,7 @@ impl PillWindow {
         actions.extend(clicks(&events));
         let before = self.input.text.text().to_owned();
         let mut canvas = MeasuredCanvas::new(gfx);
-        let busy = self.live.as_ref().is_some_and(|l| l.answer.status() == Status::Streaming);
+        let busy = self.live.as_ref().is_some_and(|l| !l.hidden && l.answer.status() == Status::Streaming);
         let mut copied = None;
         let pill = &mut self.input;
         let voice = self.voice.as_ref();
@@ -1240,7 +1285,7 @@ impl PillWindow {
         actions.extend(clicks(&events));
         let mut canvas = MeasuredCanvas::new(gfx);
         let mut height = 0.0;
-        let show_answer = self.live.is_some() && items.is_empty();
+        let show_answer = self.live.as_ref().is_some_and(|l| !l.hidden) && items.is_empty();
         if let Some(live) = self.live.as_mut().filter(|_| show_answer) {
             let now = self.started.elapsed();
             let shown = live.widget.as_ref().map(|w| w.card(widgets::now_ms()));
@@ -1502,7 +1547,7 @@ mod tests {
         pill.click(&gfx, &theme, horizontal, 10.0);
         assert!(!pill.input_open() && pill.in_voice());
 
-        pill.voice_ask(1, "hi".into());
+        pill.voice_ask(1, "hi".into(), false);
         let thinking = voice::View { phase: voice::Phase::Thinking, level: 0.0, text: "hi".into() };
         pill.set_voice(&gfx, &theme, Some(horizontal), Some(thinking));
         assert!(pill.covers_pill() && !pill.hides_pill());
@@ -1516,5 +1561,91 @@ mod tests {
 
         pill.set_voice(&gfx, &theme, Some(vertical), None);
         assert!(!pill.covers_pill() && !pill.hides_pill() && !pill.in_voice());
+    }
+
+    #[test]
+    fn voice_to_chat_hides_streaming_and_text_cards_but_keeps_failures_and_widgets() {
+        if std::env::var_os("ECHO_TEST").is_none() {
+            return;
+        }
+        struct TempDir(std::path::PathBuf);
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = TempDir(std::env::temp_dir().join(format!("echo-pill-voice-chat-{}", std::process::id())));
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let gfx = Gfx::new().expect("gfx");
+        let theme = Theme::dark();
+        let mut pill = PillWindow::new(&dir.0).unwrap();
+        let horizontal = bar_anchor(Dock::Bottom, 236);
+        let vertical = bar_anchor(Dock::Left, 48);
+        let thinking = voice::View { phase: voice::Phase::Thinking, level: 0.0, text: "why".into() };
+        let speaking = voice::View { phase: voice::Phase::Speaking, level: 0.0, text: "why".into() };
+
+        // Horizontal inline bar: streaming and worded reply never open a card above the pill.
+        pill.voice_ask(1, "why".into(), true);
+        let id = pill.test_live_id().unwrap();
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(thinking.clone()));
+        assert!(!pill.covers_pill() && !pill.has_test_panel());
+        pill.handle_test_reply(Reply::Delta { id, text: "Because ".into() });
+        pill.update(&gfx, &theme);
+        assert!(!pill.covers_pill() && !pill.has_test_panel());
+        pill.handle_test_reply(Reply::Done { id, text: "Because.".into(), session: Some("sess-1".into()) });
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(speaking.clone()));
+        assert!(!pill.covers_pill() && !pill.has_test_panel());
+        assert_eq!(pill.take_voice_reply(), Some((1, VoiceReply::Text("Because.".into()))));
+        assert_eq!(pill.take_voice_chat_session().as_deref(), Some("sess-1"));
+        pill.set_voice(&gfx, &theme, Some(horizontal), None);
+        assert!(!pill.covers_pill() && !pill.in_voice());
+
+        // Vertical bar: voice pill window stays visible, but the answer card panel stays hidden.
+        pill.voice_ask(2, "why".into(), true);
+        let id = pill.test_live_id().unwrap();
+        pill.set_voice(&gfx, &theme, Some(vertical), Some(thinking.clone()));
+        assert!(pill.covers_pill() && pill.hides_pill() && !pill.has_test_panel());
+        pill.handle_test_reply(Reply::Delta { id, text: "Part".into() });
+        pill.update(&gfx, &theme);
+        assert!(!pill.has_test_panel());
+        pill.handle_test_reply(Reply::Done { id, text: "Full".into(), session: Some("sess-2".into()) });
+        pill.set_voice(&gfx, &theme, Some(vertical), Some(speaking));
+        assert!(pill.covers_pill() && !pill.has_test_panel());
+        assert_eq!(pill.take_voice_reply(), Some((2, VoiceReply::Text("Full".into()))));
+        assert_eq!(pill.take_voice_chat_session().as_deref(), Some("sess-2"));
+        pill.set_voice(&gfx, &theme, Some(vertical), None);
+        assert!(!pill.covers_pill());
+
+        // Failure still shows its card above the pill even when TTS does not speak.
+        pill.voice_ask(3, "why".into(), true);
+        let id = pill.test_live_id().unwrap();
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(thinking.clone()));
+        assert!(!pill.covers_pill());
+        pill.handle_test_reply(Reply::Failed { id, message: "No connection".into() });
+        pill.set_voice(&gfx, &theme, Some(horizontal), None);
+        assert!(pill.covers_pill() && !pill.hides_pill() && pill.has_test_panel());
+        assert_eq!(pill.take_voice_reply(), Some((3, VoiceReply::Failed("No connection".into()))));
+        pill.close();
+
+        // Confirmation widget still appears above the pill when TTS does not speak.
+        pill.voice_ask(4, "/ping 8.8.8.8".into(), true);
+        let id = pill.test_live_id().unwrap();
+        pill.set_voice(&gfx, &theme, Some(horizontal), Some(thinking));
+        assert!(!pill.covers_pill());
+        pill.handle_test_reply(Reply::WidgetReady {
+            id,
+            widget: Box::new(Widget::Terminal {
+                command: "ping 8.8.8.8".into(),
+                lines: Vec::new(),
+                status: TermStatus::Ready,
+                plan: None,
+            }),
+            effect: None,
+            settings_changed: false,
+        });
+        pill.set_voice(&gfx, &theme, Some(horizontal), None);
+        assert!(pill.covers_pill() && pill.has_test_panel());
+        assert!(matches!(pill.take_voice_reply(), Some((4, VoiceReply::Failed(_)))));
+        pill.close();
     }
 }
