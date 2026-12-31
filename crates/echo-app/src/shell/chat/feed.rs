@@ -257,7 +257,7 @@ fn paint_answer(
         Body::Markdown(md) => {
             if m.content.is_empty() {
                 let waiting = if !live {
-                    ""
+                    tr("No reply received.")
                 } else if m.answered_by == "local" && provider::local_starting() {
                     tr("Starting the built-in model…")
                 } else {

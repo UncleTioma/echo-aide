@@ -24,6 +24,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 ## [Unreleased]
 
 - Hub: removed the New Year card (old layouts drop it), kept the greeting summary, added distinct soft card tints and a seamless background in Dark, Light and Midnight, and made Projects a rounded card. Daily Sudoku previews the actual saved game or date-seeded puzzle opened by Play; no streak is shown because solved days are not tracked.
+- Fixed widget replies staying blank until the chat was reopened. Loading widgets and empty replies now show their status.
 
 - Hub music cards now offer accessible playback controls and a marked record that spins while playing, respecting visibility and reduced motion.
 

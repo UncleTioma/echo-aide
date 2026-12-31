@@ -435,6 +435,7 @@ Send	Надіслати
 Stop	Зупинити
 Continue	Продовжити
 Thinking…	Думаю…
+No reply received.	Відповідь не надійшла.
 Drop files to attach	Перетягніть файли, щоб прикріпити
 Remove attachment	Прибрати вкладення
 Scroll to the newest message	Перейти до найновішого повідомлення
