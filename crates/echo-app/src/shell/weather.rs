@@ -180,7 +180,7 @@ fn format_weather(data: &WeatherData, stale: bool) -> Reading {
 }
 /// Where one city's forecast is cached, for the bar and the chat alike.
 pub(crate) fn forecast_key(city: &str, units: &str, language: &str) -> String {
-    format!("weather-{:016x}", echo_platform::icons::cache::hash(&format!("{city}|{units}|{language}")))
+    format!("weather-v2-{:016x}", echo_platform::icons::cache::hash(&format!("{city}|{units}|{language}")))
 }
 impl Drop for WeatherWorker {
     fn drop(&mut self) {
@@ -304,6 +304,59 @@ mod tests {
         let got = next();
         assert!(got.reading.is_some() && got.retry_in.is_none());
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+        drop(worker);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_cache_without_sky_is_ignored_and_untouched() {
+        let dir = std::env::temp_dir().join(format!("echo-weather-v2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let legacy_key = format!("weather-{:016x}", echo_platform::icons::cache::hash("Kyiv|celsius|en"));
+        assert_ne!(forecast_key("Kyiv", "celsius", "en"), legacy_key);
+
+        let legacy_json = serde_json::json!({
+            "city": "Kyiv",
+            "country": "Ukraine",
+            "date": "2026-12-30",
+            "day_label": "Today",
+            "temp": 2.0,
+            "temp_min": 0.0,
+            "temp_max": 4.0,
+            "condition": "Clear",
+            "weather_code": 0,
+            "icon_id": "sun",
+            "wind_speed": 3.0,
+            "humidity": 70,
+            "is_day": true
+        });
+        shared::in_dir(&dir)
+            .get(&legacy_key, Policy { ttl: 900, keep: 3600 }, &[], false, &CancelToken::new(), |_| Ok(legacy_json))
+            .unwrap();
+        let legacy_file = dir.join(format!("feed-{legacy_key}.json"));
+        let legacy_before = std::fs::read(&legacy_file).unwrap();
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let source = FakeWeather { calls: calls.clone(), seen: Default::default(), temp: 5.0, lost: 0 };
+        let worker = WeatherWorker::start_with(
+            &dir,
+            "Kyiv".into(),
+            "celsius".into(),
+            "en".into(),
+            CancelToken::new(),
+            || {},
+            source,
+        )
+        .unwrap();
+
+        worker.refresh();
+        let reading = worker.rx.recv_timeout(Duration::from_secs(5)).unwrap().reading.unwrap();
+        assert_eq!(reading.now.temp, 5.0);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(std::fs::read(&legacy_file).unwrap(), legacy_before);
+
         drop(worker);
         let _ = std::fs::remove_dir_all(&dir);
     }

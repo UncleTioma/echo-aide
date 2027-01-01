@@ -141,7 +141,12 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         | "chat-hub-snow"
         | "chat-hub-all"
         | "chat-hub-all-bottom"
-        | "chat-hub-bottom" => Some(ChatShot::Hub(false)),
+        | "chat-hub-bottom"
+        | "chat-hub-player-idle"
+        | "chat-hub-player-echo"
+        | "chat-hub-player-chooser"
+        | "chat-hub-player-other"
+        | "chat-hub-player-gone" => Some(ChatShot::Hub(false)),
         "chat-noai" => Some(ChatShot::NoAi),
         "chat-plan" => Some(ChatShot::Plan),
         "chat-attach" => Some(ChatShot::Attach),
@@ -184,6 +189,11 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             "chat-hub-all" => ChatShot::HubAll,
             "chat-hub-all-bottom" => ChatShot::HubAllBottom,
             "chat-hub-edit-bottom" => ChatShot::HubEditBottom,
+            "chat-hub-player-idle" => ChatShot::HubPlayer(0),
+            "chat-hub-player-echo" => ChatShot::HubPlayer(1),
+            "chat-hub-player-chooser" => ChatShot::HubPlayer(2),
+            "chat-hub-player-other" => ChatShot::HubPlayer(3),
+            "chat-hub-player-gone" => ChatShot::HubPlayer(4),
             _ => shot,
         };
         return render_chat_window(path, &theme, scale, shot, None, size, model);
@@ -406,6 +416,9 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     }
     if view == "bar-stubs" || (view == "bar" && options.iter().any(|o| o == "stubs")) {
         return super::bar_tools::render(path, &theme, scale);
+    }
+    if view == "bar-downloads" {
+        return downloads_faces(path, &theme, scale, data);
     }
     if view == "bar-music" {
         return super::music_render::bars(path, &theme, scale, data);
@@ -645,6 +658,18 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.notifications.enabled = true;
             data.notifications.access_denied = true;
             Some(PanelKind::Notifications)
+        }
+        "popup-downloads" => {
+            super::bar_tools::sample(&mut data);
+            Some(PanelKind::Downloads)
+        }
+        "popup-downloads-empty" => {
+            data.tools.downloads = echo_core::downloads::DownloadsData {
+                status: echo_core::downloads::DownloadsStatus::Ready,
+                folder: Some(r"C:\Users\you\Downloads".into()),
+                ..Default::default()
+            };
+            Some(PanelKind::Downloads)
         }
         // `-idle`, `-metered`, `-running`, `-ping`, `-result`, `-vpn`, `-error`, `-history`.
         _ if view.starts_with("popup-network-") => {
@@ -1731,6 +1756,7 @@ enum ChatShot {
     HubAll,
     HubAllBottom,
     HubEditBottom,
+    HubPlayer(u8),
     Conversation,
     Widgets,
     News,
@@ -1861,6 +1887,7 @@ fn render_chat_window(
         | ChatShot::HubAllBottom
         | ChatShot::HubBottom
         | ChatShot::HubEditBottom
+        | ChatShot::HubPlayer(_)
         | ChatShot::Empty
         | ChatShot::NoAi
         | ChatShot::Attach
@@ -1906,6 +1933,7 @@ fn render_chat_window(
             | ChatShot::HubAllBottom
             | ChatShot::HubBottom
             | ChatShot::HubEditBottom
+            | ChatShot::HubPlayer(_)
     ) {
         super::chat::hub::sample(
             &mut view,
@@ -1917,6 +1945,31 @@ fn render_chat_window(
         );
         if !matches!(shot, ChatShot::HubAll | ChatShot::HubAllBottom | ChatShot::HubAllEdit) {
             view.hub.cards = echo_core::hub::defaults();
+        }
+        if let ChatShot::HubPlayer(mode) = shot {
+            view.hub.music = None;
+            view.hub.external.remove("music");
+            match mode {
+                0 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, false);
+                    view.hub.player_picker.open = false;
+                    let spotify = view.hub.player_picker.found.as_ref().unwrap()[0].clone();
+                    view.hub.player_icon = view.hub.player_picker.icons.get(&spotify.target).copied();
+                    view.hub.player = echo_core::hub::PlayerChoice::App(spotify);
+                }
+                1 => {
+                    view.hub.player = echo_core::hub::PlayerChoice::Echo;
+                }
+                2 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, false);
+                }
+                3 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, true, false);
+                }
+                _ => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, true);
+                }
+            }
         }
         if let ChatShot::HubSudoku(size) = shot {
             view.hub.cards = vec![echo_core::hub::Card { id: "sudoku".into(), size }];
@@ -1979,7 +2032,10 @@ fn render_chat_window(
         view.history_found = Some((word.into(), ids));
     }
     match panel {
-        Some(ChatPanel::Settings(page)) => view.settings = Some(page),
+        Some(ChatPanel::Settings(page)) => {
+            images.extend(page.player_images());
+            view.settings = Some(page);
+        }
         Some(ChatPanel::Recordings(page)) => view.recordings_page = Some(page),
         None => {}
     }
@@ -2157,6 +2213,33 @@ fn weather_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> R
         (Rect::new(12.0, 212.0, 40.0, 240.0), true),
     ];
     let bytes = echo_gfx::render_png(664.0, 464.0, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+        let mut canvas = PainterCanvas::new(p);
+        for (r, vertical) in strips {
+            Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], r, |ui| {
+                view::bar(ui, &data, vertical, 0.0, 0.0);
+            });
+        }
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+fn downloads_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Result<(), String> {
+    super::bar_tools::sample(&mut data);
+    data.layout.entries = vec![echo_core::settings::BarEntry {
+        id: "downloads".into(),
+        r#type: "widget".into(),
+        at: Some(0.0),
+        ..Default::default()
+    }];
+    let bg = theme.bar_bg;
+    let strips = [
+        (Rect::new(12.0, 12.0, 740.0, 44.0), false),
+        (Rect::new(12.0, 68.0, 260.0, 44.0), false),
+        (Rect::new(12.0, 124.0, 44.0, 180.0), true),
+    ];
+    let bytes = echo_gfx::render_png(764.0, 320.0, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
         let mut canvas = PainterCanvas::new(p);
         for (r, vertical) in strips {
             Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], r, |ui| {

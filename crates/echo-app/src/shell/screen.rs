@@ -2338,6 +2338,7 @@ impl Screen {
             || (self.tool_popup() == Some(PanelKind::Calendar) && data.calendar.scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::IpCalc) && data.tools.ip_ui.is_scrolling())
             || (self.tool_popup() == Some(PanelKind::Notifications) && data.notifications.scroll.is_moving())
+            || (self.tool_popup() == Some(PanelKind::Downloads) && data.tools.downloads_scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::Update) && data.update.is_scrolling())
     }
 

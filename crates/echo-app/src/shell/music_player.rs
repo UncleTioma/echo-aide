@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use echo_core::apps::AppGroup;
 use echo_core::catalog::Source;
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr_args;
 use echo_core::music_player::{self as core, Player};
-use echo_core::settings::BarLayout;
 use echo_platform::icons::{lnk, IconBitmap, IconService, IconSource};
 use echo_platform::scan::{scan_sources, ScanOptions};
 use echo_platform::uiloop::{post, Event};
@@ -31,9 +31,14 @@ enum Reply {
     Apps(Vec<Player>),
     /// Row icons, in the order asked.
     Rows(Vec<(String, Option<Arc<IconBitmap>>)>),
-    Chosen(String, Option<Arc<IconBitmap>>),
     /// The player could not be started.
     Failed(Player, Fail),
+}
+
+pub struct Receive {
+    pub changed: bool,
+    pub failed: Option<String>,
+    pub missing: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,9 +65,20 @@ pub struct Players {
 fn launch(p: &Player) -> Result<(), Fail> {
     let path = Path::new(&p.target);
     let linked = lnk::read(path).map(|l| l.target).unwrap_or_default();
-    let ids = || scan_sources(&ScanOptions::default(), &[Source::AppsFolder]).0.apps_folder.into_iter().map(|a| a.1);
+    let ids = || {
+        if echo_platform::quiet::quiet() {
+            Vec::new()
+        } else {
+            scan_sources(&ScanOptions::default(), &[Source::AppsFolder])
+                .0
+                .apps_folder
+                .into_iter()
+                .map(|a| a.1)
+                .collect()
+        }
+    };
     // Asked first: Windows would answer a dead shortcut with a dialog of its own.
-    if !core::installed(&p.target, &linked, |f| Path::new(f).exists(), || ids().collect()) {
+    if !core::installed(&p.target, &linked, |f| Path::new(f).exists(), ids) {
         return Err(Fail::Missing);
     }
     launcher::open(&p.target, "", None, false).map_err(|e| {
@@ -102,30 +118,24 @@ impl Players {
         }
     }
 
-    /// The layout was read or changed: takes the player it names.
-    pub fn follow(&mut self, layout: &BarLayout, card: &mut PlayerCard, images: &mut Images) {
-        let chosen = core::chosen(layout);
-        card.nothing = core::opens_nothing(layout);
-        if chosen == card.chosen {
+    /// Takes the shared player choice.
+    pub fn follow(&mut self, choice: &PlayerChoice, card: &mut PlayerCard) {
+        if *choice == card.choice {
             return;
         }
-        card.icon.take().inspect(|id| drop(images.remove(id)));
-        card.chosen = chosen;
+        card.choice = choice.clone();
         self.started = None;
         card.starting = false;
-        if let Some(target) = card.chosen.as_ref().map(|p| p.target.clone()) {
-            let (dir, px) = (self.dir.clone(), self.icon_px);
-            self.work(move || {
-                let bitmap = icon(&IconService::new(&dir, 256 * 1024), &target, px);
-                Some(Reply::Chosen(target, bitmap))
-            });
-        }
     }
 
     /// The chooser opens; `note` says why when nobody asked for it.
     pub fn opened(&mut self, note: String, card: &mut PlayerCard, images: &mut Images) {
         self.closed(card, images);
         card.note = note;
+        if echo_platform::quiet::quiet() {
+            card.found = Some(Vec::new());
+            return;
+        }
         self.work(|| {
             let (raw, _) = scan_sources(&ScanOptions::default(), &SOURCES);
             Some(Reply::Apps(core::apps(&raw)))
@@ -138,12 +148,12 @@ impl Players {
             images.remove(id);
         }
         self.asked.clear();
-        let (chosen, icon, starting, nothing) = (card.chosen.take(), card.icon, card.starting, card.nothing);
-        *card = PlayerCard { chosen, icon, starting, nothing, ..PlayerCard::default() };
+        let (choice, starting) = (std::mem::take(&mut card.choice), card.starting);
+        *card = PlayerCard { choice, starting, ..PlayerCard::default() };
     }
 
     pub fn start(&mut self, card: &mut PlayerCard) {
-        let Some(player) = card.chosen.clone() else { return };
+        let PlayerChoice::App(player) = card.choice.clone() else { return };
         self.started = Some(Instant::now());
         card.starting = true;
         let launch = self.launch;
@@ -160,8 +170,8 @@ impl Players {
 
     /// Takes what the threads found. Returns whether the picture changed, and what to say when
     /// the player did not start: the chooser then has to open.
-    pub fn receive(&mut self, card: &mut PlayerCard, images: &mut Images, open: bool) -> (bool, Option<String>) {
-        let (mut changed, mut failed) = (false, None);
+    pub fn receive(&mut self, card: &mut PlayerCard, images: &mut Images, open: bool) -> Receive {
+        let (mut changed, mut failed, mut missing) = (false, None, false);
         let replies: Vec<Reply> = self.replies.1.try_iter().collect();
         for reply in replies {
             changed = true;
@@ -179,23 +189,20 @@ impl Players {
                         }
                     }
                 }
-                Reply::Chosen(target, Some(b)) if card.chosen.as_ref().is_some_and(|p| p.target == target) => {
-                    let id = self.image(&b, images);
-                    card.icon.replace(id).inspect(|old| drop(images.remove(old)));
-                }
-                Reply::Failed(player, why) if card.chosen.as_ref() == Some(&player) => {
+                Reply::Failed(player, why) if matches!(&card.choice, PlayerChoice::App(p) if p == &player) => {
                     self.started = None;
                     card.starting = false;
                     let name = [("name", player.name.as_str())];
+                    missing = why == Fail::Missing;
                     failed = Some(match why {
                         Fail::Missing => tr_args("{name} is no longer on this PC", &name),
                         Fail::Start => tr_args("{name} did not start", &name),
                     });
                 }
-                Reply::Apps(_) | Reply::Chosen(..) | Reply::Failed(..) => {}
+                Reply::Apps(_) | Reply::Failed(..) => {}
             }
         }
-        (changed, failed)
+        Receive { changed, failed, missing }
     }
 
     /// Run on every pass: ends "Opening…", drops a closed chooser and asks for the icons of the
@@ -210,7 +217,7 @@ impl Players {
     ) -> bool {
         let mut changed = false;
         if let Some(since) = self.started {
-            let shown = || card.chosen.as_ref().is_some_and(|p| core::window(p, groups).is_some());
+            let shown = || matches!(&card.choice, PlayerChoice::App(p) if core::window(p, groups).is_some());
             if playing || since.elapsed() >= STARTING || shown() {
                 self.started = None;
                 card.starting = false;
@@ -266,7 +273,7 @@ pub fn sample(card: &mut PlayerCard, images: &mut Images, chosen: bool) {
         card.icons.insert(p.target.clone(), id);
     }
     if chosen {
-        (card.chosen, card.icon) = (Some(found[0].clone()), Some(ImageId(FIRST_IMAGE)));
+        card.choice = PlayerChoice::App(found[0].clone());
     }
     card.apps =
         found.iter().cloned().chain(["Calculator", "Notepad", "Paint", "Photos", "Terminal"].map(player)).collect();
@@ -278,11 +285,11 @@ mod tests {
     use super::*;
     use echo_core::apps::{Identity, Window};
 
-    fn wait(p: &mut Players, card: &mut PlayerCard, images: &mut Images) -> (bool, Option<String>) {
+    fn wait(p: &mut Players, card: &mut PlayerCard, images: &mut Images) -> Receive {
         // The threads answer through a channel: no window loop is needed.
         for _ in 0..500 {
             let got = p.receive(card, images, true);
-            if got.0 {
+            if got.changed {
                 return got;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -295,25 +302,28 @@ mod tests {
         let mut p = Players::new(&dir, 24);
         p.launch = launch;
         let player = Player { name: "Deezer".into(), exe: r"C:\d\Deezer.exe".into(), ..Player::default() };
-        (p, PlayerCard { chosen: Some(player), ..PlayerCard::default() }, Images::new())
+        (p, PlayerCard { choice: PlayerChoice::App(player), ..PlayerCard::default() }, Images::new())
     }
 
     #[test]
     fn a_player_that_is_gone_or_fails_is_told_about() {
-        let cases: [(Launch, &str); 2] = [
-            (|_| Err(Fail::Missing), "Deezer is no longer on this PC"),
-            (|_| Err(Fail::Start), "Deezer did not start"),
+        let cases: [(Launch, &str, bool); 2] = [
+            (|_| Err(Fail::Missing), "Deezer is no longer on this PC", true),
+            (|_| Err(Fail::Start), "Deezer did not start", false),
         ];
-        for (launch, text) in cases {
+        for (launch, text, is_missing) in cases {
             let (mut p, mut card, mut images) = players(launch);
             p.start(&mut card);
             assert!(card.starting && p.next_wake().is_some());
-            assert_eq!(wait(&mut p, &mut card, &mut images).1.as_deref(), Some(text));
+            let got = wait(&mut p, &mut card, &mut images);
+            assert_eq!(got.failed.as_deref(), Some(text));
+            assert_eq!(got.missing, is_missing);
             assert!(!card.starting && p.next_wake().is_none());
             // Another player was chosen meanwhile: the old one's failure is not news.
             p.start(&mut card);
-            card.chosen = None;
-            assert_eq!(wait(&mut p, &mut card, &mut images).1, None);
+            card.choice = PlayerChoice::Unset;
+            let got = wait(&mut p, &mut card, &mut images);
+            assert!(got.failed.is_none() && !got.missing);
         }
     }
 
@@ -338,16 +348,14 @@ mod tests {
         let (mut p, mut card, mut images) = players(|_| Ok(()));
         sample(&mut card, &mut images, true);
         p.start(&mut card);
-        let mut layout = BarLayout::default();
-        core::choose_nothing(&mut layout);
-        p.follow(&layout, &mut card, &mut images);
-        assert!(card.nothing && card.chosen.is_none() && card.icon.is_none());
+        p.follow(&PlayerChoice::Nothing, &mut card);
+        assert_eq!(card.choice, PlayerChoice::Nothing);
         assert!(!card.starting && p.next_wake().is_none());
         // It outlives the chooser, and from here "not chosen yet" is a change too.
         p.closed(&mut card, &mut images);
-        assert!(card.nothing);
-        p.follow(&BarLayout::default(), &mut card, &mut images);
-        assert!(!card.nothing);
+        assert_eq!(card.choice, PlayerChoice::Nothing);
+        p.follow(&PlayerChoice::Unset, &mut card);
+        assert_eq!(card.choice, PlayerChoice::Unset);
     }
 
     #[test]
@@ -356,10 +364,9 @@ mod tests {
         sample(&mut card, &mut images, true);
         card.note = "x".into();
         assert_eq!(picked(&card, PlayerMsg::Pick(1)).unwrap().name, "Deezer");
-        card.icons.remove("Spotify");
         p.tick(&mut card, &mut images, &[], false, false);
-        assert_eq!(card.chosen.as_ref().unwrap().name, "Spotify");
-        assert!(card.icon.is_some() && card.found.is_none() && card.icons.is_empty() && card.note.is_empty());
-        assert_eq!(images.len(), 1, "the button's own icon");
+        assert!(matches!(&card.choice, PlayerChoice::App(c) if c.name == "Spotify"));
+        assert!(card.found.is_none() && card.icons.is_empty() && card.note.is_empty());
+        assert!(images.is_empty(), "bar widget never keeps the chosen player's icon");
     }
 }

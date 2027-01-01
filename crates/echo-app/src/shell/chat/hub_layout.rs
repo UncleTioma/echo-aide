@@ -145,30 +145,21 @@ impl ChatView {
                 white,
             );
             if sky_h >= 164.0 {
-                style::label(
-                    ui,
-                    &self
-                        .hub
-                        .external
-                        .get("today")
-                        .and_then(|c| c.rows.first())
-                        .map(|(name, at)| format!("{at} · {name}"))
-                        .unwrap_or_else(|| {
-                            if timer {
-                                let time = &self.hub.external["timer"].big;
-                                echo_core::i18n::tr_args("Timer: {time} remaining", &[("time", time)])
-                            } else {
-                                echo_core::i18n::trn(
-                                    u64::from(hub::days_to_new_year(date)),
-                                    "{n} day until New Year",
-                                    "{n} days until New Year",
-                                )
-                            }
-                        }),
-                    Rect::new(x + 22.0, top + 78.0, text_w, 22.0),
-                    text(13.0, 400),
-                    white,
-                );
+                let line = self
+                    .hub
+                    .external
+                    .get("today")
+                    .and_then(|c| c.rows.first())
+                    .map(|(name, at)| format!("{at} · {name}"))
+                    .or_else(|| {
+                        timer.then(|| {
+                            let time = &self.hub.external["timer"].big;
+                            echo_core::i18n::tr_args("Timer: {time} remaining", &[("time", time)])
+                        })
+                    });
+                if let Some(line) = line {
+                    style::label(ui, &line, Rect::new(x + 22.0, top + 78.0, text_w, 22.0), text(13.0, 400), white);
+                }
             }
             if columns == 1 {
                 let label =
@@ -291,11 +282,12 @@ impl ChatView {
                 ui.with_id(&card.id, |ui| {
                     let (title, _, _, _, empty) = appearance(&card.id);
                     let id = ui.make_id("open");
-                    let mut spec = echo_ui::Spec::clickable(
-                        echo_ui::Role::Button,
-                        tr(if card.id == "music" { "Open player" } else { title }),
-                        action(&card.id),
-                    );
+                    let accessible = if card.id == "music" && self.hub.music.is_none() {
+                        hub::player_label(&self.hub.player)
+                    } else {
+                        tr(title).into()
+                    };
+                    let mut spec = echo_ui::Spec::clickable(echo_ui::Role::Button, accessible, action(&card.id));
                     spec.draggable = true;
                     if held {
                         spec.cursor = echo_ui::Cursor::Move;
@@ -343,6 +335,20 @@ impl ChatView {
                                 13.0,
                                 700,
                                 p.ink1,
+                            );
+                        } else if card.id == "music" {
+                            let title_text = tr(title).to_uppercase();
+                            let change_w =
+                                (ui.canvas().measure_text(tr("Change"), &text(10.5, 600)).x.ceil() + 14.0).max(46.0);
+                            let title_w = ui.canvas().measure_text(&title_text, &text(11.0, 700)).x;
+                            let avail = r.right() - title_x - 10.0;
+                            let btn_w = if avail >= title_w + change_w + 6.0 { change_w } else { 22.0 };
+                            style::label(
+                                ui,
+                                &title_text,
+                                Rect::new(title_x, r.y + 8.0, (avail - btn_w - 6.0).max(20.0), 20.0),
+                                text(11.0, 700),
+                                p.ink3,
                             );
                         } else if card.id != "map" && (card.id != "today" || r.w < 270.0) {
                             style::label(
@@ -404,7 +410,16 @@ impl ChatView {
                             news_gap =
                                 ((body.h - headline_h - further as f32 * 19.0 - 1.0) / (further + 3) as f32).max(0.0);
                         }
+                        let dl_limit = if self.hub.editing { 2 } else { echo_core::downloads::HUB_ROWS };
+                        let dl_count = self.hub.downloads.files.len().min(dl_limit);
                         let height = match card.id.as_str() {
+                            "downloads" => {
+                                if dl_count > 0 {
+                                    dl_count as f32 * 24.0 - 2.0
+                                } else {
+                                    24.0
+                                }
+                            }
                             "rates" if !value.big.is_empty() => {
                                 if self.hub.editing {
                                     55.0
@@ -460,7 +475,9 @@ impl ChatView {
                         };
                         let inner = centered_body(body, height);
                         ui.clip(inner, 0.0, |ui| {
-                            if card.id == "rates" && !value.big.is_empty() {
+                            if card.id == "downloads" {
+                                paint_downloads(ui, &self.hub.downloads, dl_count, inner, p);
+                            } else if card.id == "rates" && !value.big.is_empty() {
                                 let main = Rect::new(inner.x, inner.y, r.w * 0.5, 55.0);
                                 let measured = ui.canvas().measure_text(&value.big, &text(38.0, 700)).x;
                                 let size = (38.0 * main.w / measured.max(main.w)).min(38.0);
@@ -615,6 +632,61 @@ impl ChatView {
                                         p.ink3,
                                     );
                                 }
+                            } else if card.id == "music" {
+                                let label = hub::player_label(&self.hub.player);
+                                match &self.hub.player {
+                                    hub::PlayerChoice::Unset => {
+                                        style::label(
+                                            ui,
+                                            &label,
+                                            Rect::new(inner.x, inner.y, inner.w, 24.0),
+                                            text(11.0, 400),
+                                            p.ink3,
+                                        );
+                                    }
+                                    choice => {
+                                        let icon = Rect::new(inner.x, inner.y + 2.0, 20.0, 20.0);
+                                        match (choice, self.hub.player_icon) {
+                                            (hub::PlayerChoice::App(_), Some(id)) => ui.image(id, icon),
+                                            (hub::PlayerChoice::Echo, _) => {
+                                                crate::shell::lucide::draw(
+                                                    ui,
+                                                    crate::shell::lucide::Icon::RadioTower,
+                                                    icon,
+                                                    15.0,
+                                                    hex(0xec4899),
+                                                );
+                                            }
+                                            (hub::PlayerChoice::Nothing, _) => {
+                                                crate::shell::lucide::draw(
+                                                    ui,
+                                                    crate::shell::lucide::Icon::Ban,
+                                                    icon,
+                                                    15.0,
+                                                    p.ink3,
+                                                );
+                                            }
+                                            _ => {
+                                                crate::shell::lucide::draw(
+                                                    ui,
+                                                    crate::shell::lucide::Icon::Music,
+                                                    icon,
+                                                    15.0,
+                                                    p.ink3,
+                                                );
+                                            }
+                                        }
+                                        let ink =
+                                            if matches!(choice, hub::PlayerChoice::Nothing) { p.ink3 } else { p.ink1 };
+                                        style::label(
+                                            ui,
+                                            &label,
+                                            Rect::new(icon.right() + 6.0, inner.y, (inner.w - 26.0).max(1.0), 24.0),
+                                            text(11.5, 500),
+                                            ink,
+                                        );
+                                    }
+                                }
                             } else {
                                 style::label(
                                     ui,
@@ -626,6 +698,43 @@ impl ChatView {
                             }
                         });
                     });
+                    if card.id == "music" {
+                        let left_edge = if r.w < 270.0 { r.x + 14.0 } else { r.x + 166.0 };
+                        let title_text = tr(title).to_uppercase();
+                        let change_w =
+                            (ui.canvas().measure_text(tr("Change"), &text(10.5, 600)).x.ceil() + 14.0).max(46.0);
+                        let title_w = ui.canvas().measure_text(&title_text, &text(11.0, 700)).x;
+                        let avail = r.right() - left_edge - 10.0;
+                        let show_text = avail >= title_w + change_w + 6.0;
+                        let btn_w = if show_text { change_w } else { 22.0 };
+                        let change_rect = Rect::new(r.right() - btn_w - 8.0, r.y + 6.0, btn_w, 22.0);
+                        let mut spec =
+                            echo_ui::Spec::clickable(echo_ui::Role::Button, tr("Change player"), Msg::HubChoosePlayer);
+                        spec.tooltip = Some(tr("Change player").into());
+                        let change_id = ui.make_id("hub-music-change");
+                        let change_hit = ui.widget(change_id, change_rect, spec);
+                        ui.fill(
+                            change_rect,
+                            7.0,
+                            if self.hub.player_picker.open {
+                                ui.theme().accent.with_alpha(0.25)
+                            } else {
+                                p.tint(if change_hit.hovered { 0.16 } else { 0.08 })
+                            },
+                        );
+                        if show_text {
+                            style::centered(ui, tr("Change"), change_rect, text(10.5, 600), p.ink1);
+                        } else {
+                            crate::shell::lucide::draw(
+                                ui,
+                                crate::shell::lucide::Icon::Sliders,
+                                change_rect,
+                                12.0,
+                                p.ink1,
+                            );
+                        }
+                        style::focus_ring(ui, &change_hit, 7.0);
+                    }
                     if card.id == "rates" {
                         for y in [r.y, r.bottom()] {
                             art::circle(ui, r.x + r.w * 0.6, y, 9.0, p.surface0);
@@ -726,6 +835,9 @@ impl ChatView {
         );
         if self.hub.editing && self.hub.rates_choosing {
             self.paint_rates_choice(ui, rect);
+        }
+        if self.hub.player_picker.open {
+            self.paint_player_choice(ui, rect);
         }
     }
 }
@@ -847,4 +959,53 @@ fn right(ui: &mut Ui<'_, Msg>, s: &str, r: Rect, style: echo_ui::TextStyle, colo
 // A block occupies its natural height; spare space belongs equally to both edges.
 fn centered_body(body: Rect, height: f32) -> Rect {
     Rect::new(body.x, body.center().y - height / 2.0, body.w, height)
+}
+
+fn paint_downloads(
+    ui: &mut Ui<'_, Msg>,
+    downloads: &echo_core::downloads::DownloadsData,
+    count: usize,
+    inner: Rect,
+    p: Palette,
+) {
+    use echo_core::downloads::{fit_filename, format_size, DownloadsStatus};
+    if count == 0 {
+        let msg = match downloads.status {
+            DownloadsStatus::Loading => tr("Loading…"),
+            DownloadsStatus::Unavailable => tr("Downloads folder unavailable"),
+            DownloadsStatus::Ready => tr("No files in Downloads"),
+        };
+        style::label(ui, msg, Rect::new(inner.x, inner.y, inner.w, 24.0), text(11.0, 400), p.ink3);
+        return;
+    }
+    for (j, file) in downloads.files.iter().take(count).enumerate() {
+        let row_r = Rect::new(inner.x, inner.y + j as f32 * 24.0, inner.w, 22.0);
+        ui.with_id(&("dl", j), |ui| {
+            let hit = style::hit(ui, "open", row_r, &file.name, Msg::HubOpenDownload(j));
+            if hit.hovered || hit.pressed {
+                ui.fill(row_r, 5.0, p.tint(if hit.pressed { 0.16 } else { 0.09 }));
+            }
+            style::focus_ring(ui, &hit, 5.0);
+        });
+        crate::shell::lucide::draw(
+            ui,
+            crate::shell::lucide::file_kind_icon(file.kind),
+            Rect::new(row_r.x + 2.0, row_r.y + 4.0, 14.0, 14.0),
+            13.0,
+            p.ink3,
+        );
+        let size_str = format_size(file.size);
+        let size_w = (ui.canvas().measure_text(&size_str, &text(10.5, 400)).x.ceil() + 4.0).min(56.0);
+        right(
+            ui,
+            &size_str,
+            Rect::new(row_r.right() - size_w - 2.0, row_r.y, size_w, row_r.h),
+            text(10.5, 400),
+            p.ink3,
+        );
+        let name_x = row_r.x + 20.0;
+        let name_w = (row_r.right() - size_w - 8.0 - name_x).max(20.0);
+        let shown = fit_filename(&file.name, name_w, |s| ui.canvas().measure_text(s, &text(11.5, 500)).x);
+        style::label(ui, &shown, Rect::new(name_x, row_r.y, name_w, row_r.h), text(11.5, 500), p.ink1);
+    }
 }

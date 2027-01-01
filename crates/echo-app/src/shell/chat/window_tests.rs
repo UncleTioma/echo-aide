@@ -302,3 +302,70 @@ fn hub_music_messages_leave_the_hub_open_and_hidden_windows_release_layers() {
     assert!(rig.chat.hub_layers.is_none());
     assert_eq!(rig.chat.next_wake(), None);
 }
+
+#[test]
+fn hub_player_first_click_saves_choice_and_missing_app_reopens_chooser() {
+    let mut rig = rig("hub-player");
+    rig.chat.visible = true;
+    rig.chat.view.hub.cards = vec![echo_core::hub::Card { id: "music".into(), size: echo_core::hub::Size::Small }];
+    draw(&mut rig);
+
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Unset);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), None);
+
+    rig.chat.act(Msg::HubPlayerOther);
+    assert!(rig.chat.view.hub.player_picker.other);
+    key(&mut rig, Key::Escape);
+    assert!(rig.chat.view.hub.player_picker.open && !rig.chat.view.hub.player_picker.other && rig.chat.visible);
+    key(&mut rig, Key::Escape);
+    assert!(!rig.chat.view.hub.player_picker.open && rig.chat.visible);
+
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(rig.chat.view.hub.player_picker.open);
+    rig.chat.act(Msg::HubPlayerEcho);
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Echo);
+    let saved = echo_core::settings::parse(&std::fs::read_to_string(rig.dir.join("settings.json")).unwrap()).0;
+    assert_eq!(saved.hub_player, echo_core::hub::PlayerChoice::Echo);
+
+    rig.chat.act(Msg::HubOpen("music"));
+    assert_eq!(rig.chat.take_hub_open(), Some("music"));
+
+    rig.chat.act(Msg::HubChoosePlayer);
+    assert!(rig.chat.view.hub.player_picker.open);
+    rig.chat.act(Msg::HubPlayerNothing);
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Nothing);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), None);
+
+    rig.chat.act(Msg::HubChoosePlayer);
+    assert!(rig.chat.view.hub.player_picker.open);
+    let missing = echo_core::music_player::Player {
+        name: "GonePlayer".into(),
+        target: r"Z:\echo-missing\GonePlayer.lnk".into(),
+        ..Default::default()
+    };
+    rig.chat.view.hub.player_picker.found = Some(vec![missing.clone()]);
+    rig.chat.act(Msg::HubPlayerPick(0));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::App(missing.clone()));
+
+    rig.chat.act(Msg::HubOpen("music"));
+    assert_eq!(rig.chat.take_hub_open(), Some("music-launch"));
+    rig.chat.launch_hub_player();
+    for _ in 0..200 {
+        rig.chat.sync_hub_player();
+        if rig.chat.view.hub.player_picker.open {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    draw(&mut rig);
+    assert!(rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Unset);
+    assert!(rig.chat.view.hub.player_picker.note.contains("GonePlayer"));
+}

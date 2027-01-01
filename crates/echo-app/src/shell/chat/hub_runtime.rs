@@ -2,6 +2,51 @@
 use super::*;
 
 impl Chat {
+    pub(crate) fn open_hub_player_chooser_from_app(&mut self) {
+        self.open_hub_player_chooser(String::new());
+        self.dirty = true;
+    }
+
+    pub(super) fn open_hub_player_chooser(&mut self, note: String) {
+        self.hub_player_worker.open(&mut self.view.hub.player_picker, note, self.view.hub.player_icon);
+    }
+
+    pub(super) fn close_hub_player_chooser(&mut self) {
+        self.hub_player_worker.close(&mut self.view.hub.player_picker, self.view.hub.player_icon);
+    }
+
+    pub(crate) fn launch_hub_player(&mut self) {
+        let echo_core::hub::PlayerChoice::App(player) = self.view.hub.player.clone() else {
+            return;
+        };
+        self.hub_player_worker.launch(player);
+    }
+
+    pub(super) fn sync_hub_player(&mut self) {
+        let active = self.hub_visible();
+        let res = self.hub_player_worker.poll(
+            &mut self.view.hub.player_picker,
+            &self.view.hub.player,
+            &mut self.view.hub.player_icon,
+            Some(&self.dir),
+            self.scale,
+            active,
+        );
+        self.dirty |= res.changed;
+        if let Some(player) = res.missing {
+            let _ = self.save_hub_player(echo_core::hub::PlayerChoice::Unset);
+            self.open_hub_player_chooser(echo_core::i18n::tr_args(
+                "{name} is no longer on this PC",
+                &[("name", player.name.as_str())],
+            ));
+        } else if let Some(player) = res.failed {
+            self.open_hub_player_chooser(echo_core::i18n::tr_args(
+                "{name} did not start",
+                &[("name", player.name.as_str())],
+            ));
+        }
+    }
+
     pub(crate) fn hub_has(&self, id: &str) -> bool {
         self.hub_visible() && self.view.hub.cards.iter().any(|c| c.id == id)
     }
@@ -96,6 +141,10 @@ impl Chat {
                 },
             );
         }
+        if self.hub_has("downloads") && self.view.hub.downloads != data.tools.downloads {
+            self.view.hub.downloads = data.tools.downloads.clone();
+            self.dirty = true;
+        }
         if self.hub_has("recorder") {
             if let Some(time) = data.actions.recorder.text() {
                 values.insert("recorder", Content { big: time, note: data.actions.recorder.name(), rows: Vec::new() });
@@ -139,6 +188,7 @@ impl Chat {
         }
     }
     pub(super) fn prime_hub(&mut self) {
+        self.sync_hub_player();
         if !self.hub_visible() {
             return;
         }
@@ -253,6 +303,7 @@ impl Chat {
             self.view.hub.account_rx = None;
             self.dirty = true;
         }
+        self.sync_hub_player();
         if !self.hub_visible() {
             self.view.hub.due = None;
             self.view.hub.system_due = None;

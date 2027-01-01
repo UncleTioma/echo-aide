@@ -361,6 +361,20 @@ fn notifications_widget_is_in_catalog_and_places_as_icon() {
 }
 
 #[test]
+fn downloads_widget_places_as_icon_even_from_saved_layout() {
+    let password = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
+    let icon_w = widget_width(&password, CONTENT);
+    let saved = r#"{"bar_layout":{"version":5,"entries":[{"id":"downloads","type":"widget","at":0.5,"width":192,"variant":"full"}]}}"#;
+    let layout = import::parse(saved).settings.bar_layout;
+    let dl = entry(&layout, "downloads");
+    assert_eq!(widget_width(dl, CONTENT), icon_w);
+    assert_eq!(widget_width(dl, Content { compact: true, ..CONTENT }), icon_w);
+    let placed = place(&layout, CONTENT, 1000.0);
+    let item = placed.items.iter().find(|p| layout.entries[p.unit.entry].id == "downloads").unwrap();
+    assert_eq!(item.unit.width, icon_w);
+}
+
+#[test]
 fn gallery_plans_a_widget_absent_from_the_layout() {
     let (layout, slots) = bar();
     let held = |pos| Held { id: "gpu", pos, grab: 20.0, width: 40.0, group: false };

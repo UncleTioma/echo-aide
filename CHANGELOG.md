@@ -23,6 +23,10 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Music player: unified the player choice across the bar music widget, the Hub "Now playing" card, and Settings (carrying over any player or "Don't open anything" saved on the bar in 0.52); changes take effect immediately everywhere, all surfaces offer the same choices (installed players, Echo radio / music panel, "Don't open anything", or another app), and the idle bar widget always shows the plain music note.
+- Settings: added a Player row under General → Hub showing the current Hub "Now playing" player choice and letting you pick an installed player, Echo radio / music panel, another app, or "Ask on first click".
+- Hub: the Now playing card remembers your chosen music player (an installed player, Echo radio / music panel, or any installed app), shows its name and icon, offers a Change control, and re-opens the chooser if the saved app is missing.
+- Hub and bar: added an optional Downloads card (available via Customize) and an optional Downloads bar icon with a popup to open files, reveal them in Explorer, or open the Downloads folder.
 - Hub: removed the New Year card (old layouts drop it), kept the greeting summary, added distinct soft card tints and a seamless background in Dark, Light and Midnight, and made Projects a rounded card. Daily Sudoku previews the actual saved game or date-seeded puzzle opened by Play; no streak is shown because solved days are not tracked.
 - Fixed widget replies staying blank until the chat was reopened. Loading widgets and empty replies now show their status.
 
@@ -36,7 +40,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 - Hub card bodies and hourly forecasts now have balanced vertical padding, including short content; page gaps are consistent.
 
-- The default hub now has six small cards: Today, Next 5 days, Rates, This PC, News and Now playing. Corrected countdown plurals, removed the repeated currency pair and aligned the clipboard heading with its note strips.
+- The default hub now has six small cards: Today, Next 5 days, Rates, This PC, News and Now playing. Removed the repeated currency pair and aligned the clipboard heading with its note strips.
 
 - Drag hub cards to reorder them in normal or Customize mode, with spring previews, edge scrolling and Esc to cancel. Keyboard reorder buttons remain available.
 

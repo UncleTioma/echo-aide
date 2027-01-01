@@ -708,24 +708,34 @@ fn names(data: &BarData) -> Vec<String> {
 #[test]
 fn the_player_chooser_offers_what_was_found_and_any_app() {
     let mut data = chooser();
+    const ECHO: &str = "Echo radio / music panel";
     const NOTHING: &str = "Don't open anything";
-    assert_eq!(names(&data), ["Spotify", "Deezer", "YouTube Music", "VLC media player", NOTHING]);
+    assert_eq!(names(&data), ["Spotify", "Deezer", "YouTube Music", "VLC media player", ECHO, NOTHING]);
     let sent = actions(&data, PanelKind::Player);
-    for msg in [PlayerMsg::Pick(0), PlayerMsg::Pick(3), PlayerMsg::Nothing, PlayerMsg::Other, PlayerMsg::Close] {
+    for msg in [
+        PlayerMsg::Pick(0),
+        PlayerMsg::Pick(3),
+        PlayerMsg::Echo,
+        PlayerMsg::Nothing,
+        PlayerMsg::Other,
+        PlayerMsg::Close,
+    ] {
         assert!(sent.contains(&Msg::Player(msg)), "{msg:?}");
     }
     let says = |data: &BarData, line: &str| frame(data, PanelKind::Player).a11y_nodes.iter().any(|n| n.name == line);
     // Nothing found: it says so, and any app can still be taken.
     data.actions.player.found = Some(Vec::new());
     assert!(says(&data, "No music players found on this PC"));
-    assert_eq!(names(&data), [NOTHING]);
-    let checked = |data: &BarData| {
+    assert_eq!(names(&data), [ECHO, NOTHING]);
+    let checked = |data: &BarData, label: &str| {
         let nodes = frame(data, PanelKind::Player).a11y_nodes;
-        nodes.into_iter().any(|n| n.name == NOTHING && n.checked == Some(true))
+        nodes.into_iter().any(|n| n.name == label && n.checked == Some(true))
     };
-    assert!(!checked(&data));
-    data.actions.player.nothing = true;
-    assert!(checked(&data));
+    assert!(!checked(&data, NOTHING));
+    data.actions.player.choice = echo_core::hub::PlayerChoice::Nothing;
+    assert!(checked(&data, NOTHING));
+    data.actions.player.choice = echo_core::hub::PlayerChoice::Echo;
+    assert!(checked(&data, ECHO));
     assert!(actions(&data, PanelKind::Player).contains(&Msg::Player(PlayerMsg::Other)));
     data.actions.player.found = None;
     assert!(says(&data, "Loading…"));
@@ -743,14 +753,18 @@ fn the_player_chooser_works_from_the_keyboard() {
     popups.key(kind, key(Key::Down), None, &mut data);
     popups.key(kind, key(Key::Down), None, &mut data);
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), pick(1));
-    // "Don't open anything" is the last row, with players and without.
+    // Echo radio and "Don't open anything" are the last two rows, with players and without.
     for _ in 0..9 {
         popups.key(kind, key(Key::Down), None, &mut data);
     }
+    let echo = KeyOutcome::Send(Msg::Player(PlayerMsg::Echo));
     let nothing = KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing));
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
+    popups.key(kind, key(Key::Up), None, &mut data);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), echo);
     // Picked while the players were still looked for: the row under it is another one now.
     let (found, apps) = (data.actions.player.found.take().unwrap(), data.actions.player.apps.clone());
+    popups.key(kind, key(Key::Down), None, &mut data);
     popups.key(kind, key(Key::Down), None, &mut data);
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
     data.actions.player.loaded(found, apps);
@@ -776,7 +790,7 @@ fn the_player_chooser_works_from_the_keyboard() {
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
     // Escape goes back first, then closes.
     assert!(popups.escape(kind, &mut data) && !popups.escape(kind, &mut data));
-    assert_eq!(names(&data).len(), 5);
+    assert_eq!(names(&data).len(), 6);
 }
 
 #[test]
@@ -933,4 +947,27 @@ fn clicking_and_dragging_in_popup_field_moves_caret_to_nearest_character() {
 
     data.weather_card.edit = Some(TextBox::from_text("12345"));
     run(&mut data, PanelKind::Weather, |d| d.weather_card.edit.as_ref().unwrap());
+}
+
+#[test]
+fn downloads_popup_offers_open_reveal_folder_and_empty_loading_states() {
+    use echo_core::downloads::{DownloadsData, DownloadsStatus};
+    let mut data = BarData::default();
+    let empty_actions = actions(&data, PanelKind::Downloads);
+    assert!(empty_actions.contains(&Msg::Tool(ToolMsg::Close)));
+    assert!(!empty_actions.contains(&Msg::Tool(ToolMsg::DownloadOpen(0))));
+
+    data.tools.downloads = DownloadsData {
+        status: DownloadsStatus::Ready,
+        folder: Some(r"C:\Users\you\Downloads".into()),
+        ..Default::default()
+    };
+    let empty_ready = actions(&data, PanelKind::Downloads);
+    assert_eq!(empty_ready.iter().filter(|m| **m == Msg::Tool(ToolMsg::DownloadsOpenFolder)).count(), 2);
+
+    crate::shell::bar_tools::sample(&mut data);
+    let offered = actions(&data, PanelKind::Downloads);
+    assert!(offered.contains(&Msg::Tool(ToolMsg::DownloadsOpenFolder)));
+    assert!(offered.contains(&Msg::Tool(ToolMsg::DownloadOpen(0))));
+    assert!(offered.contains(&Msg::Tool(ToolMsg::DownloadReveal(0))));
 }

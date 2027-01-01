@@ -263,7 +263,7 @@ pub(super) fn object(
                 Rect::new(r.x + 14.0, r.y + 70.0, 88.0, 62.0),
                 p.over(0x566793, 0.4),
             );
-            return 172.0;
+            return 166.0;
         }
         "recorder" => {
             ui.fill(Rect::new(r.x + 14.0, r.y + 20.0, 140.0, 112.0), 12.0, p.over(0x387b77, 0.18));
@@ -273,7 +273,7 @@ pub(super) fn object(
                 circle(ui, x, cy, 7.0, hex(0x303648));
                 ui.line(Point::new(x - 14.0, cy), Point::new(x + 14.0, cy), 2.0, hex(0x303648));
             }
-            return 172.0;
+            return 166.0;
         }
         "clipboard" => {
             ui.fill(Rect::new(r.x + 12.0, r.y + 16.0, r.w - 24.0, r.h - 32.0), 9.0, p.surface0);
@@ -304,7 +304,20 @@ pub(super) fn object(
                     accent,
                 );
             }
-            return 172.0;
+            return 166.0;
+        }
+        "downloads" => {
+            ui.fill(Rect::new(r.x + 25.0, r.y + 22.0, 56.0, 58.0), 5.0, p.over(0x7d96bd, 0.24));
+            ui.fill(Rect::new(r.x + 19.0, r.y + 30.0, 58.0, 62.0), 5.0, p.over(0x9fb4d4, 0.34));
+            let ax = r.x + 48.0;
+            ui.line(Point::new(ax, r.y + 40.0), Point::new(ax, r.y + 55.0), 2.0, accent);
+            ui.line(Point::new(ax - 5.5, r.y + 50.0), Point::new(ax, r.y + 55.5), 2.0, accent);
+            ui.line(Point::new(ax + 5.5, r.y + 50.0), Point::new(ax, r.y + 55.5), 2.0, accent);
+            let tray = Rect::new(r.x + 14.0, r.y + 68.0, 68.0, 42.0);
+            ui.fill(tray, 8.0, p.over(0x4b6387, 0.45));
+            ui.fill(Rect::new(r.x + 35.0, r.y + 68.0, 26.0, 8.0), 4.0, p.over(0x9fb4d4, 0.34));
+            ui.stroke(tray, 8.0, 1.0, p.tint(0.14));
+            return 102.0;
         }
         _ => {}
     }
@@ -371,6 +384,7 @@ pub(super) fn card_background(ui: &mut Ui<'_, Msg>, id: &str, r: Rect) {
         "limits" => ((0x3b303c, 0x2e2b38), (0xf3e1e9, 0xeee6f1), (0x352e4b, 0x242b45)),
         "music" => ((0x34394b, 0x2c2e3d), (0xe5e5f2, 0xedeaf4), (0x293856, 0x202c46)),
         "clipboard" => ((0x373039, 0x2d2b31), (0xf0e6e2, 0xf2edef), (0x303148, 0x212a40)),
+        "downloads" => ((0x2b3544, 0x252a36), (0xdfe9f5, 0xe9eef6), (0x1f324d, 0x1b2840)),
         "map" => ((0x2e393b, 0x2a2f33), (0xe1ede5, 0xe9eeed), (0x203947, 0x1b2c3e)),
         _ => ((0x2d3244, 0x272a37), (0xe0e9f3, 0xe9edf5), (0x243652, 0x1c2941)),
     };

@@ -225,4 +225,21 @@ mod hub_data_tests {
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn hub_cached_ignores_unversioned_052_weather_entry() {
+        let dir = folder("legacy-weather");
+        let s = Settings { default_city: "Fixture".into(), ..Settings::default() };
+        let lang = if i18n::language() == i18n::Language::Uk { "uk" } else { "en" };
+        let legacy_key = format!(
+            "weather-{:016x}",
+            echo_platform::icons::cache::hash(&format!("Fixture|{}|{lang}", s.weather_units))
+        );
+        seed(
+            &dir,
+            &legacy_key,
+            json!({"city":"Fixture","country":"X","date":"2026-12-30","day_label":"Wed","temp":7.0,"temp_min":1.0,"temp_max":8.0,"condition":"Clear","weather_code":0,"icon_id":"sun","wind_speed":3.0,"humidity":60,"is_day":true}),
+        );
+        assert!(hub_cached(&dir, &s, "weather").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

@@ -26,6 +26,7 @@ pub mod claude_status;
 pub mod clip;
 pub mod commands;
 pub mod download;
+pub mod downloads;
 pub mod editor;
 pub mod feature_marks;
 pub mod file_index;

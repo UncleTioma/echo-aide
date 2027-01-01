@@ -4,8 +4,9 @@
 use std::path::Path;
 
 use echo_core::bar_menu::MenuOf;
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr_args;
-use echo_core::music_player::{choose, choose_nothing, set_hides_idle};
+use echo_core::music_player::set_hides_idle;
 use echo_ui::{Input, Rect, Session, Theme};
 
 use super::canvas::PainterCanvas;
@@ -22,6 +23,7 @@ const LAYOUT: &str = r#"{"bar_layout":{"version":5,"main_screen":0,"entries":[
 enum Show {
     NoChoice,
     Chosen,
+    Echo,
     Opening,
     Playing,
     Hidden,
@@ -40,8 +42,8 @@ pub fn panel(view: &str, data: &mut BarData) -> Option<PanelKind> {
     sample(card, &mut data.images, show != "-first");
     match show {
         "" | "-first" => {}
-        "-none" => (card.found, card.chosen) = (Some(Vec::new()), None),
-        "-nothing" => (card.chosen, card.nothing) = (None, true),
+        "-none" => (card.found, card.choice) = (Some(Vec::new()), PlayerChoice::Unset),
+        "-nothing" => card.choice = PlayerChoice::Nothing,
         "-gone" => {
             card.note = tr_args("{name} is no longer on this PC", &[("name", "Spotify")]);
             card.found.iter_mut().for_each(|f| drop(f.remove(0)));
@@ -59,15 +61,13 @@ fn fill(data: &mut BarData, show: Show) {
         super::actions_view::sample(data);
     }
     let card = &mut data.actions.player;
-    sample(card, &mut data.images, !matches!(show, Show::NoChoice | Show::Nothing));
-    card.nothing = show == Show::Nothing;
+    sample(card, &mut data.images, matches!(show, Show::Chosen | Show::Opening | Show::Playing));
+    if show == Show::Echo {
+        card.choice = PlayerChoice::Echo;
+    } else if show == Show::Nothing {
+        card.choice = PlayerChoice::Nothing;
+    }
     card.starting = show == Show::Opening;
-    if let Some(p) = &card.chosen {
-        choose(&mut data.layout, p);
-    }
-    if card.nothing {
-        choose_nothing(&mut data.layout);
-    }
     set_hides_idle(&mut data.layout, show == Show::Hidden);
 }
 
@@ -139,6 +139,7 @@ mod tests {
             let cases = [
                 (Show::NoChoice, "Choose a music player", Msg::Open(PanelKind::Player)),
                 (Show::Chosen, "Open Spotify", Msg::Player(PlayerMsg::Open)),
+                (Show::Echo, "Open Echo radio", Msg::Open(PanelKind::Music)),
                 (Show::Opening, "Opening Spotify…", Msg::Player(PlayerMsg::Open)),
             ];
             for (show, name, action) in cases {
@@ -148,6 +149,15 @@ mod tests {
                 assert_eq!((got.as_str(), tip.as_deref(), sent), (name, Some(name), Some(action)));
             }
         }
+        // Chosen player shows the plain music note on the bar, never the player's own icon.
+        fill(&mut data, Show::Chosen);
+        let bounds = Rect::new(0.0, 0.0, 900.0, 64.0);
+        let mut canvas = RecordingCanvas::new();
+        Session::new().paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+            view::bar(ui, &data, false, 0.0, 0.0);
+        });
+        assert!(!canvas.ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Image { .. })));
+
         fill(&mut data, Show::Playing);
         assert_eq!(widget(&data, false).unwrap().0.w, 273.0);
     }

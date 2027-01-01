@@ -9,17 +9,21 @@ use super::{
 use echo_core::{
     bar_projects::{self as card, FlowButton, ProjectsCard},
     bar_tools::{Calculator, IpCalculator, RadioChip, RecycleState},
+    downloads::{DownloadFile, DownloadsData, DownloadsStatus, FileKind, MAX_RECENT},
     i18n::tr,
     projects::{launcher::ProjectLauncher, IdeFound},
     textbox::TextBox,
     widgets::{Effect, NewsData, ProjectRow, Update, WorkflowConfirmPrompt},
     workflows::WorkflowService,
 };
-use echo_ui::{Rect, Role, Spec, TextAlign, TextOpts, TextStyle, Ui};
+use echo_ui::{Rect, Role, ScrollModel, Spec, TextAlign, TextOpts, TextStyle, Ui};
 use std::{
-    path::Path,
-    sync::mpsc,
-    time::{Duration, Instant},
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +56,9 @@ pub enum ToolMsg {
     RootRemove(usize),
     FlowRun(usize),
     FlowConfirm(bool),
+    DownloadOpen(usize),
+    DownloadReveal(usize),
+    DownloadsOpenFolder,
 }
 
 #[derive(Default)]
@@ -69,6 +76,8 @@ pub struct ToolsData {
     pub flow_confirm: Option<WorkflowConfirmPrompt>,
     pub news: Option<NewsData>,
     pub copied: bool,
+    pub downloads: DownloadsData,
+    pub downloads_scroll: ScrollModel,
 }
 #[derive(Default)]
 pub struct Tools {
@@ -83,6 +92,11 @@ pub struct Tools {
     copied_until: Option<Instant>,
     flow_alias: Option<String>,
     notices: Vec<Notice>,
+    downloads_rx: Option<mpsc::Receiver<echo_platform::downloads::ReadOutcome>>,
+    downloads_watch: Option<echo_platform::dirwatch::DirWatch>,
+    downloads_watch_dir: Option<PathBuf>,
+    downloads_dirty: Arc<AtomicBool>,
+    downloads_loaded_once: bool,
 }
 impl Tools {
     pub fn take_notices(&mut self) -> Vec<Notice> {
@@ -300,8 +314,96 @@ impl Tools {
                 data.tools.flow_confirm = None;
                 self.runner(dir).perform("bar-flow", Effect::ConfirmWorkflow(approved));
             }
+            ToolMsg::DownloadOpen(index) => {
+                if let Some(path) = data.tools.downloads.files.get(index).map(|f| f.path.clone()) {
+                    let _ = std::thread::Builder::new().name("echo-downloads-open".into()).spawn(move || {
+                        let _ = echo_platform::downloads::open_file(&path);
+                    });
+                }
+            }
+            ToolMsg::DownloadReveal(index) => {
+                if let Some(path) = data.tools.downloads.files.get(index).map(|f| f.path.clone()) {
+                    let _ = std::thread::Builder::new().name("echo-downloads-reveal".into()).spawn(move || {
+                        let _ = echo_platform::downloads::reveal_file(&path);
+                    });
+                }
+            }
+            ToolMsg::DownloadsOpenFolder => {
+                if let Some(folder) = data.tools.downloads.folder.as_ref().map(PathBuf::from) {
+                    let _ = std::thread::Builder::new().name("echo-downloads-folder".into()).spawn(move || {
+                        let _ = echo_platform::downloads::open_folder(&folder);
+                    });
+                }
+            }
             _ => {}
         }
+    }
+    pub fn sync_downloads(&mut self, data: &mut BarData, active: bool, force: bool) -> bool {
+        if !active {
+            self.downloads_watch = None;
+            self.downloads_watch_dir = None;
+            self.downloads_rx = None;
+            return false;
+        }
+        let mut changed = false;
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+        if force && data.tools.downloads.now_ms != now_ms {
+            data.tools.downloads.now_ms = now_ms;
+            changed = true;
+        }
+        if let Some(rx) = &self.downloads_rx {
+            match rx.try_recv() {
+                Ok(echo_platform::downloads::ReadOutcome::Ready { folder, files }) => {
+                    self.downloads_rx = None;
+                    self.downloads_loaded_once = true;
+                    data.tools.downloads = DownloadsData {
+                        status: DownloadsStatus::Ready,
+                        folder: Some(folder.to_string_lossy().into_owned()),
+                        files,
+                        now_ms,
+                    };
+                    if self.downloads_watch_dir.as_ref() != Some(&folder) {
+                        let dirty = self.downloads_dirty.clone();
+                        self.downloads_watch =
+                            echo_platform::dirwatch::watch(&folder, Duration::from_millis(350), move || {
+                                dirty.store(true, Ordering::SeqCst);
+                                echo_platform::uiloop::post(echo_platform::uiloop::Event::WorkerReady);
+                            })
+                            .ok();
+                        self.downloads_watch_dir = self.downloads_watch.as_ref().map(|_| folder);
+                    }
+                    changed = true;
+                }
+                Ok(echo_platform::downloads::ReadOutcome::Unavailable) => {
+                    self.downloads_rx = None;
+                    self.downloads_loaded_once = true;
+                    self.downloads_watch = None;
+                    self.downloads_watch_dir = None;
+                    if data.tools.downloads.status != DownloadsStatus::Unavailable {
+                        data.tools.downloads =
+                            DownloadsData { status: DownloadsStatus::Unavailable, now_ms, ..Default::default() };
+                        changed = true;
+                    }
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.downloads_rx = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        let dirty = self.downloads_dirty.swap(false, Ordering::SeqCst);
+        if (force || !self.downloads_loaded_once || dirty) && self.downloads_rx.is_none() {
+            let (tx, rx) = mpsc::channel();
+            let spawned = std::thread::Builder::new().name("echo-downloads-list".into()).spawn(move || {
+                let outcome = echo_platform::downloads::list_downloads(MAX_RECENT);
+                let _ = tx.send(outcome);
+                echo_platform::uiloop::post(echo_platform::uiloop::Event::WorkerReady);
+            });
+            if spawned.is_ok() {
+                self.downloads_rx = Some(rx);
+            }
+        }
+        changed
     }
     pub fn quick_updated(&mut self) {
         self.status_stale = true;
@@ -493,21 +595,26 @@ fn hit(ui: &mut Ui<Msg>, r: Rect, name: &str, tip: &str, action: Option<Msg>, ch
     });
 }
 /// The old `.bar-tool-chip`: 36x36, accent behind the icon on hover.
-fn tool_chip(ui: &mut Ui<Msg>, r: Rect, name: &str, action: Msg, icon: Icon) {
+fn icon_chip(ui: &mut Ui<Msg>, r: Rect, key: &str, (name, tip): (&str, &str), action: Msg, icon: Icon, open: bool) {
     let t = ui.theme();
-    let id = ui.make_id(name);
+    let id = ui.make_id(key);
     let mut spec = Spec::clickable(Role::Button, name, action);
-    spec.tooltip = Some(name.into());
+    spec.tooltip = Some(tip.into());
     let resp = ui.widget(id, r, spec);
-    let hot = resp.hovered || resp.pressed;
+    let hot = resp.hovered || resp.pressed || open;
     let chip = Rect::new(r.x + (r.w - 36.0) / 2.0, r.y + (r.h - 36.0) / 2.0, 36.0, 36.0);
-    if hot {
+    if resp.pressed {
+        ui.fill(chip, 10.0, t.surface_pressed);
+    } else if hot {
         ui.fill(chip, 10.0, t.accent_bg);
     }
     if resp.focus_visible {
         ui.stroke(chip, 10.0, 2.0, t.icon);
     }
-    lucide::draw(ui, icon, r, 18.0, if hot { t.text } else { t.icon });
+    lucide::draw(ui, icon, chip, 18.0, if hot { t.text } else { t.icon });
+}
+fn tool_chip(ui: &mut Ui<Msg>, r: Rect, name: &str, action: Msg, icon: Icon) {
+    icon_chip(ui, r, name, (name, name), action, icon, false);
 }
 fn label(ui: &mut Ui<Msg>, value: &str, r: Rect, size: f32) {
     ui.draw_text(
@@ -536,6 +643,7 @@ pub fn draw(ui: &mut Ui<Msg>, data: &BarData, id: &str, variant: &str, r: Rect, 
             tool_chip(ui, r, tr(name), Msg::Open(panel), icon);
         }
         "news" => news_chip(ui, data, r, compact),
+        "downloads" => downloads_chip(ui, data, r),
         "recycle_bin" => {
             if !compact && variant != "icon" {
                 let card = Rect::new(r.x, r.y + (r.h - 30.0) / 2.0, r.w, 30.0);
@@ -737,6 +845,14 @@ fn news_chip(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     }
 }
 
+fn downloads_chip(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let label = tr("Downloads");
+    let tip =
+        data.tools.downloads.files.first().map(|f| format!("{label} · {}", f.name)).unwrap_or_else(|| label.into());
+    let open = data.actions.open == Some(PanelKind::Downloads);
+    icon_chip(ui, r, "downloads", (label, &tip), Msg::Open(PanelKind::Downloads), Icon::Download, open);
+}
+
 fn trash(ui: &mut Ui<Msg>, r: Rect, full: bool, color: echo_ui::Color) {
     let at = Rect::new(r.center().x - 8.0, r.center().y - 7.0, 16.0, 15.0);
     ui.stroke(Rect::new(at.x + 2.0, at.y + 3.0, 12.0, 13.0), 2.0, 1.5, color);
@@ -752,6 +868,26 @@ fn trash(ui: &mut Ui<Msg>, r: Rect, full: bool, color: echo_ui::Color) {
 pub fn sample(data: &mut BarData) {
     data.quick = super::quick_view::sample();
     data.tools.recycle = RecycleState { items: 12, bytes: 14680064, available: true };
+    let now_ms = 1_766_750_400_000_i64;
+    let dl_file = |name: &str, mins_ago: i64, size: u64, kind: FileKind| DownloadFile {
+        name: name.into(),
+        path: format!(r"C:\Users\you\Downloads\{name}"),
+        size,
+        modified_ms: now_ms - mins_ago * 60_000,
+        kind,
+    };
+    data.tools.downloads = DownloadsData {
+        status: DownloadsStatus::Ready,
+        folder: Some(r"C:\Users\you\Downloads".into()),
+        now_ms,
+        files: vec![
+            dl_file("quarterly-report-2026-final.pdf", 4, 2_450_000, FileKind::Document),
+            dl_file("budget-overview.xlsx", 28, 384_000, FileKind::Spreadsheet),
+            dl_file("mountain-sunrise.png", 95, 4_120_000, FileKind::Image),
+            dl_file("release-notes-draft.docx", 180, 92_400, FileKind::Document),
+            dl_file("toolkit-archive.zip", 1_440, 18_700_000, FileKind::Archive),
+        ],
+    };
     data.tools.news = Some(NewsData {
         articles: vec![echo_core::widgets::NewsArticle {
             title: "Library robot returns every overdue book, its own included".into(),
@@ -802,6 +938,7 @@ pub fn render(path: &Path, theme: &echo_ui::Theme, scale: f32) -> Result<(), Str
     use echo_ui::{Input, Session};
     let ids = [
         "news",
+        "downloads",
         "recycle_bin",
         "windows_theme",
         "projects",
@@ -876,6 +1013,7 @@ mod tests {
         use echo_ui::{Input, RecordingCanvas, Session, Theme};
         for id in [
             "news",
+            "downloads",
             "recycle_bin",
             "windows_theme",
             "projects",
@@ -1094,6 +1232,28 @@ mod tests {
             assert!(title.2.ellipsis);
             assert!(title.0.w <= 192.0);
             assert!((title.0.x - emoji.0.right() - 4.0).abs() < 0.01);
+        }
+    }
+    #[test]
+    fn downloads_chip_is_icon_only_and_keeps_tooltip_and_popup_action() {
+        use echo_ui::{DrawOp, Input, RecordingCanvas, Session, Theme};
+        let mut data = BarData::default();
+        sample(&mut data);
+        for (r, compact, vertical) in [
+            (Rect::new(0.0, 0.0, 36.0, 44.0), false, false),
+            (Rect::new(0.0, 0.0, 280.0, 44.0), false, false),
+            (Rect::new(0.0, 0.0, 36.0, 44.0), true, false),
+            (Rect::new(0.0, 0.0, 48.0, 36.0), true, true),
+        ] {
+            let mut session = Session::<Msg>::new();
+            let mut canvas = RecordingCanvas::new();
+            session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], r, |ui| {
+                assert!(draw(ui, &data, "downloads", "", r, compact, vertical));
+            });
+            assert!(!canvas.ops.iter().any(|op| matches!(op, DrawOp::Text { .. })));
+            let hit = &session.frame().hits[0];
+            assert_eq!(hit.action, Some(Msg::Open(PanelKind::Downloads)));
+            assert_eq!(hit.tooltip.as_deref(), Some("Downloads · quarterly-report-2026-final.pdf"));
         }
     }
 }

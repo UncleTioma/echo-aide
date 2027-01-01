@@ -260,6 +260,7 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::Card => "Clipboard history",
         PanelKind::Update => "Echo update",
         PanelKind::Notifications => "Notifications",
+        PanelKind::Downloads => "Downloads",
         _ => "Panel",
     })
 }
@@ -346,6 +347,7 @@ fn panel_frame(frame: &mut Frame<Msg>, data: &BarData, kind: PanelKind) {
             frame.a11y_nodes.push(node(NOTE, Role::Text, text, rect));
         }
         PanelKind::Notifications => list(&mut frame.a11y_nodes, tr("Notifications")),
+        PanelKind::Downloads => list(&mut frame.a11y_nodes, tr("Downloads")),
         _ => {}
     }
     finish(frame);

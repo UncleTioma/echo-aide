@@ -42,6 +42,7 @@ pub const WIDGETS: &[Widget] = widgets![
     "pinned" 2 "Apps" '\u{E71D}' "Pinned apps: right-click, search, or drop a shortcut to pin; drag outside the bar to unpin",
     "filesearch" 2 "Search" '\u{E721}' "Apps, files, commands and settings",
     "projects" 2 "Projects" '\u{E8B7}' "Work projects",
+    "downloads" 2 "Downloads" '\u{E896}' "Recent files in your Downloads folder",
     "terminal" 2 "Terminal" '\u{E756}' "Command line",
     "recycle_bin" 2 "Recycle Bin" '\u{E74D}' "Recycle Bin contents and one-click open",
     "quick_panel" 3 "Echo Quick Settings" '\u{E9E9}' "Custom panel: network, sound, theme",

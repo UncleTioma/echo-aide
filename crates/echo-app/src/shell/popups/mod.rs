@@ -2,6 +2,7 @@
 
 mod battery;
 pub mod calendar;
+pub mod downloads;
 mod ipcalc;
 mod music;
 mod network;
@@ -22,6 +23,7 @@ use std::time::{Duration, Instant};
 
 pub use battery::battery_panel;
 pub use calendar::{calendar_panel, calendar_panel_mut, CalendarMsg, CalendarState};
+pub use downloads::{downloads_panel, downloads_panel_mut};
 use echo_core::{
     bar_actions::{seek_step, MediaCommand},
     i18n::tr,
@@ -58,6 +60,7 @@ pub fn is_popup(kind: PanelKind) -> bool {
             | PanelKind::Calculator
             | PanelKind::IpCalc
             | PanelKind::Projects
+            | PanelKind::Downloads
             | PanelKind::Recorder
             | PanelKind::Weather
             | PanelKind::Music
@@ -85,6 +88,7 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
             let l = data.tools.card.layout(data.tools.projects.len(), data.tools.projects_error.is_some());
             Some((echo_core::bar_projects::WIDTH as i32, l.height.ceil() as i32))
         }
+        PanelKind::Downloads => Some(downloads::size(data)),
         PanelKind::Calendar => Some(calendar::size(&data.calendar)),
         PanelKind::Timer => Some(timer::size(data)),
         PanelKind::Password => Some(password::size(data)),
@@ -166,6 +170,7 @@ impl Popups {
             }
             PanelKind::Calendar => data.calendar.open(data.system.date),
             PanelKind::Timer => data.timer_custom = TextBox::new(),
+            PanelKind::Downloads => data.tools.downloads_scroll.scroll_to(0.0),
             PanelKind::Password => {
                 data.password.reopen();
                 self.copied_until = None;

@@ -20,6 +20,8 @@ pub mod credentials;
 #[cfg(windows)]
 pub mod dirwatch;
 #[cfg(windows)]
+pub mod downloads;
+#[cfg(windows)]
 pub mod drop_target;
 #[cfg(windows)]
 pub mod exec;

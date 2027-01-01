@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 mod reorder;
 pub use reorder::Reorder;
 
-pub const CATALOGUE: [&str; 15] = [
+pub const CATALOGUE: [&str; 16] = [
     "weather",
     "today",
     "timer",
@@ -20,6 +20,7 @@ pub const CATALOGUE: [&str; 15] = [
     "recorder",
     "map",
     "speedtest",
+    "downloads",
 ];
 pub const TOOLS: [&str; 6] = ["filesearch", "calculator", "map", "ipcalc", "password", "sudoku"];
 
@@ -61,13 +62,6 @@ pub fn local_date(seconds: i64) -> (crate::ics::Date, u32, u32) {
         seconds.rem_euclid(86400) as u32 / 3600,
         seconds.rem_euclid(3600) as u32 / 60,
     )
-}
-pub fn days_to_new_year(date: crate::ics::Date) -> u32 {
-    let mut days = u32::from(crate::calendar::days_in_month(date.year, date.month).saturating_sub(date.day)) + 1;
-    for month in date.month + 1..=12 {
-        days += u32::from(crate::calendar::days_in_month(date.year, month));
-    }
-    days
 }
 
 /// Entries have already passed the clipboard service's privacy and retention rules.
@@ -402,6 +396,8 @@ mod tests {
         edit(&mut c, Edit::Add("music".into()));
         edit(&mut c, Edit::Add("music".into()));
         assert_eq!(c.len(), defaults().len());
+        edit(&mut c, Edit::Add("downloads".into()));
+        assert_eq!(c.last().map(|c| c.id.as_str()), Some("downloads"));
         let json = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Vec<Card>>(&json).unwrap(), c);
         while !c.is_empty() {
@@ -438,8 +434,6 @@ mod tests {
     fn local_dates_and_only_remaining_hours_of_the_day() {
         let (date, hour, minute) = local_date(0);
         assert_eq!((date, hour, minute), (crate::ics::Date::new(1970, 1, 1), 0, 0));
-        assert_eq!(days_to_new_year(crate::ics::Date::new(2028, 1, 1)), 366);
-        assert_eq!(days_to_new_year(crate::ics::Date::new(2026, 12, 31)), 1);
         let hours = ["2026-12-26T11:00", "2026-12-26T12:00", "2026-12-27T01:00"].map(|time| Hour {
             time: time.into(),
             temp: 7.0,
@@ -486,6 +480,7 @@ mod tests {
         assert!(warnings.is_empty());
         assert_eq!(settings.hub_cards_8a.len(), 1);
         assert_eq!(settings.hub_cards_8a[0].size, Size::Large);
+        assert!(!settings.hub_cards_8a.iter().any(|c| c.id == "downloads"));
         assert_eq!(crate::settings::parse(&crate::settings::to_json(&settings)).0, settings);
         assert!(crate::settings::parse(r#"{"hub_cards_8a":[]}"#).0.hub_cards_8a.is_empty());
         assert_eq!(crate::settings::parse(r#"{"hub_cards_8a":[false]}"#).0.hub_cards_8a, defaults());
@@ -625,6 +620,69 @@ pub fn limits_rows(quotas: &[crate::quota_view::Quota; 3]) -> Vec<(String, Strin
         .collect()
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlayerChoice {
+    #[default]
+    Unset,
+    Echo,
+    Nothing,
+    App(crate::music_player::Player),
+}
+
+impl PlayerChoice {
+    pub fn normalize(&mut self) {
+        if let Self::App(player) = self {
+            player.name = player.name.trim().to_owned();
+            player.target = player.target.trim().to_owned();
+            player.exe = player.exe.trim().to_owned();
+            player.aumid = player.aumid.trim().to_owned();
+            if player.name.is_empty() || player.target.is_empty() {
+                *self = Self::Unset;
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayerClick {
+    Choose,
+    OpenEchoPanel,
+    Nothing,
+    ShowWindow(crate::apps::WindowId),
+    LaunchApp,
+}
+
+pub fn click_player(choice: &PlayerChoice, groups: &[crate::apps::AppGroup]) -> PlayerClick {
+    match choice {
+        PlayerChoice::Unset => PlayerClick::Choose,
+        PlayerChoice::Echo => PlayerClick::OpenEchoPanel,
+        PlayerChoice::Nothing => PlayerClick::Nothing,
+        PlayerChoice::App(player) => match crate::music_player::window(player, groups) {
+            Some(id) => PlayerClick::ShowWindow(id),
+            None => PlayerClick::LaunchApp,
+        },
+    }
+}
+
+pub fn player_label(choice: &PlayerChoice) -> String {
+    match choice {
+        PlayerChoice::Unset => crate::i18n::tr("Open player").into(),
+        PlayerChoice::Echo => crate::i18n::tr_args("Open {name}", &[("name", crate::i18n::tr("Echo radio"))]),
+        PlayerChoice::Nothing => crate::i18n::tr("Don't open anything").into(),
+        PlayerChoice::App(player) => crate::i18n::tr_args("Open {name}", &[("name", player.name.as_str())]),
+    }
+}
+
+pub fn player_choice_name(choice: &PlayerChoice) -> String {
+    match choice {
+        PlayerChoice::Unset => crate::i18n::tr("Ask on first click").into(),
+        PlayerChoice::Echo => crate::i18n::tr("Echo radio / music panel").into(),
+        PlayerChoice::Nothing => crate::i18n::tr("Don't open anything").into(),
+        PlayerChoice::App(player) => player.name.clone(),
+    }
+}
+
 #[cfg(test)]
 mod limits_tests {
     use super::*;
@@ -655,5 +713,89 @@ mod limits_tests {
         };
         let restored = crate::settings::parse(&crate::settings::to_json(&s)).0;
         assert_eq!(restored.map_location, s.map_location);
+    }
+    #[test]
+    fn hub_player_choice_persists_normalizes_and_decides_clicks() {
+        use crate::apps::{AppGroup, Identity, Window};
+        use crate::music_player::{self, Player};
+
+        assert_eq!(crate::settings::Settings::default().hub_player, PlayerChoice::Unset);
+        let (parsed, warnings) = crate::settings::parse("{}");
+        assert!(warnings.is_empty());
+        assert_eq!(parsed.hub_player, PlayerChoice::Unset);
+        assert_eq!(player_label(&parsed.hub_player), "Open player");
+        assert_eq!(player_choice_name(&parsed.hub_player), "Ask on first click");
+        assert_eq!(click_player(&parsed.hub_player, &[]), PlayerClick::Choose);
+
+        let echo = crate::settings::Settings { hub_player: PlayerChoice::Echo, ..Default::default() };
+        let restored_echo = crate::settings::parse(&crate::settings::to_json(&echo)).0;
+        assert_eq!(restored_echo.hub_player, PlayerChoice::Echo);
+        assert_eq!(player_label(&PlayerChoice::Echo), "Open Echo radio");
+        assert_eq!(player_choice_name(&PlayerChoice::Echo), "Echo radio / music panel");
+        assert_eq!(click_player(&PlayerChoice::Echo, &[]), PlayerClick::OpenEchoPanel);
+
+        let nothing = crate::settings::Settings { hub_player: PlayerChoice::Nothing, ..Default::default() };
+        let restored_nothing = crate::settings::parse(&crate::settings::to_json(&nothing)).0;
+        assert_eq!(restored_nothing.hub_player, PlayerChoice::Nothing);
+        assert_eq!(player_label(&PlayerChoice::Nothing), "Don't open anything");
+        assert_eq!(player_choice_name(&PlayerChoice::Nothing), "Don't open anything");
+        assert_eq!(click_player(&PlayerChoice::Nothing, &[]), PlayerClick::Nothing);
+
+        let player = Player {
+            name: "Spotify".into(),
+            target: r"C:\SM\Spotify.lnk".into(),
+            exe: r"C:\Apps\Spotify\Spotify.exe".into(),
+            aumid: "Spotify.Shortcut".into(),
+        };
+        let with_app =
+            crate::settings::Settings { hub_player: PlayerChoice::App(player.clone()), ..Default::default() };
+        let restored_app = crate::settings::parse(&crate::settings::to_json(&with_app)).0;
+        assert_eq!(restored_app.hub_player, PlayerChoice::App(player.clone()));
+        assert_eq!(player_label(&restored_app.hub_player), "Open Spotify");
+        assert_eq!(player_choice_name(&restored_app.hub_player), "Spotify");
+        assert_eq!(click_player(&restored_app.hub_player, &[]), PlayerClick::LaunchApp);
+
+        let id = Identity { exe_path: player.exe.clone(), aumid: String::new(), ..Identity::default() };
+        let group = AppGroup {
+            identity: id.clone(),
+            windows: vec![Window { id: 42, identity: id, ..Window::default() }],
+            ..AppGroup::default()
+        };
+        assert_eq!(click_player(&restored_app.hub_player, &[group]), PlayerClick::ShowWindow(42));
+
+        let invalid = crate::settings::parse(r#"{"hub_player":{"kind":"app","name":" ","target":""}}"#).0;
+        assert_eq!(invalid.hub_player, PlayerChoice::Unset);
+        let (bad, bad_warnings) = crate::settings::parse(r#"{"hub_player":123}"#);
+        assert!(!bad_warnings.is_empty());
+        assert_eq!(bad.hub_player, PlayerChoice::Unset);
+
+        let scan = crate::catalog::RawScan {
+            shortcuts: [
+                ("Spotify", r"C:\a\spotify.exe"),
+                ("Apple Music", r"C:\a\am.exe"),
+                ("YouTube Music app", r"C:\a\ytm.exe"),
+                ("foobar2000", r"C:\a\fb.exe"),
+                ("AIMP", r"C:\a\aimp.exe"),
+                ("VLC", r"C:\a\vlc.exe"),
+                ("Windows Media Player", r"C:\a\wmp.exe"),
+                ("winamp", r"C:\a\winamp.exe"),
+                ("MusicBee", r"C:\a\mb.exe"),
+                ("Deezer", r"C:\a\deezer.exe"),
+                ("TIDAL", r"C:\a\tidal.exe"),
+                ("Notepad", r"C:\a\notepad.exe"),
+            ]
+            .into_iter()
+            .map(|(n, t)| crate::catalog::ShortcutRaw {
+                path: format!(r"C:\SM\{n}.lnk"),
+                target: Some(t.into()),
+                icon: None,
+            })
+            .collect(),
+            ..Default::default()
+        };
+        let all = music_player::apps(&scan);
+        let found = music_player::players(&all);
+        assert_eq!(found.len(), 11);
+        assert!(!found.iter().any(|p| p.name == "Notepad"));
     }
 }

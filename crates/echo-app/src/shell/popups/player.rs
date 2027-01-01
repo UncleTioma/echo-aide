@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr;
 use echo_core::music_player::{filter, Player};
 use echo_core::textbox::TextBox;
@@ -27,6 +28,8 @@ pub enum PlayerMsg {
     Open,
     /// A row of the chooser.
     Pick(usize),
+    /// "Echo radio / music panel".
+    Echo,
     /// "Don't open anything".
     Nothing,
     Other,
@@ -39,10 +42,7 @@ pub enum PlayerMsg {
 /// The chosen player as the bar shows it, and the chooser.
 #[derive(Clone, Debug, Default)]
 pub struct PlayerCard {
-    pub chosen: Option<Player>,
-    pub icon: Option<ImageId>,
-    /// "Don't open anything" is the choice.
-    pub nothing: bool,
+    pub choice: PlayerChoice,
     /// It was started a moment ago.
     pub starting: bool,
     /// Players on this PC; `None` while they are looked for.
@@ -88,7 +88,7 @@ impl PlayerCard {
                 let last = self.list().len().saturating_sub(ROWS);
                 self.top = (self.top as f32 + notches * 2.0).round().clamp(0.0, last as f32) as usize;
             }
-            PlayerMsg::Open | PlayerMsg::Pick(_) | PlayerMsg::Nothing | PlayerMsg::Close => {}
+            PlayerMsg::Open | PlayerMsg::Pick(_) | PlayerMsg::Echo | PlayerMsg::Nothing | PlayerMsg::Close => {}
         }
     }
 
@@ -110,8 +110,8 @@ impl PlayerCard {
 
     fn step(&mut self, down: bool) {
         let list = self.list().len();
-        // The players are followed by "Don't open anything".
-        let count = list + usize::from(!self.other);
+        // The players are followed by Echo radio and "Don't open anything".
+        let count = list + if self.other { 0 } else { 2 };
         if count == 0 {
             return;
         }
@@ -139,7 +139,8 @@ impl PlayerCard {
                 let list = self.list().len();
                 return match self.picked {
                     Some(i) if i < list => KeyOutcome::Send(Msg::Player(PlayerMsg::Pick(i))),
-                    Some(i) if i == list && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing)),
+                    Some(i) if i == list && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Echo)),
+                    Some(i) if i == list + 1 && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing)),
                     _ => KeyOutcome::Panel,
                 };
             }
@@ -181,8 +182,8 @@ fn list_height(card: &PlayerCard) -> f32 {
 pub fn size(data: &BarData) -> (i32, i32) {
     let card = &data.actions.player;
     let note = if card.note.is_empty() || card.other { 0.0 } else { NOTE };
-    let nothing = if card.other { 0.0 } else { ROW };
-    (WIDTH, (HEADER + PAD + note + FIELD + GAP + list_height(card) + nothing + PAD).ceil() as i32)
+    let extras = if card.other { 0.0 } else { 2.0 * ROW };
+    (WIDTH, (HEADER + PAD + note + FIELD + GAP + list_height(card) + extras + PAD).ceil() as i32)
 }
 
 pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
@@ -222,10 +223,17 @@ fn paint_player(ui: &mut Ui<Msg>, card: &mut PlayerCard, r: Rect) {
     let area = Rect::new(at.x, at.y, at.w, list_height(card));
     rows(ui, card, area);
     if !card.other {
-        let nothing = Rect::new(area.x, area.bottom(), area.w, ROW);
+        let echo_r = Rect::new(area.x, area.bottom(), area.w, ROW);
+        let echo_current = matches!(card.choice, PlayerChoice::Echo);
+        let echo_picked = card.picked == Some(card.list().len());
+        let echo_icon =
+            row(ui, "echo", echo_r, tr("Echo radio / music panel"), (echo_current, echo_picked), PlayerMsg::Echo);
+        lucide::draw(ui, Icon::RadioTower, echo_icon, 18.0, Color::hex(0xec4899, 1.0));
+        let nothing = Rect::new(area.x, echo_r.bottom(), area.w, ROW);
         let name = tr("Don't open anything");
-        let picked = card.picked == Some(card.list().len());
-        let icon = row(ui, "nothing", nothing, name, (card.nothing, picked), PlayerMsg::Nothing);
+        let nothing_current = matches!(card.choice, PlayerChoice::Nothing);
+        let picked = card.picked == Some(card.list().len() + 1);
+        let icon = row(ui, "nothing", nothing, name, (nothing_current, picked), PlayerMsg::Nothing);
         lucide::draw(ui, Icon::Ban, icon, 18.0, t.text_dim);
         let other = Rect::new(area.x, nothing.bottom() + GAP, area.w, FIELD);
         ui.fill(other, 10.0, t.fill);
@@ -273,7 +281,7 @@ fn rows(ui: &mut Ui<Msg>, card: &PlayerCard, area: Rect) {
     }
     for (n, (i, p)) in card.visible().into_iter().enumerate() {
         let at = Rect::new(area.x, area.y + n as f32 * ROW, area.w, ROW);
-        let current = card.chosen.as_ref().is_some_and(|c| c.target.eq_ignore_ascii_case(&p.target));
+        let current = matches!(&card.choice, PlayerChoice::App(c) if c.target.eq_ignore_ascii_case(&p.target));
         let state = (current, card.picked == Some(i));
         let icon = ui.with_id(&("row", i), |ui| row(ui, "pick", at, &p.name, state, PlayerMsg::Pick(i)));
         match card.icons.get(&p.target) {

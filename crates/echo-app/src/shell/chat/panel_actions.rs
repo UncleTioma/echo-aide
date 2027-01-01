@@ -145,6 +145,10 @@ impl Chat {
         self.save_settings(|s| s.hub_rates = choice)
     }
 
+    pub(super) fn save_hub_player(&mut self, choice: echo_core::hub::PlayerChoice) -> std::io::Result<()> {
+        self.save_settings(|s| s.hub_player = choice)
+    }
+
     fn save_settings(&mut self, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
         let settings = settings_store::update(&self.dir, change)?;
         self.set_settings(&settings);

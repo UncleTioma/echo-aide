@@ -37,6 +37,7 @@ pub mod old_import;
 pub mod perf;
 #[cfg(test)]
 mod perf_bench;
+pub mod player_picker;
 pub mod screen;
 pub mod scroll_layer;
 mod uia;

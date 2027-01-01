@@ -93,6 +93,12 @@ pub enum Icon {
     Ban,
     Calendar,
     Plus,
+    Download,
+    FileText,
+    Archive,
+    Film,
+    Table,
+    Package,
 }
 
 struct Pen<'u, 'a, M> {
@@ -747,6 +753,54 @@ pub fn draw<M: Clone>(ui: &mut Ui<'_, M>, icon: Icon, r: Rect, size: f32, color:
             p.path(&[(6.0, 9.0), (6.0, 13.0), (4.0, 17.0), (20.0, 17.0), (18.0, 13.0), (18.0, 9.0)]);
             p.arc((12.0, 17.5), 2.5, 15.0, 150.0);
         }
+        Icon::Download => {
+            p.path(&[(21.0, 15.0), (21.0, 19.0), (19.0, 21.0), (5.0, 21.0), (3.0, 19.0), (3.0, 15.0)]);
+            p.path(&[(7.0, 10.0), (12.0, 15.0), (17.0, 10.0)]);
+            p.path(&[(12.0, 15.0), (12.0, 3.0)]);
+        }
+        Icon::FileText => {
+            p.closed(&[(4.0, 2.0), (14.0, 2.0), (20.0, 8.0), (20.0, 22.0), (4.0, 22.0)]);
+            p.path(&[(14.0, 2.0), (14.0, 8.0), (20.0, 8.0)]);
+            p.path(&[(8.0, 13.0), (16.0, 13.0)]);
+            p.path(&[(8.0, 17.0), (16.0, 17.0)]);
+        }
+        Icon::Archive => {
+            p.rrect((2.0, 3.0, 20.0, 5.0), 1.0);
+            p.path(&[(4.0, 8.0), (4.0, 20.0), (20.0, 20.0), (20.0, 8.0)]);
+            p.path(&[(10.0, 12.0), (14.0, 12.0)]);
+        }
+        Icon::Film => {
+            p.rrect((2.0, 2.0, 20.0, 20.0), 2.0);
+            p.path(&[(7.0, 2.0), (7.0, 22.0)]);
+            p.path(&[(17.0, 2.0), (17.0, 22.0)]);
+            p.path(&[(2.0, 12.0), (22.0, 12.0)]);
+        }
+        Icon::Table => {
+            p.rrect((3.0, 3.0, 18.0, 18.0), 2.0);
+            p.path(&[(3.0, 9.0), (21.0, 9.0)]);
+            p.path(&[(3.0, 15.0), (21.0, 15.0)]);
+            p.path(&[(9.0, 9.0), (9.0, 21.0)]);
+        }
+        Icon::Package => {
+            p.closed(&[(12.0, 2.0), (21.0, 7.0), (21.0, 17.0), (12.0, 22.0), (3.0, 17.0), (3.0, 7.0)]);
+            p.path(&[(3.0, 7.0), (12.0, 12.0), (21.0, 7.0)]);
+            p.path(&[(12.0, 22.0), (12.0, 12.0)]);
+        }
+    }
+}
+
+pub fn file_kind_icon(kind: echo_core::downloads::FileKind) -> Icon {
+    use echo_core::downloads::FileKind;
+    match kind {
+        FileKind::Document => Icon::FileText,
+        FileKind::Spreadsheet | FileKind::Presentation => Icon::Table,
+        FileKind::Image => Icon::Image,
+        FileKind::Audio => Icon::Music,
+        FileKind::Video => Icon::Film,
+        FileKind::Archive => Icon::Archive,
+        FileKind::Code => Icon::Code,
+        FileKind::Installer => Icon::Package,
+        FileKind::Other => Icon::File,
     }
 }
 

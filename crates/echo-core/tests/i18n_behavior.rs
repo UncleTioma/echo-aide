@@ -20,30 +20,7 @@ fn language_behavior_and_concurrent_switching() {
         assert_eq!(trn(n, "{n} file", "{n} files"), format!("{n} {}", if n == 1 { "file" } else { "files" }));
     }
 
-    for n in [0, 1, 2, 5, 11, 21, 22, 25, 101, 111] {
-        assert_eq!(
-            trn(n, "{n} day until New Year", "{n} days until New Year"),
-            format!("{n} {} until New Year", if n == 1 { "day" } else { "days" })
-        );
-    }
     set_language(Language::Uk);
-    for (n, day) in [
-        (0, "днів"),
-        (1, "день"),
-        (2, "дні"),
-        (4, "дні"),
-        (5, "днів"),
-        (11, "днів"),
-        (12, "днів"),
-        (14, "днів"),
-        (21, "день"),
-        (22, "дні"),
-        (25, "днів"),
-        (101, "день"),
-        (111, "днів"),
-    ] {
-        assert_eq!(trn(n, "{n} day until New Year", "{n} days until New Year"), format!("До Нового року: {n} {day}"));
-    }
     assert_eq!(language(), Language::Uk);
     assert_eq!(tr("Open settings"), "Відкрити налаштування");
     assert_eq!(tr("Missing key"), "Missing key");

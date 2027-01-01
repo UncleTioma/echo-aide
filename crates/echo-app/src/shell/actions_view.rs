@@ -5,6 +5,7 @@ use echo_core::bar_actions::{
     self as core, ActionItem, ActionKind, MediaCommand, RecorderChip, Shortcut as CoreShortcut,
 };
 use echo_core::commands::timers::{Phase, PomodoroStatus};
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr;
 use echo_core::music_player::idle_name;
 use echo_motion::bar::BarMotionPrefs;
@@ -294,25 +295,23 @@ fn transport(ui: &mut Ui<Msg>, key: &str, r: Rect, icon: Icon, name: &str, comma
 /// Nothing plays: a button that opens the chosen player, or asks which one.
 fn idle_music(ui: &mut Ui<Msg>, player: &PlayerCard, r: Rect) {
     let t = ui.theme();
-    let name = idle_name(player.chosen.as_ref().map(|p| p.name.as_str()), player.starting, player.nothing);
-    if player.nothing {
+    let name = idle_name(&player.choice, player.starting);
+    if matches!(player.choice, PlayerChoice::Nothing) {
         // Not a button: only named and right-clickable.
         ui.block(r, &name);
         return lucide::draw(ui, Icon::Music, r, 20.0, t.icon);
     }
-    let action = match player.chosen {
-        Some(_) => Msg::Player(PlayerMsg::Open),
-        None => Msg::Open(PanelKind::Player),
+    let action = match player.choice {
+        PlayerChoice::App(_) => Msg::Player(PlayerMsg::Open),
+        PlayerChoice::Echo => Msg::Open(PanelKind::Music),
+        PlayerChoice::Unset => Msg::Open(PanelKind::Player),
+        PlayerChoice::Nothing => unreachable!(),
     };
     hit(ui, "open-player", r, &name, action);
-    let picture = |ui: &mut Ui<Msg>| match player.icon.filter(|_| player.chosen.is_some()) {
-        Some(id) => ui.image(id, Rect::new(r.x + (r.w - 24.0) / 2.0, r.y + (r.h - 24.0) / 2.0, 24.0, 24.0)),
-        None => lucide::draw(ui, Icon::Music, r, 20.0, t.icon),
-    };
     if player.starting {
-        ui.opacity(0.45, picture);
+        ui.opacity(0.45, |ui| lucide::draw(ui, Icon::Music, r, 20.0, t.icon));
     } else {
-        picture(ui);
+        lucide::draw(ui, Icon::Music, r, 20.0, t.icon);
     }
 }
 

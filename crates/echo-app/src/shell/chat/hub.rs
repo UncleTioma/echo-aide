@@ -19,11 +19,14 @@ mod art;
 mod drag;
 #[path = "hub_layout.rs"]
 mod layout;
+#[path = "hub_player_choice.rs"]
+mod player_choice;
 #[path = "hub_rates_choice.rs"]
 mod rates_choice;
 pub(super) use drag::Layer;
 use layout::palette;
 pub(super) use layout::palette as window_palette;
+pub use player_choice::sample_chooser;
 
 pub type AgendaKey = (u64, Option<std::time::Duration>, echo_core::ics::Date);
 
@@ -59,6 +62,9 @@ pub struct State {
     pub rates_choosing: bool,
     pub pending_rates: Option<hub::RatesChoice>,
     pub rate_select: [echo_ui::SelectState; 4],
+    pub player: hub::PlayerChoice,
+    pub player_picker: crate::shell::player_picker::PlayerPicker,
+    pub player_icon: Option<echo_ui::ImageId>,
     pub(super) drag: Option<drag::Held>,
     pub(super) hits: HashMap<echo_ui::WidgetId, (String, Rect)>,
     pub(super) layers: Vec<Layer>,
@@ -81,6 +87,7 @@ pub struct State {
     pub system_due: Option<Instant>,
     pub open: Option<&'static str>,
     pub external: HashMap<&'static str, Content>,
+    pub downloads: echo_core::downloads::DownloadsData,
     pub tools: Vec<&'static str>,
 }
 impl Default for State {
@@ -94,6 +101,9 @@ impl Default for State {
             rates_choosing: false,
             pending_rates: None,
             rate_select: Default::default(),
+            player: hub::PlayerChoice::default(),
+            player_picker: crate::shell::player_picker::PlayerPicker::default(),
+            player_icon: None,
             drag: None,
             hits: HashMap::new(),
             layers: Vec::new(),
@@ -116,6 +126,7 @@ impl Default for State {
             system_due: None,
             open: None,
             external: HashMap::new(),
+            downloads: echo_core::downloads::DownloadsData::default(),
             tools: hub::TOOLS.to_vec(),
         }
     }
@@ -129,6 +140,10 @@ impl State {
             self.due = None;
         }
         self.rates_choice = settings.hub_rates.clone();
+        if self.player != settings.hub_player {
+            self.player = settings.hub_player.clone();
+            self.player_icon = None;
+        }
         if self.cards != settings.hub_cards_8a {
             self.cancel_drag();
             self.cards = settings.hub_cards_8a.clone();
@@ -148,6 +163,7 @@ fn appearance(id: &str) -> (&'static str, char, u32, u32, &'static str) {
         "recorder" => ("Recorder", '\u{E720}', 0x9eafd0, 0x9eafd0, "Open recordings"),
         "map" => ("Map", MAP_PIN, 0x9eafd0, 0x9eafd0, "Open map"),
         "speedtest" => ("Speed test", '\u{E968}', 0x9eafd0, 0x9eafd0, "Test speed"),
+        "downloads" => ("Downloads", '\u{E896}', 0x9eafd0, 0x9eafd0, "No files in Downloads"),
         "music" => ("Now playing", '\u{E8D6}', 0xf472b6, 0xec4899, "Open player"),
         other => {
             let widget = match other {
@@ -186,6 +202,7 @@ fn action(id: &str) -> Msg {
         "recorder" => Msg::HubOpen("recorder"),
         "clipboard" => Msg::HubOpen("clipboard"),
         "speedtest" => Msg::HubOpen("speedtest"),
+        "downloads" => Msg::HubOpen("downloads"),
         "forecast" => Msg::OpenWidget("weather"),
         "rates" => Msg::OpenWidget("currency"),
         "system" => Msg::OpenWidget("hardware"),
@@ -285,6 +302,7 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
         "sudoku",
         "map",
         "speedtest",
+        "downloads",
     ]
     .into_iter()
     .map(|id| Card { id: id.into(), size: Size::Small })
@@ -350,6 +368,28 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
         "clipboard",
         rows(&[("Meeting link for Saturday", ""), ("Shopping: tangerines, candles", ""), ("Franka Street 12", "")]),
     );
+    {
+        use echo_core::downloads::{DownloadFile, DownloadsData, DownloadsStatus, FileKind};
+        let now_ms = 1_766_750_400_000_i64;
+        let dl = |name: &str, mins_ago: i64, size: u64, kind: FileKind| DownloadFile {
+            name: name.into(),
+            path: format!(r"C:\Users\you\Downloads\{name}"),
+            size,
+            modified_ms: now_ms - mins_ago * 60_000,
+            kind,
+        };
+        view.hub.downloads = DownloadsData {
+            status: DownloadsStatus::Ready,
+            folder: Some(r"C:\Users\you\Downloads".into()),
+            now_ms,
+            files: vec![
+                dl("quarterly-report-2026-final.pdf", 4, 2_450_000, FileKind::Document),
+                dl("budget-overview.xlsx", 28, 384_000, FileKind::Spreadsheet),
+                dl("mountain-sunrise.png", 95, 4_120_000, FileKind::Image),
+                dl("release-notes-draft.docx", 180, 92_400, FileKind::Document),
+            ],
+        };
+    }
     let hourly = (12..=23)
         .map(|hour| hub::Hour {
             time: format!("2026-12-26T{hour:02}:00"),
@@ -538,19 +578,25 @@ mod tests {
                     })
                     .expect("greeting");
                 assert!((greeting.y - sky.y - 34.0).abs() < 0.1);
-                assert_eq!(view.hub.max_scroll > 0.0, height == 498.0);
-                if height >= 698.0 {
-                    assert!((sky.h - (height - bar.bottom() - 16.0 - 12.0 - 52.0 - 324.0)).abs() < 0.1);
+                let grid_h = 324.0;
+                let expanded_sky = height - bar.bottom() - 16.0 - 12.0 - 52.0 - grid_h;
+                assert_eq!(view.hub.max_scroll > 0.0, expanded_sky < 200.0);
+                if expanded_sky >= 200.0 {
+                    assert!((sky.h - expanded_sky).abs() < 0.1);
                 } else {
                     assert_eq!(sky.h, 200.0);
                 }
                 let bottom = view.hub.hits.values().map(|(_, r)| r.bottom()).fold(0.0, f32::max);
                 let footer = session.frame().hits.iter().find(|h| h.action == Some(Msg::HubCustomize)).unwrap().rect;
                 assert!((height - footer.bottom() - sky.x).abs() < 0.1);
-                let mut card_rows: Vec<_> = view.hub.hits.values().map(|(_, r)| *r).collect();
-                card_rows.sort_by(|a, b| a.y.total_cmp(&b.y));
-                let row_gap = card_rows.last().unwrap().y - card_rows[0].bottom();
+                let mut ys: Vec<_> = view.hub.hits.values().map(|(_, r)| r.y).collect();
+                ys.sort_by(f32::total_cmp);
+                ys.dedup_by(|a, b| (*a - *b).abs() < 0.1);
+                let row_gap = ys[1] - (ys[0] + view.hub.hits.values().next().unwrap().1.h);
                 assert!((row_gap - 10.0).abs() < 0.1);
+                for pair in ys.windows(2) {
+                    assert!(((pair[1] - (pair[0] + view.hub.hits.values().next().unwrap().1.h)) - 10.0).abs() < 0.1);
+                }
                 if offset > 0.0 || view.hub.max_scroll == 0.0 {
                     assert!((footer.y - bottom - row_gap).abs() < 0.1);
                 } else {
@@ -1063,6 +1109,60 @@ mod tests {
         let mut state = State::default();
         state.configure(&settings);
         assert!(state.cards.is_empty() && state.tools.is_empty());
+    }
+
+    #[test]
+    fn downloads_card_shows_files_or_states_and_routes_file_vs_folder_clicks() {
+        let live = HashMap::new();
+        let data = ChatData {
+            messages: vec![],
+            headers: &[],
+            current: "fixture",
+            revision: 0,
+            streaming: false,
+            can_continue: false,
+            provider: "",
+            model: String::new(),
+            attachments: &[],
+            now: 0,
+            zone_secs: 0,
+            widgets: &live,
+        };
+        let mut view = ChatView::default();
+        let mut unused_live = HashMap::new();
+        sample(&mut view, &mut unused_live, false);
+        view.hub.cards.retain(|c| c.id == "downloads");
+
+        let mut session = Session::new();
+        let mut canvas = RecordingCanvas::new();
+        session.run(&mut canvas, &Theme::dark(), 1.5, &Input::default(), Rect::new(0.0, 0.0, 980.0, 698.0), |ui| {
+            view.view(ui, &data);
+        });
+        let hits = &session.frame().hits;
+        assert!(hits.iter().any(|h| h.action == Some(Msg::HubOpen("downloads"))));
+        for i in 0..4 {
+            assert!(hits.iter().any(|h| h.action == Some(Msg::HubOpenDownload(i))));
+        }
+
+        view.hub.downloads = echo_core::downloads::DownloadsData::default();
+        let mut loading = RecordingCanvas::new();
+        session.run(&mut loading, &Theme::dark(), 1.5, &Input::default(), Rect::new(0.0, 0.0, 980.0, 698.0), |ui| {
+            view.view(ui, &data);
+        });
+        assert!(loading
+            .ops
+            .iter()
+            .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == tr("Loading…"))));
+
+        view.hub.downloads.status = echo_core::downloads::DownloadsStatus::Ready;
+        let mut empty = RecordingCanvas::new();
+        session.run(&mut empty, &Theme::dark(), 1.5, &Input::default(), Rect::new(0.0, 0.0, 980.0, 698.0), |ui| {
+            view.view(ui, &data);
+        });
+        assert!(empty
+            .ops
+            .iter()
+            .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == tr("No files in Downloads"))));
     }
 }
 

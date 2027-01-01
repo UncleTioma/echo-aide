@@ -69,8 +69,16 @@ pub enum Msg {
     Prompt(String),
     HubCustomize,
     HubChooseRates,
+    HubChoosePlayer,
+    HubPlayerPick(usize),
+    HubPlayerEcho,
+    HubPlayerNothing,
+    HubPlayerOther,
+    HubPlayerBack,
+    HubPlayerClose,
     HubEdit(echo_core::hub::Edit),
     HubOpen(&'static str),
+    HubOpenDownload(usize),
     HubMedia(echo_core::bar_actions::MediaCommand),
     RemoveAttachment(usize),
     Copy(String),
@@ -443,6 +451,10 @@ impl ChatView {
             }
             // The feed counts notches away from the user, like Win32.
             if self.hub.visible {
+                if self.hub.player_picker.open {
+                    self.hub.player_picker.scroll(notches);
+                    return true;
+                }
                 if self.hub.drag.is_none() && !self.hub.viewport.contains(at) {
                     return false;
                 }

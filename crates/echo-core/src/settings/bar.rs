@@ -169,6 +169,7 @@ pub fn known_widget(id: &str) -> bool {
                 | "ipcalc"
                 | "filesearch"
                 | "projects"
+                | "downloads"
                 | "terminal"
         )
 }

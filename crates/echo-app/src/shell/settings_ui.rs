@@ -30,6 +30,7 @@ use super::feature_marks as marks;
 use super::fetch;
 use super::host::Page;
 use super::perf;
+use super::player_picker::{self, PickerEvent, PlayerPicker, PlayerWorker};
 use super::scroll_layer::ScrollSpec;
 use super::settings_look::{aligned, icon, put, ring, style, style_of, wrap_lines, Look, Mark};
 use super::subscriptions::{self, ClaudeCliUi};
@@ -137,6 +138,10 @@ pub struct SettingsPage {
     ollama_fetch: Option<fetch::Fetch>,
     pub ollama_state: Option<fetch::State>,
     pub(super) confirm: Option<ConfirmKind>,
+    pub player_picker: PlayerPicker,
+    player_worker: PlayerWorker,
+    pub player_icon: Option<echo_ui::ImageId>,
+    sample_player_images: HashMap<echo_ui::ImageId, echo_gfx::Image>,
     pub scroll: f32,
     content_h: f32,
     view_h: f32,
@@ -204,6 +209,10 @@ impl SettingsPage {
             ollama_fetch: None,
             ollama_state: None,
             confirm: None,
+            player_picker: PlayerPicker::default(),
+            player_worker: PlayerWorker::new(0x8500_0000),
+            player_icon: None,
+            sample_player_images: HashMap::new(),
             scroll: 0.0,
             content_h: 0.0,
             view_h: 0.0,
@@ -249,9 +258,14 @@ impl SettingsPage {
     }
 
     pub fn reload(&mut self) {
+        let prev_player = self.settings.hub_player.clone();
         if let Some(dir) = &self.dir {
             self.settings = settings_store::load(dir).0;
             self.refresh_context();
+        }
+        if prev_player != self.settings.hub_player {
+            self.player_icon = None;
+            self.player_worker.clear_chosen();
         }
         self.texts.clear();
         self.provider_texts.clear();
@@ -280,6 +294,7 @@ impl SettingsPage {
         let folders = (self.settings.voice_dir.clone(), self.settings.stt_engine.clone());
         let prev_tts = self.settings.tts_voice.clone();
         let prev_ollama = (self.settings.ollama_endpoint.clone(), self.settings.ollama_model.clone());
+        let prev_player = self.settings.hub_player.clone();
         match &self.dir {
             Some(dir) => match settings_store::update(dir, apply) {
                 Ok(saved) => {
@@ -315,6 +330,10 @@ impl SettingsPage {
                 self.tts_state = None;
             }
             self.refresh_context();
+        }
+        if prev_player != self.settings.hub_player {
+            self.player_icon = None;
+            self.player_worker.clear_chosen();
         }
         self.texts.clear();
     }
@@ -510,6 +529,7 @@ impl SettingsPage {
 
     pub fn show(&mut self, section: Section) {
         self.flush();
+        self.close_player_picker();
         self.section = section;
         self.refresh_context();
         if section == Section::Voice {
@@ -554,6 +574,19 @@ impl SettingsPage {
         self.content(ui, &k, Rect::new(body.x + NAV_W, body.y, body.w - NAV_W - 1.0, body.h - 1.0), &noop);
         if let Some(kind) = self.confirm {
             self.confirm_modal(ui, &k, rect, kind, &noop);
+        }
+        if self.player_picker.open {
+            let wheel = ui.input().wheel.y;
+            if wheel != 0.0 {
+                self.player_picker.scroll(wheel);
+            }
+            if let Some(ev) =
+                player_picker::paint(ui, rect, &self.settings.hub_player, true, &mut self.player_picker, |_| {
+                    noop.clone()
+                })
+            {
+                self.handle_player_picker_event(ev);
+            }
         }
         if close {
             marks::mark(&marks::unseen(&tab_marks(self.section)));
@@ -660,7 +693,11 @@ impl SettingsPage {
     fn content<A: Clone>(&mut self, ui: &mut Ui<'_, A>, k: &Look, view: Rect, noop: &A) {
         let band = Rect::new(view.x + 28.0, view.y, (view.w - 56.0).min(720.0), view.h);
         let list_open = self.selects.values().any(|s| s.open);
-        if self.confirm.is_none() && !list_open && ui.input().pointer.is_some_and(|p| view.contains(p)) {
+        if self.confirm.is_none()
+            && !list_open
+            && !self.player_picker.open
+            && ui.input().pointer.is_some_and(|p| view.contains(p))
+        {
             self.scroll += ui.input().wheel.y * NOTCH;
         }
         if self.content_h > 0.0 {
@@ -736,6 +773,9 @@ impl SettingsPage {
     }
 
     pub fn scroll_into_view(&mut self, rect: Rect) -> bool {
+        if self.confirm.is_some() || self.player_picker.open {
+            return false;
+        }
         let (top, bottom) = (self.area.y + HEAD_H, self.area.y + HEAD_H + self.view_h);
         if rect.x < self.area.x + NAV_W || rect.y < self.area.y + HEAD_H - self.content_h {
             return false;
@@ -757,6 +797,12 @@ impl SettingsPage {
 
     pub fn escape(&mut self) -> bool {
         if self.confirm.take().is_some() {
+            return true;
+        }
+        if self.player_picker.open {
+            if !self.player_picker.escape() {
+                self.close_player_picker();
+            }
             return true;
         }
         let open = self.capturing.take().is_some() || self.selects.values().any(|s| s.open);
@@ -901,6 +947,59 @@ impl SettingsPage {
             self.change(|s| form::set_value(id, s, &value));
         }
     }
+
+    pub fn player_images(&self) -> HashMap<echo_ui::ImageId, echo_gfx::Image> {
+        let mut out = self.player_worker.images().clone();
+        out.extend(self.sample_player_images.iter().map(|(k, v)| (*k, v.clone())));
+        out
+    }
+
+    pub(super) fn open_player_picker(&mut self) {
+        self.player_worker.open(&mut self.player_picker, String::new(), self.player_icon);
+    }
+
+    fn close_player_picker(&mut self) {
+        self.player_worker.close(&mut self.player_picker, self.player_icon);
+    }
+
+    pub(crate) fn sample_player_picker(&mut self, open: bool, other: bool) {
+        player_picker::sample(&mut self.player_picker, &mut self.sample_player_images, 0x8500_0000, other, false);
+        self.player_picker.open = open;
+        if let echo_core::hub::PlayerChoice::App(p) = &self.settings.hub_player {
+            self.player_icon = self.player_picker.icons.get(&p.target).copied();
+        }
+    }
+
+    fn handle_player_picker_event(&mut self, ev: PickerEvent) {
+        match ev {
+            PickerEvent::Pick(idx) => {
+                if let Some(player) = self.player_picker.picked_app(idx) {
+                    let cached = self.player_picker.icons.get(&player.target).copied();
+                    self.player_worker.close(&mut self.player_picker, cached.or(self.player_icon));
+                    self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::App(player.clone()));
+                    if let Some(id) = cached {
+                        self.player_icon = Some(id);
+                        self.player_worker.set_chosen_asked(Some(player.target));
+                    }
+                }
+            }
+            PickerEvent::Echo => {
+                self.close_player_picker();
+                self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::Echo);
+            }
+            PickerEvent::Nothing => {
+                self.close_player_picker();
+                self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::Nothing);
+            }
+            PickerEvent::Unset => {
+                self.close_player_picker();
+                self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::Unset);
+            }
+            PickerEvent::Other => self.player_picker.enter_other(),
+            PickerEvent::Back => self.player_picker.back(),
+            PickerEvent::Close => self.close_player_picker(),
+        }
+    }
 }
 
 impl Page for SettingsPage {
@@ -957,6 +1056,7 @@ impl Page for SettingsPage {
     fn blur(&mut self) {
         self.capturing = None;
         self.selects.values_mut().for_each(SelectState::close);
+        self.close_player_picker();
         self.flush();
     }
 
@@ -966,6 +1066,7 @@ impl Page for SettingsPage {
 
     fn close(&mut self) {
         self.capturing = None;
+        self.close_player_picker();
         self.flush();
     }
 
@@ -1116,6 +1217,15 @@ impl Page for SettingsPage {
             }
             changed = true;
         }
+        let player_res = self.player_worker.poll(
+            &mut self.player_picker,
+            &self.settings.hub_player,
+            &mut self.player_icon,
+            self.dir.as_deref(),
+            1.5,
+            self.dir.is_some() && self.section == Section::General,
+        );
+        changed |= player_res.changed;
         changed
     }
 }

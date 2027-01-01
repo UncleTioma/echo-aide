@@ -325,9 +325,24 @@ impl SettingsPage {
             Point::new(180.0, 32.0),
             false,
         );
-        draw_group(ui, k, band, y, Some(tr("Hub")), &[name.height], |ui, _, area| {
-            let c = name.draw_text(ui, k, area);
-            self.draw_text_input(ui, k, Id::HubName, tr("Your name"), c);
+        let player_label = echo_core::hub::player_choice_name(&self.settings.hub_player);
+        let player_w = (ui.measure(&player_label, &style_of(12.5)).x.ceil() + 68.0).clamp(200.0, (w * 0.45).max(200.0));
+        let r_player = RowSpec::measure(
+            ui,
+            w,
+            tr("Player"),
+            tr("Music player opened from the bar and the Hub's \"Now playing\" card."),
+            Point::new(player_w, 32.0),
+            false,
+        );
+        draw_group(ui, k, band, y, Some(tr("Hub")), &[name.height, r_player.height], |ui, i, area| {
+            if i == 0 {
+                let c = name.draw_text(ui, k, area);
+                self.draw_text_input(ui, k, Id::HubName, tr("Your name"), c);
+            } else {
+                let c = r_player.draw_text(ui, k, area);
+                self.draw_hub_player_control(ui, k, c, &player_label, noop);
+            }
         });
         let follow = self.settings.follow_windows_theme;
         let r_theme = RowSpec::measure(
@@ -799,6 +814,41 @@ impl SettingsPage {
         });
         ui.pop_id();
         popup.map(|p| (id, p))
+    }
+
+    fn draw_hub_player_control<A: Clone>(&mut self, ui: &mut Ui<'_, A>, k: &Look, rect: Rect, label: &str, noop: &A) {
+        ui.push_id(&Id::HubPlayer);
+        let wid = ui.make_id("hub-player");
+        let mut spec = Spec::clickable(Role::ComboBox, tr("Player"), noop.clone());
+        spec.value = Some(label.to_string());
+        spec.expanded = Some(self.player_picker.open);
+        let r = ui.widget(wid, rect, spec);
+        input_box(ui, k, rect);
+        if r.hovered && r.enabled {
+            ui.stroke(rect, 8.0, 1.0, k.line2);
+        }
+        let icon_r = Rect::new(rect.x + 10.0, rect.y + (rect.h - 16.0) / 2.0, 16.0, 16.0);
+        match (&self.settings.hub_player, self.player_icon) {
+            (echo_core::hub::PlayerChoice::App(_), Some(id)) => ui.image(id, icon_r),
+            (echo_core::hub::PlayerChoice::Echo, _) => {
+                super::super::lucide::draw(ui, super::super::lucide::Icon::RadioTower, icon_r, 14.0, hex(0xec4899));
+            }
+            (echo_core::hub::PlayerChoice::Nothing, _) => {
+                super::super::lucide::draw(ui, super::super::lucide::Icon::Ban, icon_r, 14.0, k.ink4);
+            }
+            _ => {
+                super::super::lucide::draw(ui, super::super::lucide::Icon::Music, icon_r, 14.0, k.ink4);
+            }
+        }
+        let text_r =
+            Rect::new(icon_r.right() + 8.0, rect.y, (rect.right() - 26.0 - icon_r.right() - 8.0).max(20.0), rect.h);
+        aligned(ui, label, text_r, style_of(12.5), k.ink1, TextAlign::Start);
+        icon(ui, Mark::ChevronDown, Point::new(rect.right() - 14.0, rect.center().y), 12.0, k.ink4);
+        ring(ui, &r, 8.0);
+        ui.pop_id();
+        if r.clicked {
+            self.open_player_picker();
+        }
     }
 }
 

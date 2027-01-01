@@ -581,6 +581,7 @@ pub struct Chat {
     tip_at: Option<Instant>,
     map_host: crate::shell::widgets::map::MapHost,
     map_images: HashMap<ImageId, echo_gfx::Image>,
+    hub_player_worker: crate::shell::player_picker::PlayerWorker,
     sudoku_next_tick: Option<Instant>,
     /// A running `/screen` or `/ocr`, and the words that came with it.
     capturing: Option<(Receiver<std::result::Result<FileAttachment, String>>, String)>,
@@ -704,6 +705,7 @@ impl Chat {
             tip_at: None,
             map_host: crate::shell::widgets::map::MapHost::new(dir),
             map_images: HashMap::new(),
+            hub_player_worker: crate::shell::player_picker::PlayerWorker::new(0x8400_0000),
             sudoku_next_tick: None,
             capturing: None,
             screen_job: None,
@@ -1041,11 +1043,15 @@ impl Chat {
 
     /// True when something was open.
     fn close_popups(&mut self) -> bool {
+        let player = self.view.hub.player_picker.open;
+        if player {
+            self.close_hub_player_chooser();
+        }
         let open = std::mem::take(&mut self.view.models_open)
             | std::mem::take(&mut self.view.history_open)
             | self.view.quick.take().is_some();
         let editing = self.view.rename.take().is_some();
-        self.view.confirm_delete.take().is_some() | editing | open
+        self.view.confirm_delete.take().is_some() | editing | open | player
     }
 
     /// The timer the loop needs: only while the feed is easing towards a wheel target.
@@ -1783,6 +1789,10 @@ impl Chat {
                         return;
                     }
                 }
+                if self.view.hub.player_picker.open && self.view.hub.player_picker.escape() {
+                    self.dirty = true;
+                    return;
+                }
                 if self.close_popups() {
                     self.dirty = true;
                 } else if let Some(page) = &mut self.view.settings {
@@ -1994,6 +2004,56 @@ impl Chat {
                 self.view.hub.rates_choosing = !self.view.hub.rates_choosing;
                 Ok(())
             }
+            Msg::HubChoosePlayer => {
+                if self.view.hub.player_picker.open {
+                    self.close_hub_player_chooser();
+                } else {
+                    self.open_hub_player_chooser(String::new());
+                }
+                Ok(())
+            }
+            Msg::HubPlayerPick(index) => {
+                if let Some(player) = self.view.hub.player_picker.picked_app(index) {
+                    if let Some(id) = self.view.hub.player_picker.icons.get(&player.target).copied() {
+                        self.view.hub.player_icon = Some(id);
+                        self.hub_player_worker.set_chosen_asked(Some(player.target.clone()));
+                    } else {
+                        self.view.hub.player_icon = None;
+                        self.hub_player_worker.set_chosen_asked(None);
+                    }
+                    self.close_hub_player_chooser();
+                    if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::App(player)) {
+                        self.view.notice = e.to_string();
+                    }
+                }
+                Ok(())
+            }
+            Msg::HubPlayerEcho => {
+                self.close_hub_player_chooser();
+                if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::Echo) {
+                    self.view.notice = e.to_string();
+                }
+                Ok(())
+            }
+            Msg::HubPlayerNothing => {
+                self.close_hub_player_chooser();
+                if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::Nothing) {
+                    self.view.notice = e.to_string();
+                }
+                Ok(())
+            }
+            Msg::HubPlayerOther => {
+                self.view.hub.player_picker.enter_other();
+                Ok(())
+            }
+            Msg::HubPlayerBack => {
+                self.view.hub.player_picker.back();
+                Ok(())
+            }
+            Msg::HubPlayerClose => {
+                self.close_hub_player_chooser();
+                Ok(())
+            }
             Msg::HubCustomize => {
                 self.view.hub.cancel_drag();
                 self.view.hub.editing = !self.view.hub.editing;
@@ -2013,7 +2073,24 @@ impl Chat {
                 Ok(())
             }
             Msg::HubOpen(id) => {
-                self.view.hub.open = Some(id);
+                if id == "music" && self.view.hub.music.is_none() {
+                    match &self.view.hub.player {
+                        echo_core::hub::PlayerChoice::Unset => self.open_hub_player_chooser(String::new()),
+                        echo_core::hub::PlayerChoice::Echo => self.view.hub.open = Some("music"),
+                        echo_core::hub::PlayerChoice::Nothing => {}
+                        echo_core::hub::PlayerChoice::App(_) => self.view.hub.open = Some("music-launch"),
+                    }
+                } else {
+                    self.view.hub.open = Some(id);
+                }
+                Ok(())
+            }
+            Msg::HubOpenDownload(index) => {
+                if let Some(path) = self.view.hub.downloads.files.get(index).map(|f| f.path.clone()) {
+                    let _ = std::thread::Builder::new().name("echo-hub-open-download".into()).spawn(move || {
+                        let _ = echo_platform::downloads::open_file(&path);
+                    });
+                }
                 Ok(())
             }
             Msg::OpenWidget(id) => {
@@ -2493,7 +2570,12 @@ impl Chat {
                 .editor_id
                 // The recordings keep the focus where it was clicked, for their arrow keys.
                 .filter(|_| clicked && self.view.settings.is_none() && self.view.recordings_page.is_none())
-                .filter(|_| self.view.side.is_none() && self.view.quick.is_none())
+                .filter(|_| {
+                    self.view.side.is_none()
+                        && self.view.quick.is_none()
+                        && !self.view.hub.player_picker.open
+                        && !self.view.hub.rates_choosing
+                })
             {
                 self.session.focus(id);
             }
@@ -2623,6 +2705,12 @@ impl Chat {
             images.extend(self.view.row_icons.images.iter().map(|(id, img)| (*id, img.clone())));
             for (k, v) in &self.map_images {
                 images.insert(*k, v.clone());
+            }
+            for (k, v) in self.hub_player_worker.images() {
+                images.insert(*k, v.clone());
+            }
+            if let Some(page) = &self.view.settings {
+                images.extend(page.player_images());
             }
             painted = self.drawn.paint(gfx, surface, size, ops, &images, fresh)?;
             if fresh {

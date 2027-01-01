@@ -1269,7 +1269,6 @@ impl App {
             self.data.layout = settings.bar_layout.clone();
             self.push_layout(&settings.bar_layout);
             self.configure_bar();
-            self.follow_player();
         }
         let weather_changed = (&settings.default_city, &settings.weather_units, &settings.language)
             != (&self.settings.default_city, &self.settings.weather_units, &self.settings.language);
@@ -1315,6 +1314,7 @@ impl App {
             chat.set_settings(&settings);
         }
         self.settings = settings;
+        self.follow_player();
         self.label_tray_icon();
         self.refresh_update_card();
         self.set_mode(ShellMode::effective(&self.settings, self.try_mode));
@@ -1445,12 +1445,15 @@ impl App {
         self.settings = settings;
         self.follow_player();
         self.sync_notifications();
+        if let Some(chat) = &mut self.chat {
+            chat.set_settings(&self.settings);
+        }
         self.scheduler.mark(DATA | LAYOUT);
     }
 
-    /// The music widget's player as the layout names it.
+    /// The music widget's player from the shared setting.
     fn follow_player(&mut self) {
-        self.players.follow(&self.data.layout, &mut self.data.actions.player, &mut self.data.images);
+        self.players.follow(&self.settings.hub_player, &mut self.data.actions.player);
     }
 
     fn player_open(&self) -> bool {
@@ -1467,18 +1470,24 @@ impl App {
     }
 
     fn player_message(&mut self, index: usize, msg: popups::PlayerMsg) {
-        if let Some(player) = crate::shell::music_player::picked(&self.data.actions.player, msg) {
-            let saved = app_actions::save_layout(&self.dir, |s| music_player::choose(&mut s.bar_layout, &player));
+        let choice = if let Some(player) = crate::shell::music_player::picked(&self.data.actions.player, msg) {
+            Some(echo_core::hub::PlayerChoice::App(player))
+        } else if msg == popups::PlayerMsg::Echo {
+            Some(echo_core::hub::PlayerChoice::Echo)
+        } else if msg == popups::PlayerMsg::Nothing {
+            Some(echo_core::hub::PlayerChoice::Nothing)
+        } else {
+            None
+        };
+        if let Some(choice) = choice {
+            let start = matches!(choice, echo_core::hub::PlayerChoice::App(_));
+            let saved = app_actions::save_layout(&self.dir, |s| s.hub_player = choice);
             self.take_layout(saved);
             if let Some(s) = self.screens.get_mut(index) {
                 s.close_panel();
             }
-            self.start_player(index);
-        } else if msg == popups::PlayerMsg::Nothing {
-            let saved = app_actions::save_layout(&self.dir, |s| music_player::choose_nothing(&mut s.bar_layout));
-            self.take_layout(saved);
-            if let Some(s) = self.screens.get_mut(index) {
-                s.close_panel();
+            if start {
+                self.start_player(index);
             }
         } else if msg == popups::PlayerMsg::Open {
             self.start_player(index);
@@ -1495,10 +1504,17 @@ impl App {
 
     /// Brings the chosen player up, or starts it; without one asks.
     fn start_player(&mut self, index: usize) {
-        use music_player::Click;
+        use echo_core::music_player::Click;
         let card = &mut self.data.actions.player;
-        match music_player::click(card.chosen.as_ref(), &self.groups, card.starting, card.nothing) {
+        match echo_core::music_player::click(&card.choice, &self.groups, card.starting) {
             Click::Choose => self.choose_player(index, String::new()),
+            Click::OpenEchoPanel => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.open_panel(PanelKind::Music);
+                }
+                self.popups.opened(PanelKind::Music, &mut self.data);
+                self.scheduler.mark(PANEL);
+            }
             Click::Show(window) => {
                 echo_platform::windows::actions::activate(window);
             }
@@ -1510,11 +1526,15 @@ impl App {
     /// What the player's threads found; a player that did not start brings the chooser up.
     fn receive_player(&mut self) {
         let open = self.player_open();
-        let (changed, failed) = self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
-        if changed {
+        let res = self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
+        if res.changed {
             self.scheduler.mark(DATA | PANEL);
         }
-        if let Some(note) = failed {
+        if res.missing {
+            let saved = app_actions::save_layout(&self.dir, |s| s.hub_player = echo_core::hub::PlayerChoice::Unset);
+            self.take_layout(saved);
+        }
+        if let Some(note) = res.failed {
             self.choose_player(0, note);
         }
     }
@@ -1862,6 +1882,18 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::Tool(msg) => {
+                if matches!(
+                    msg,
+                    crate::shell::bar_tools::ToolMsg::DownloadOpen(_)
+                        | crate::shell::bar_tools::ToolMsg::DownloadReveal(_)
+                        | crate::shell::bar_tools::ToolMsg::DownloadsOpenFolder
+                ) {
+                    if let Some(s) = self.screens.get_mut(index) {
+                        if s.tool_popup() == Some(PanelKind::Downloads) {
+                            s.close_panel();
+                        }
+                    }
+                }
                 self.tools.apply(msg, &self.dir, &mut self.data);
                 self.scheduler.mark(DATA | PANEL);
             }
@@ -1879,6 +1911,9 @@ impl App {
                 }
                 if kind == PanelKind::Projects {
                     self.tools.projects(&self.dir, &mut self.data);
+                }
+                if kind == PanelKind::Downloads {
+                    self.tools.sync_downloads(&mut self.data, true, true);
                 }
                 if kind == PanelKind::Calendar && self.data.calendar.needs_refresh(self.started.elapsed()) {
                     if let Some(worker) = &self.calendar {
@@ -3178,6 +3213,13 @@ impl Handler for App {
         self.actions.hub_media(self.chat.as_ref().is_some_and(|c| c.hub_has("music")), &mut self.data.actions);
         self.data.hub_notes =
             if self.chat.as_ref().is_some_and(|c| c.hub_has("clipboard")) { self.clip.hub_notes() } else { Vec::new() };
+        let want_downloads = (self.screens.iter().any(Screen::shows_clock)
+            && self.data.layout.entries.iter().any(|e| e.r#type == "widget" && e.id == "downloads"))
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Downloads))
+            || self.chat.as_ref().is_some_and(|c| c.hub_has("downloads"));
+        if self.tools.sync_downloads(&mut self.data, want_downloads, false) {
+            self.scheduler.mark(DATA | PANEL);
+        }
         if let Some(chat) = &mut self.chat {
             chat.hub_snapshot(&self.data);
             chat.update(&self.gfx, &self.theme);
@@ -3203,6 +3245,34 @@ impl Handler for App {
                 }
             } else if id == "clipboard" {
                 self.show_clipboard(false, None);
+            } else if id == "downloads" {
+                self.tools.apply(crate::shell::bar_tools::ToolMsg::DownloadsOpenFolder, &self.dir, &mut self.data);
+            } else if id == "music-launch" {
+                use echo_core::hub::{click_player, PlayerClick};
+                match click_player(&self.settings.hub_player, &self.groups) {
+                    PlayerClick::Choose => {
+                        if let Some(chat) = &mut self.chat {
+                            chat.open_hub_player_chooser_from_app();
+                        }
+                    }
+                    PlayerClick::OpenEchoPanel => {
+                        if let Some(screen) = self.screens.first_mut() {
+                            screen.open_panel(PanelKind::Music);
+                        }
+                        self.action(0, Msg::Open(PanelKind::Music));
+                    }
+                    PlayerClick::Nothing => {}
+                    PlayerClick::ShowWindow(window) => {
+                        if std::env::var_os("ECHO_TEST").is_none() {
+                            echo_platform::windows::actions::activate(window);
+                        }
+                    }
+                    PlayerClick::LaunchApp => {
+                        if let Some(chat) = &mut self.chat {
+                            chat.launch_hub_player();
+                        }
+                    }
+                }
             } else {
                 let kind = match id {
                     "music" => PanelKind::Music,
@@ -3412,6 +3482,8 @@ impl Handler for App {
                 && self.data.calendar.scroll.is_moving()
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Notifications))
                 && self.data.notifications.scroll.is_moving()
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Downloads))
+                && self.data.tools.downloads_scroll.is_moving()
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update))
                 && self.data.update.is_scrolling();
         if (self.screens.iter().any(Screen::aliases_open) && self.data.actions.aliases_panel.is_scrolling())

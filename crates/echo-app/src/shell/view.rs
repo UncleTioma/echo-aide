@@ -30,6 +30,7 @@ pub enum PanelKind {
     Calculator,
     IpCalc,
     Projects,
+    Downloads,
     Calendar,
     Volume,
     /// The player popup.
@@ -672,6 +673,7 @@ fn panel_body(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind, r: Rect) {
         // Drawn by `panel_mut`, which can scroll it.
         PanelKind::Update => {}
         PanelKind::Notifications => {}
+        PanelKind::Downloads => popups::downloads_panel(ui, data, r),
         PanelKind::Card => super::clip::pill::panel(ui, data, r),
         PanelKind::Timer => popups::timer_panel(ui, data, r),
         PanelKind::Password => popups::password_panel(ui, data, r),
@@ -694,6 +696,10 @@ pub fn panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, kind: PanelKind) -> bool 
         }
         PanelKind::Notifications => {
             popups::notifications_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Downloads => {
+            popups::downloads_panel_mut(ui, data, r);
             false
         }
         PanelKind::Calculator => {

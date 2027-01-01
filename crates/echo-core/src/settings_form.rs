@@ -59,6 +59,7 @@ pub enum Id {
     Language,
     NewsLanguage,
     HubName,
+    HubPlayer,
     ShellMode,
     BarMode,
     VoiceHotkey,
@@ -223,6 +224,13 @@ pub fn rows(s: &Settings, cx: &Context) -> Vec<Row> {
 
     let g = Section::General;
     add(g, HubName, Text, "Your name", "Leave empty to use your Windows account name.");
+    add(
+        g,
+        HubPlayer,
+        Button("Change…"),
+        "Player",
+        "Music player opened from the bar and the Hub's \"Now playing\" card.",
+    );
     add(g, Theme, Select, "Echo theme", "Applies to the Echo window and Echo Bar.");
     add(
         g,
@@ -366,6 +374,7 @@ pub fn model_field(s: &Settings) -> Option<&String> {
 pub fn value(id: Id, s: &Settings) -> String {
     match id {
         Id::HubName => s.hub_name.clone(),
+        Id::HubPlayer => crate::hub::player_choice_name(&s.hub_player),
         Id::Language => s.language.clone(),
         Id::NewsLanguage => s.news_language.clone(),
         Id::Theme => s.theme.clone(),

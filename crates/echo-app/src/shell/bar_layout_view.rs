@@ -267,14 +267,14 @@ fn tooltip(data: &BarData, u: Unit) -> Option<String> {
         quota_window: &e.window,
         voice,
         track: data.actions.music.as_ref().map(|m| m.title.as_str()),
-        player: data.actions.player.chosen.as_ref().map(|p| p.name.as_str()),
+        player: Some(&data.actions.player.choice),
         player_starting: data.actions.player.starting,
-        no_player: data.actions.player.nothing,
         recorder: data.actions.recorder,
         timers: timer.timers.len(),
         timer_title: timer.timers.first().map(|t| t.0.as_str()),
         phase: timer.pomodoro.as_ref().map(|p| p.phase),
         pomodoros: timer.completed,
+        downloads_newest: data.tools.downloads.files.first().map(|f| f.name.as_str()),
     };
     bar_tooltip::text(&e.id, &e.variant, &facts)
 }
@@ -286,6 +286,7 @@ fn opens(kind: PanelKind, id: &str) -> bool {
         PanelKind::Recorder => id == "recorder",
         PanelKind::Tray => id == "tray",
         PanelKind::Notifications => id == "notifications",
+        PanelKind::Downloads => id == "downloads",
         PanelKind::Volume => id == "volume",
         PanelKind::Music | PanelKind::Player => id == "music",
         PanelKind::SystemLoad => matches!(id, "cpu" | "ram" | "gpu" | "network" | "ping" | "hardware"),

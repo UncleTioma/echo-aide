@@ -3,10 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::apps::{button_for_identity, normalise_exe, AppGroup, Identity, WindowId};
 use crate::catalog::{self, base_name, ext_lower, Launch, RawScan};
+use crate::hub::PlayerChoice;
 use crate::i18n::{tr, tr_args};
 use crate::settings::BarLayout;
 
@@ -17,7 +18,8 @@ const NOTHING: &str = "none";
 const APPS_FOLDER: &str = r"shell:AppsFolder\";
 
 /// An installed program that can be chosen.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Player {
     pub name: String,
     /// What the shell opens: a shortcut or `shell:AppsFolder\<id>`.
@@ -29,26 +31,19 @@ pub struct Player {
 
 // ---- settings ----
 
-pub fn chosen(layout: &BarLayout) -> Option<Player> {
-    let saved = layout.items.get(MUSIC)?.get("player")?;
+/// Migrates a legacy 0.52 bar music player choice out of `bar_layout.items["music"]["player"]`.
+pub fn take_bar_player(layout: &mut BarLayout) -> Option<PlayerChoice> {
+    let item = layout.items.get_mut(MUSIC)?;
+    let saved = item.remove("player")?;
+    if item.is_empty() {
+        layout.items.remove(MUSIC);
+    }
+    if saved.as_str() == Some(NOTHING) {
+        return Some(PlayerChoice::Nothing);
+    }
     let text = |key: &str| saved.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let player = Player { name: text("name"), target: text("target"), exe: text("exe"), aumid: text("aumid") };
-    (!player.name.is_empty() && !player.target.is_empty()).then_some(player)
-}
-
-pub fn choose(layout: &mut BarLayout, p: &Player) {
-    let saved = json!({ "name": p.name, "target": p.target, "exe": p.exe, "aumid": p.aumid });
-    layout.items.entry(MUSIC.into()).or_default().insert("player".into(), saved);
-}
-
-/// "Don't open anything" was chosen, which is not the same as no choice yet.
-pub fn opens_nothing(layout: &BarLayout) -> bool {
-    layout.items.get(MUSIC).and_then(|m| m.get("player")).and_then(Value::as_str) == Some(NOTHING)
-}
-
-/// Forgets the player and stops asking for one.
-pub fn choose_nothing(layout: &mut BarLayout) {
-    layout.items.entry(MUSIC.into()).or_default().insert("player".into(), NOTHING.into());
+    (!player.name.is_empty() && !player.target.is_empty()).then_some(PlayerChoice::App(player))
 }
 
 /// "Hide when nothing is playing".
@@ -90,13 +85,14 @@ pub fn room(playing: bool, hides_idle: bool, editing: bool) -> Room {
     }
 }
 
-/// Name and tooltip of the idle widget. `nothing`: it opens nothing by choice.
-pub fn idle_name(player: Option<&str>, starting: bool, nothing: bool) -> String {
-    match player {
-        Some(name) if starting => tr_args("Opening {name}…", &[("name", name)]),
-        Some(name) => tr_args("Open {name}", &[("name", name)]),
-        None if nothing => tr("Music").into(),
-        None => tr("Choose a music player").into(),
+/// Name and tooltip of the idle bar widget.
+pub fn idle_name(choice: &PlayerChoice, starting: bool) -> String {
+    match choice {
+        PlayerChoice::App(p) if starting => tr_args("Opening {name}…", &[("name", p.name.as_str())]),
+        PlayerChoice::App(p) => tr_args("Open {name}", &[("name", p.name.as_str())]),
+        PlayerChoice::Echo => tr_args("Open {name}", &[("name", tr("Echo radio"))]),
+        PlayerChoice::Nothing => tr("Music").into(),
+        PlayerChoice::Unset => tr("Choose a music player").into(),
     }
 }
 
@@ -130,6 +126,7 @@ impl Absence {
 pub enum Click {
     /// No player is chosen: ask.
     Choose,
+    OpenEchoPanel,
     /// It runs already.
     Show(WindowId),
     Start,
@@ -139,12 +136,16 @@ pub enum Click {
     Nothing,
 }
 
-pub fn click(player: Option<&Player>, groups: &[AppGroup], starting: bool, nothing: bool) -> Click {
-    let Some(p) = player else { return if nothing { Click::Nothing } else { Click::Choose } };
-    match window(p, groups) {
-        Some(id) => Click::Show(id),
-        None if starting => Click::Wait,
-        None => Click::Start,
+pub fn click(choice: &PlayerChoice, groups: &[AppGroup], starting: bool) -> Click {
+    match choice {
+        PlayerChoice::Unset => Click::Choose,
+        PlayerChoice::Echo => Click::OpenEchoPanel,
+        PlayerChoice::Nothing => Click::Nothing,
+        PlayerChoice::App(p) => match window(p, groups) {
+            Some(id) => Click::Show(id),
+            None if starting => Click::Wait,
+            None => Click::Start,
+        },
     }
 }
 
@@ -203,7 +204,7 @@ const PLAYERS: &[Known] = &[
     known(&["spotify", "spotify music"], &["spotifyab.spotifymusic_zpdnekdrzrea0"]),
     known(&["deezer", "deezer music"], &["deezer.62021768415af_q7m17pa7q8kj0"]),
     known(&["apple music", "apple music preview"], &["appleinc.applemusicwin_nzyj5cx40ttqa"]),
-    known(&["youtube music", "youtube music desktop app"], &[]),
+    known(&["youtube music", "youtube music app", "youtube music desktop app"], &[]),
     known(&["tidal", "tidal music"], &["wimpmusic.27241e05630ea_kn85bz84x7te4"]),
     known(&["amazon music"], &["amazonmobilellc.amazonmusic_kc6t79cpj4tp0"]),
     known(&["qobuz"], &[]),
@@ -370,9 +371,10 @@ mod tests {
         assert_eq!(names(&found), ["YouTube Music", "SoundCloud"]);
         assert!(found.iter().all(|p| p.exe.is_empty() && p.aumid.starts_with("Chrome._crx_")));
         let browser = group(1, r"C:\Google\Chrome\chrome.exe", "Chrome");
-        assert_eq!(click(Some(&found[0]), std::slice::from_ref(&browser), false, false), Click::Start);
+        let ytm = PlayerChoice::App(found[0].clone());
+        assert_eq!(click(&ytm, std::slice::from_ref(&browser), false), Click::Start);
         let app = group(2, r"C:\Google\Chrome\chrome.exe", "chrome._crx_cinh");
-        assert_eq!(click(Some(&found[0]), &[browser, app], false, false), Click::Show(2));
+        assert_eq!(click(&ytm, &[browser, app], false), Click::Show(2));
     }
 
     fn group(id: WindowId, exe: &str, aumid: &str) -> AppGroup {
@@ -389,19 +391,21 @@ mod tests {
             exe: r"C:\u\Spotify\Spotify.exe".into(),
             aumid: "Spotify.Shortcut".into(),
         };
+        let app = PlayerChoice::App(p.clone());
         let other = group(3, r"C:\x\notepad.exe", "");
-        assert_eq!(click(None, &[], false, false), Click::Choose);
-        assert_eq!(click(None, &[], false, true), Click::Nothing);
-        assert_eq!(click(Some(&p), std::slice::from_ref(&other), false, false), Click::Start);
-        assert_eq!(click(Some(&p), std::slice::from_ref(&other), true, false), Click::Wait);
+        assert_eq!(click(&PlayerChoice::Unset, &[], false), Click::Choose);
+        assert_eq!(click(&PlayerChoice::Echo, &[], false), Click::OpenEchoPanel);
+        assert_eq!(click(&PlayerChoice::Nothing, &[], false), Click::Nothing);
+        assert_eq!(click(&app, std::slice::from_ref(&other), false), Click::Start);
+        assert_eq!(click(&app, std::slice::from_ref(&other), true), Click::Wait);
         // Its window names itself otherwise than the shortcut, or not at all.
         for aumid in ["", "Spotify.Window"] {
             let own = group(7, r"c:\U\spotify\spotify.EXE", aumid);
-            assert_eq!(click(Some(&p), &[other.clone(), own], true, false), Click::Show(7), "{aumid}");
+            assert_eq!(click(&app, &[other.clone(), own], true), Click::Show(7), "{aumid}");
         }
         // Pinned but not running: a button without windows.
         let pinned = AppGroup { windows: Vec::new(), ..group(8, &p.exe, "") };
-        assert_eq!(click(Some(&p), &[pinned], false, false), Click::Start);
+        assert_eq!(click(&app, &[pinned], false), Click::Start);
     }
 
     #[test]
@@ -444,48 +448,91 @@ mod tests {
     }
 
     #[test]
-    fn the_choice_and_the_option_survive_saving_and_old_settings_have_neither() {
+    fn hides_idle_survives_saving_and_damaged_values_fall_back() {
         let mut layout = BarLayout::default();
-        assert_eq!((chosen(&layout), hides_idle(&layout)), (None, false));
+        assert!(!hides_idle(&layout));
         set_hides_idle(&mut layout, false);
         assert_eq!(layout, BarLayout::default());
-        let p = Player {
-            name: "Deezer".into(),
-            target: r"C:\SM\Deezer.lnk".into(),
-            exe: r"C:\d.exe".into(),
-            aumid: "d".into(),
-        };
-        choose(&mut layout, &p);
         set_hides_idle(&mut layout, true);
         let text = serde_json::json!({ "bar_layout": layout }).to_string();
         let again = import::parse(&text).settings.bar_layout;
-        assert_eq!((chosen(&again), hides_idle(&again)), (Some(p.clone()), true));
+        assert!(hides_idle(&again));
         set_hides_idle(&mut layout, false);
-        assert_eq!((chosen(&layout), hides_idle(&layout)), (Some(p), false));
-        // Damaged values are no choice.
+        assert!(!hides_idle(&layout));
         let bad = import::parse(r#"{"bar_layout":{"version":5,"items":{"music":{"player":"x","hide_idle":3}}}}"#);
-        assert_eq!((chosen(&bad.settings.bar_layout), hides_idle(&bad.settings.bar_layout)), (None, false));
+        assert_eq!(bad.settings.hub_player, PlayerChoice::Unset);
+        assert!(!hides_idle(&bad.settings.bar_layout));
+        assert!(!bad.settings.bar_layout.items["music"].contains_key("player"));
     }
 
     #[test]
-    fn no_choice_a_player_and_nothing_are_three_saved_states() {
-        let p = Player { name: "Deezer".into(), target: r"C:\SM\Deezer.lnk".into(), ..Player::default() };
-        let saved = |layout: &BarLayout| {
-            let text = serde_json::json!({ "bar_layout": layout }).to_string();
-            let layout = import::parse(&text).settings.bar_layout;
-            (chosen(&layout), opens_nothing(&layout), hides_idle(&layout))
+    fn legacy_bar_player_migrates_with_bar_taking_precedence() {
+        let spotify = Player {
+            name: "Spotify".into(),
+            target: r"C:\SM\Spotify.lnk".into(),
+            exe: r"C:\Apps\Spotify.exe".into(),
+            aumid: "Spotify.Shortcut".into(),
         };
-        let mut layout = BarLayout::default();
-        assert_eq!(saved(&layout), (None, false, false));
-        choose(&mut layout, &p);
-        set_hides_idle(&mut layout, true);
-        assert_eq!(saved(&layout), (Some(p.clone()), false, true));
-        choose_nothing(&mut layout);
-        assert_eq!(saved(&layout), (None, true, true));
-        set_hides_idle(&mut layout, false);
-        assert_eq!(saved(&layout), (None, true, false));
-        choose(&mut layout, &p);
-        assert_eq!(saved(&layout), (Some(p), false, false));
+        let deezer = Player { name: "Deezer".into(), target: r"C:\SM\Deezer.lnk".into(), ..Player::default() };
+
+        // Nothing set.
+        let none = crate::settings::parse("{}").0;
+        assert_eq!(none.hub_player, PlayerChoice::Unset);
+
+        // Bar only (app + hide_idle preserved, player removed from bar_layout).
+        let bar_only = serde_json::json!({
+            "bar_layout": {
+                "version": 5,
+                "items": {
+                    "music": {
+                        "player": spotify,
+                        "hide_idle": true
+                    }
+                }
+            }
+        })
+        .to_string();
+        let parsed = crate::settings::parse(&bar_only).0;
+        assert_eq!(parsed.hub_player, PlayerChoice::App(spotify.clone()));
+        assert!(hides_idle(&parsed.bar_layout));
+        assert!(!parsed.bar_layout.items["music"].contains_key("player"));
+        let reencoded = crate::settings::to_json(&parsed);
+        assert!(!reencoded.contains("\"player\""));
+
+        // Bar only ("Don't open anything", empty music item removed).
+        let bar_nothing = r#"{"bar_layout":{"version":5,"items":{"music":{"player":"none"}}}}"#;
+        let parsed = crate::settings::parse(bar_nothing).0;
+        assert_eq!(parsed.hub_player, PlayerChoice::Nothing);
+        assert!(!parsed.bar_layout.items.contains_key("music"));
+
+        // Hub only.
+        let hub_only = serde_json::json!({ "hub_player": PlayerChoice::Echo }).to_string();
+        let parsed = crate::settings::parse(&hub_only).0;
+        assert_eq!(parsed.hub_player, PlayerChoice::Echo);
+
+        // Both differ: bar wins (app over Echo, and "none" over app).
+        let both_app_wins = serde_json::json!({
+            "hub_player": PlayerChoice::Echo,
+            "bar_layout": { "version": 5, "items": { "music": { "player": deezer } } }
+        })
+        .to_string();
+        let mut parsed = crate::settings::parse(&both_app_wins).0;
+        assert_eq!(parsed.hub_player, PlayerChoice::App(deezer));
+        assert!(!parsed.bar_layout.items.contains_key("music"));
+
+        // Once migrated, later changes to hub_player are not overwritten on reload.
+        parsed.hub_player = PlayerChoice::Echo;
+        let saved = crate::settings::to_json(&parsed);
+        assert_eq!(crate::settings::parse(&saved).0.hub_player, PlayerChoice::Echo);
+
+        let both_nothing_wins = serde_json::json!({
+            "hub_player": PlayerChoice::App(spotify),
+            "bar_layout": { "version": 5, "items": { "music": { "player": "none" } } }
+        })
+        .to_string();
+        let parsed = crate::settings::parse(&both_nothing_wins).0;
+        assert_eq!(parsed.hub_player, PlayerChoice::Nothing);
+        assert!(!parsed.bar_layout.items.contains_key("music"));
     }
 
     #[test]

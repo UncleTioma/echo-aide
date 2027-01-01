@@ -30,17 +30,16 @@ pub struct Facts<'a> {
     pub voice: &'a str,
     /// Title of the playing track.
     pub track: Option<&'a str>,
-    /// Name of the chosen music player, and whether it is being opened.
-    pub player: Option<&'a str>,
+    /// Chosen music player state.
+    pub player: Option<&'a crate::hub::PlayerChoice>,
     pub player_starting: bool,
-    /// The music widget opens nothing by choice.
-    pub no_player: bool,
     pub recorder: RecorderChip,
     /// Running countdowns and the title of the first one.
     pub timers: usize,
     pub timer_title: Option<&'a str>,
     pub phase: Option<Phase>,
     pub pomodoros: u32,
+    pub downloads_newest: Option<&'a str>,
 }
 
 /// Text for widget `id` in `variant`. App, shortcut and alias buttons carry their own names.
@@ -56,6 +55,10 @@ pub fn text(id: &str, variant: &str, f: &Facts) -> Option<String> {
         "ipcalc" => tr("IP Calculator").into(),
         "map" => tr("Map").into(),
         "projects" => tr("Project Launcher").into(),
+        "downloads" => match f.downloads_newest {
+            Some(name) if !name.is_empty() => format!("{} · {name}", tr("Downloads")),
+            _ => tr("Downloads").into(),
+        },
         "terminal" => tr("Open native terminal").into(),
         "aliases" => tr("Aliases").into(),
         "tray" => tr("Tray apps").into(),
@@ -65,7 +68,9 @@ pub fn text(id: &str, variant: &str, f: &Facts) -> Option<String> {
         "music" => match f.track {
             Some("") => tr("Music").into(),
             Some(title) => title.into(),
-            None => crate::music_player::idle_name(f.player, f.player_starting, f.no_player),
+            None => {
+                crate::music_player::idle_name(f.player.unwrap_or(&crate::hub::PlayerChoice::Unset), f.player_starting)
+            }
         },
         "recorder" => f.recorder.name(),
         "weather" => f.weather.filter(|w| !w.is_empty()).unwrap_or(tr("Weather unavailable")).into(),

@@ -2148,8 +2148,6 @@ Disk	Диск
 Upload	Відвантаження
 
 Open player	Відкрити плеєр
-{n} day until New Year	До Нового року: {n} день|До Нового року: {n} дні|До Нового року: {n} днів
-{n} days until New Year	До Нового року: {n} днів
 File search	Пошук файлів
 IP calc	IP-кальк.
 Timer 5 min	Таймер 5 хв
@@ -2163,3 +2161,14 @@ Choose	Обрати
 Main pair	Основна пара
 Extra pair 1	Додаткова пара 1
 Extra pair 2	Додаткова пара 2
+Downloads	Завантаження
+Recent files in your Downloads folder	Останні файли в теці «Завантаження»
+No files in Downloads	У завантаженнях порожньо
+Downloads folder unavailable	Тека завантажень недоступна
+{n} d	{n} дн.
+Echo radio / music panel	Ехо радіо / музична панель
+Echo radio	Ехо радіо
+Change player	Змінити плеєр
+Player	Плеєр
+Music player opened from the bar and the Hub's "Now playing" card.	Музичний плеєр, який відкривають бар і картка «Зараз грає» в Огляді.
+Ask on first click	Запитати при першому натисканні

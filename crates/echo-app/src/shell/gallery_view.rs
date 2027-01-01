@@ -250,6 +250,7 @@ pub(super) fn sample(data: &BarData) -> BarData {
         }),
         ..ActionsData::default()
     };
+    super::bar_tools::sample(&mut s);
     s
 }
 
