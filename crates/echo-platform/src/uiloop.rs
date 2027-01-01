@@ -112,6 +112,8 @@ pub enum Event {
     /// The PC came back from sleep.
     Woke,
     SystemChanged,
+    LayoutChanged,
+    LayoutSwitchHint,
     /// A Windows setting, theme or system colour changed.
     LookChanged,
     AudioDeviceChanged,

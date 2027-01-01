@@ -23,6 +23,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- The keyboard layout indicator on the bar no longer stays on the old language after Alt+Shift, Ctrl+Shift or Win+Space.
 - Changing the interface language in the setup wizard or settings now updates the bar, tray menu, dialogs, weather, and chat hub immediately without freezing or clearing cached weather readings.
 - Weather: `/weather` and the Weather panel tab now show up to 7 days of forecast below the current weather.
 - Hub: the start screen no longer shows the side arrows; Alt+Left / Alt+Right still open the side panels.

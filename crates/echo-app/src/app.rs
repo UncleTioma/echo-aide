@@ -179,6 +179,7 @@ struct App {
     notif_obstacles: Vec<echo_core::screen_side::Rect>,
     language: echo_core::i18n::Language,
     weather_preserve_on_error: bool,
+    layout_refresh: echo_core::keys::LayoutRefresh,
 }
 
 fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notification {
@@ -321,12 +322,12 @@ impl App {
         echo_gfx::set_reduced_motion(!look.animations);
         let theme = crate::shell::look::theme(theme_choice(services::theme_id(&settings), &look));
         let services = Services::new();
-        let mut data = BarData {
-            clock: clock_text(),
-            system: services.snapshot(),
-            layout: settings.bar_layout.clone(),
-            ..BarData::default()
-        };
+        let mut system = services.snapshot();
+        if system.layout.is_empty() {
+            system.layout = echo_platform::system_widgets::thread_layout().unwrap_or_default();
+        }
+        let mut data =
+            BarData { clock: clock_text(), system, layout: settings.bar_layout.clone(), ..BarData::default() };
         let icon_px = monitors::enumerate()
             .iter()
             .filter(|m| m.primary)
@@ -427,6 +428,7 @@ impl App {
             notif_obstacles: Vec::new(),
             language: echo_core::i18n::language(),
             weather_preserve_on_error: false,
+            layout_refresh: Default::default(),
             popups: Default::default(),
             players: crate::shell::music_player::Players::new(dir, icon_px),
             tools: Default::default(),
@@ -1943,6 +1945,7 @@ impl App {
             }
             Msg::Layout(layout) => {
                 echo_platform::system_widgets::switch_layout(layout);
+                self.layout_refresh.arm(self.started.elapsed());
                 if let Some(s) = self.screens.get_mut(index) {
                     s.close_panel();
                     self.scheduler.mark(PANEL);
@@ -2765,12 +2768,32 @@ impl App {
         );
     }
 
+    fn take_snapshot(&mut self) {
+        let prev_layout = std::mem::take(&mut self.data.system.layout);
+        self.data.system = self.services.snapshot();
+        if self.data.system.layout.is_empty() {
+            self.data.system.layout = prev_layout;
+        }
+    }
+
+    fn refresh_layout(&mut self) -> bool {
+        let Some(layout) = echo_platform::system_widgets::current_layout() else {
+            return false;
+        };
+        if layout == self.data.system.layout {
+            return false;
+        }
+        self.data.system.layout = layout;
+        self.scheduler.mark(DATA);
+        true
+    }
+
     fn set_volume(&mut self, value: f32) {
         if let Err(e) = self.services.set_volume(value) {
             warn!("set volume: {e}");
             return;
         }
-        self.data.system = self.services.snapshot();
+        self.take_snapshot();
         self.data.pill.volume =
             self.data.system.volume.map(|value| echo_core::pill::Volume { value, changed_at: self.started.elapsed() });
         self.scheduler.mark(DATA);
@@ -2783,7 +2806,7 @@ impl App {
             warn!("mute: {e}");
             return;
         }
-        self.data.system = self.services.snapshot();
+        self.take_snapshot();
         self.scheduler.mark(DATA);
     }
     fn volume_key(&mut self, key: echo_core::volume_keys::VolumeKey) {
@@ -3058,7 +3081,7 @@ impl Handler for App {
                 }
                 let before = self.data.system.volume;
                 let before_battery = self.data.system.battery_state;
-                self.data.system = self.services.snapshot();
+                self.take_snapshot();
                 if self.data.system.volume != before {
                     self.data.pill.volume = self
                         .data
@@ -3075,9 +3098,15 @@ impl Handler for App {
                 // Dark or light may have been switched in Windows.
                 self.apply_settings();
             }
+            Event::LayoutChanged => {
+                self.refresh_layout();
+            }
+            Event::LayoutSwitchHint => {
+                self.layout_refresh.arm(self.started.elapsed());
+            }
             Event::AudioDeviceChanged => {
                 self.services.rebind_audio();
-                self.data.system = self.services.snapshot();
+                self.take_snapshot();
                 self.scheduler.mark(DATA);
             }
             Event::WorkerReady => {
@@ -3466,6 +3495,9 @@ impl Handler for App {
         }
         self.sync_workflow_notices();
         self.data.now = self.started.elapsed();
+        if self.layout_refresh.poll(self.data.now) {
+            self.refresh_layout();
+        }
         let clock = clock_text();
         if clock != self.data.clock {
             self.data.clock = clock;
@@ -3679,6 +3711,10 @@ impl Handler for App {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         if let Some(d) = self.tools.next_wake() {
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
+        if let Some(d) = self.layout_refresh.next_wake(self.data.now) {
+            let d = d + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         if self.screens.iter().any(Screen::shows_clock) {
