@@ -455,6 +455,9 @@ impl ChatView {
                     self.hub.player_picker.scroll(notches);
                     return true;
                 }
+                if self.hub.rate_select.iter().any(|s| s.open) {
+                    return false;
+                }
                 if self.hub.drag.is_none() && !self.hub.viewport.contains(at) {
                     return false;
                 }
@@ -997,5 +1000,58 @@ mod tests {
         assert!(!view.feed.is_moving());
         let after = frame(&mut view, Input::at(at).with_wheel(0.0, notches));
         assert!(before != after, "the settings did not move");
+    }
+
+    #[test]
+    fn wheel_scrolls_open_rate_select_popup_and_leaves_hub_still_inside_and_outside_popup() {
+        use crate::shell::host::wheel_notches;
+        use echo_ui::{Key, KeyPress};
+        let mut view = ChatView::default();
+        view.hub.editing = true;
+        view.hub.rates_choosing = true;
+        let empty = data(&[], false);
+        let bounds = Rect::new(0.0, 0.0, 480.0, 500.0);
+        let theme = Theme::dark();
+        let mut session = Session::<Msg>::new();
+        let frame = |session: &mut Session<Msg>, view: &mut ChatView, input: Input| {
+            let mut canvas = RecordingCanvas::new();
+            session.run(&mut canvas, &theme, 1.0, &input, bounds, |ui| {
+                view.view(ui, &empty);
+            });
+            canvas.ops
+        };
+        frame(&mut session, &mut view, Input::default());
+        assert!(view.hub.max_scroll > 0.0);
+
+        let from_hit = session
+            .frame()
+            .hits
+            .iter()
+            .find(|h| h.name == format!("{}: {}", tr("Main pair"), tr("From")))
+            .unwrap()
+            .clone();
+        session.focus(from_hit.id);
+        frame(&mut session, &mut view, Input::default().with_key(KeyPress::plain(Key::Enter)));
+        assert!(view.hub.rate_select[0].open);
+
+        let list_rect = session.frame().hits.iter().find(|h| h.role == echo_ui::Role::List && h.scroll).unwrap().rect;
+        let inside_popup = list_rect.center();
+        let outside_popup = Point::new(bounds.right() - 20.0, bounds.bottom() - 70.0);
+        assert!(view.hub.viewport.contains(outside_popup));
+        assert!(!list_rect.contains(outside_popup));
+
+        let notches = wheel_notches(usize::from(-120i16 as u16) << 16);
+        assert_eq!(notches, 1.0);
+
+        assert!(!view.wheel(outside_popup, notches, (bounds.w, bounds.h)));
+        assert_eq!(view.hub.offset, 0.0);
+        assert!(!view.wheel(inside_popup, notches, (bounds.w, bounds.h)));
+        assert_eq!(view.hub.offset, 0.0);
+
+        let before = frame(&mut session, &mut view, Input::at(inside_popup).at_time(0));
+        frame(&mut session, &mut view, Input::at(inside_popup).with_wheel(0.0, notches).at_time(100));
+        let after = frame(&mut session, &mut view, Input::at(inside_popup).at_time(250));
+        assert_ne!(before, after);
+        assert_eq!(view.hub.offset, 0.0);
     }
 }

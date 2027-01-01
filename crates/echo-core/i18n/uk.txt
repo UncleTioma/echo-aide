@@ -2175,3 +2175,6 @@ Player	Плеєр
 Music player opened from the bar and the Hub's "Now playing" card.	Музичний плеєр, який відкривають бар і картка «Зараз грає» в Огляді.
 Ask on first click	Запитати при першому натисканні
 Next days	Наступні дні
+From	З
+To	У
+rates|None	Немає

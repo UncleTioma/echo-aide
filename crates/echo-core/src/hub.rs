@@ -525,22 +525,73 @@ mod data_tests {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct RatesChoice {
-    /// Empty keeps the existing currency-widget default.
-    pub symbols: Vec<String>,
-    pub base: String,
+    pub pairs: Vec<(String, String)>,
+}
+impl<'de> Deserialize<'de> for RatesChoice {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
+        struct Raw {
+            pairs: Vec<(String, String)>,
+            symbols: Vec<String>,
+            base: String,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let mut choice = if !raw.pairs.is_empty() {
+            Self { pairs: raw.pairs }
+        } else {
+            let base = raw.base.trim().to_ascii_uppercase();
+            if !raw.symbols.is_empty() {
+                let to = if valid_currency_code(&base) { base } else { "UAH".into() };
+                Self {
+                    pairs: raw
+                        .symbols
+                        .into_iter()
+                        .map(|from| {
+                            let target = if from.trim().eq_ignore_ascii_case(&to) && to == "UAH" {
+                                "USD".into()
+                            } else {
+                                to.clone()
+                            };
+                            (from, target)
+                        })
+                        .collect(),
+                }
+            } else if valid_currency_code(&base) {
+                let mut pairs = Vec::new();
+                for code in ["USD", "EUR", "PLN", "GBP", "CHF"] {
+                    if code != base {
+                        pairs.push((code.to_owned(), base.clone()));
+                    }
+                    if pairs.len() == 3 {
+                        break;
+                    }
+                }
+                Self { pairs }
+            } else {
+                Self::default()
+            }
+        };
+        choice.normalize();
+        Ok(choice)
+    }
+}
+fn valid_currency_code(s: &str) -> bool {
+    (2..=12).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 impl RatesChoice {
-    pub fn selection(&self, main: &str, base: &str) -> Vec<String> {
-        if !self.symbols.is_empty() {
-            return self.symbols.clone();
+    pub fn selection(&self, main: &str, base: &str) -> Vec<(String, String)> {
+        if !self.pairs.is_empty() {
+            return self.pairs.clone();
         }
+        let base = if valid_currency_code(base.trim()) { base.trim().to_ascii_uppercase() } else { "UAH".into() };
+        let main = main.trim().to_ascii_uppercase();
         let mut values = Vec::new();
-        for code in [main, "USD", "EUR", "PLN", "GBP", "CHF"] {
-            if code != base && !values.iter().any(|c| c == code) {
-                values.push(code.to_owned());
+        for code in [main.as_str(), "USD", "EUR", "PLN", "GBP", "CHF"] {
+            if !code.is_empty() && code != base && !values.iter().any(|(f, _)| f == code) {
+                values.push((code.to_owned(), base.clone()));
             }
             if values.len() == 3 {
                 break;
@@ -549,15 +600,48 @@ impl RatesChoice {
         values
     }
     pub fn normalize(&mut self) {
-        let valid = |s: &str| (2..=12).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric());
-        self.base = self.base.trim().to_ascii_uppercase();
-        if !valid(&self.base) {
-            self.base.clear();
-        }
-        self.symbols =
-            self.symbols.iter().map(|s| s.trim().to_ascii_uppercase()).filter(|s| valid(s)).take(3).collect();
-        self.symbols.dedup();
+        let mut seen = std::collections::HashSet::new();
+        self.pairs = self
+            .pairs
+            .iter()
+            .filter_map(|(from, to)| {
+                let from = from.trim().to_ascii_uppercase();
+                let to = to.trim().to_ascii_uppercase();
+                (valid_currency_code(&from) && valid_currency_code(&to) && seen.insert((from.clone(), to.clone())))
+                    .then_some((from, to))
+            })
+            .take(3)
+            .collect();
     }
+}
+
+pub fn format_rate(value: f64) -> String {
+    if !value.is_finite() {
+        return "—".into();
+    }
+    let abs = value.abs();
+    let decimals = if abs >= 10_000.0 {
+        0
+    } else if abs >= 1.0 {
+        2
+    } else {
+        6
+    };
+    let text = format!("{abs:.decimals$}");
+    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    let negative = value < 0.0 && text.bytes().any(|b| matches!(b, b'1'..=b'9'));
+    let mut out = String::from(if negative { "-" } else { "" });
+    for (i, digit) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i) % 3 == 0 {
+            out.push('\u{a0}');
+        }
+        out.push(digit);
+    }
+    if !fraction.is_empty() {
+        out.push('.');
+        out.push_str(fraction);
+    }
+    out
 }
 
 /// An explicit map location wins over weather; no city means an actionable empty card.
@@ -590,16 +674,58 @@ mod choice_tests {
         let (s, warnings) =
             crate::settings::parse(r#"{"hub_rates":{"symbols":["btc","EUR","SOL","GBP"],"base":"uah"}}"#);
         assert!(warnings.is_empty());
-        assert_eq!(s.hub_rates.symbols, ["BTC", "EUR", "SOL"]);
-        assert_eq!(s.hub_rates.base, "UAH");
+        assert_eq!(
+            s.hub_rates.pairs,
+            [("BTC".into(), "UAH".into()), ("EUR".into(), "UAH".into()), ("SOL".into(), "UAH".into())]
+        );
         assert_eq!(crate::settings::parse(&crate::settings::to_json(&s)).0, s);
+
+        let (base_only, warnings) = crate::settings::parse(r#"{"hub_rates":{"symbols":[],"base":"pln"}}"#);
+        assert!(warnings.is_empty());
+        assert_eq!(
+            base_only.hub_rates.pairs,
+            [("USD".into(), "PLN".into()), ("EUR".into(), "PLN".into()), ("GBP".into(), "PLN".into())]
+        );
+
+        let (fresh, warnings) = crate::settings::parse(
+            r#"{"hub_rates":{"pairs":[["eth","usd"],["usd","uah"],["uah","pln"],["eur","usd"]]}}"#,
+        );
+        assert!(warnings.is_empty());
+        assert_eq!(
+            fresh.hub_rates.pairs,
+            [("ETH".into(), "USD".into()), ("USD".into(), "UAH".into()), ("UAH".into(), "PLN".into())]
+        );
+        assert_eq!(crate::settings::parse(&crate::settings::to_json(&fresh)).0, fresh);
+
         assert_eq!(crate::settings::Settings::default().hub_rates, RatesChoice::default());
+        assert_eq!(
+            RatesChoice::default().selection("USD", "UAH"),
+            [("USD".into(), "UAH".into()), ("EUR".into(), "UAH".into()), ("PLN".into(), "UAH".into())]
+        );
     }
     #[test]
     fn map_follows_weather_unless_it_has_its_own_city() {
         assert_eq!(map_city("", " Lviv "), "Lviv");
         assert_eq!(map_city(" Odesa ", "Lviv"), "Odesa");
         assert_eq!(map_city("", ""), "");
+    }
+    #[test]
+    fn ticket_rates_group_thousands_drop_large_decimals_and_keep_small_precision() {
+        assert_eq!(format_rate(49_078.4), "49\u{a0}078");
+        assert_eq!(format_rate(49_078.65), "49\u{a0}079");
+        assert_eq!(format_rate(10_000.0), "10\u{a0}000");
+        assert_eq!(format_rate(1_234_567.89), "1\u{a0}234\u{a0}568");
+        assert_eq!(format_rate(9_999.99), "9\u{a0}999.99");
+        assert_eq!(format_rate(1_234.5), "1\u{a0}234.50");
+        assert_eq!(format_rate(42.15), "42.15");
+        assert_eq!(format_rate(1.0), "1.00");
+        assert_eq!(format_rate(0.023456), "0.023456");
+        assert_eq!(format_rate(0.000123), "0.000123");
+        assert_eq!(format_rate(-12_345.4), "-12\u{a0}345");
+        assert_eq!(format_rate(-0.0000001), "0.000000");
+        assert_eq!(format_rate(f64::NAN), "—");
+        assert_eq!(format_rate(f64::INFINITY), "—");
+        assert_eq!(crate::widgets::format_money(49_078.4), "49078.40");
     }
 }
 

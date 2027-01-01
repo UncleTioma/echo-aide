@@ -24,6 +24,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 ## [Unreleased]
 
 - Project Launcher: linked git worktrees (and folders that only hold them) are no longer listed as separate projects.
+- Hub: the Rates ticket now lets you pick up to three independent currency or crypto pairs (for example `ETH → USD`, `USD → UAH`, `UAH → PLN`, with optional "None" for the extra pairs), shows each stub row as a full pair with its rate without clipping, groups thousands in large values (no decimals from 10 000 up), fits long numbers, and no longer scrolls the hub behind an open currency dropdown.
 - Battery icons and tooltips on the bar and in Quick Settings now show a lightning bolt and plugged-in status whenever the laptop is on AC power, even when Windows does not report it as charging (such as at an 80% charge limit).
 - Bar: aligned the crypto ticker's percentage change to the same baseline as the coin and price.
 - The keyboard layout indicator on the bar no longer stays on the old language after Alt+Shift, Ctrl+Shift or Win+Space.

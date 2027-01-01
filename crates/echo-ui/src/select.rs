@@ -3,7 +3,7 @@
 use crate::canvas::{TextAlign, TextOpts};
 use crate::geom::{Point, Rect};
 use crate::ids::WidgetId;
-use crate::input::Key;
+use crate::input::{Key, KeyPress};
 use crate::interact::Event;
 use crate::layout::Size;
 use crate::record::{PopupKind, PopupRequest, Role};
@@ -19,13 +19,34 @@ const PAD: f32 = 6.0;
 const CHEVRON: char = '\u{E70D}';
 const CHECK: char = '\u{E73E}';
 
-/// Indices of options containing `query` (any case); those starting with it come first.
+/// Indices of options containing `query` (any case); exact matches come first, then prefix matches.
 pub fn filter<S: AsRef<str>>(options: &[S], query: &str) -> Vec<usize> {
     let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return (0..options.len()).collect();
+    }
     let lower: Vec<String> = options.iter().map(|o| o.as_ref().to_lowercase()).collect();
-    let starts = (0..lower.len()).filter(|&i| lower[i].starts_with(&q));
+    let exact = (0..lower.len()).filter(|&i| lower[i] == q);
+    let starts = (0..lower.len()).filter(|&i| lower[i] != q && lower[i].starts_with(&q));
     let inside = (0..lower.len()).filter(|&i| !lower[i].starts_with(&q) && lower[i].contains(&q));
-    starts.chain(inside).collect()
+    exact.chain(starts).chain(inside).collect()
+}
+
+fn apply_key_events<A>(events: &[Event<A>], state: &mut SelectState, matches: &[usize]) -> Option<usize> {
+    let mut chosen = None;
+    for e in events {
+        let key = match e {
+            Event::Key { key, .. } => key.key,
+            Event::Escape => Key::Escape,
+            _ => continue,
+        };
+        match state.key(key, matches.len()) {
+            SelectKey::Choose(i) => chosen = matches.get(i).copied(),
+            SelectKey::Close => state.close(),
+            SelectKey::None => {}
+        }
+    }
+    chosen
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,6 +77,9 @@ impl SelectState {
     }
     pub fn close(&mut self) {
         self.open = false;
+    }
+    pub fn is_scrolling(&self) -> bool {
+        self.open && self.scroll.is_moving()
     }
     /// List navigation over `count` filtered rows.
     pub fn key(&mut self, key: Key, count: usize) -> SelectKey {
@@ -155,7 +179,32 @@ impl<A: Clone> Ui<'_, A> {
         if !state.open {
             return None;
         }
+        let has_edit = self.events().iter().any(|e| {
+            matches!(
+                e,
+                Event::Text { .. }
+                    | Event::Ime { .. }
+                    | Event::Key { key: KeyPress { key: Key::Backspace | Key::Delete, .. }, .. }
+            ) || matches!(
+                e,
+                Event::Key { key: KeyPress { key: Key::Char(_), mods }, .. } if mods.ctrl && !mods.alt
+            )
+        });
+        let mut chosen = None;
+        if !has_edit {
+            let matches = filter(options, state.query.text());
+            state.highlighted = state.highlighted.min(matches.len().saturating_sub(1));
+            chosen = apply_key_events(self.events(), state, &matches);
+            if chosen.is_some() {
+                state.close();
+                return chosen;
+            }
+            if !state.open {
+                return None;
+            }
+        }
         let t = self.theme();
+        let prev_modal = self.modal_from();
         self.shadow(rect, t.radius_lg, &t.shadow_popup);
         self.modal(rect, "select popup");
         self.fill(rect, t.radius_lg, t.popup_bg);
@@ -173,19 +222,8 @@ impl<A: Clone> Ui<'_, A> {
         }
         let matches = filter(options, state.query.text());
         state.highlighted = state.highlighted.min(matches.len().saturating_sub(1));
-
-        let mut chosen = None;
-        for e in self.events() {
-            let key = match e {
-                Event::Key { key, .. } => key.key,
-                Event::Escape => Key::Escape,
-                _ => continue,
-            };
-            match state.key(key, matches.len()) {
-                SelectKey::Choose(i) => chosen = matches.get(i).copied(),
-                SelectKey::Close => state.close(),
-                SelectKey::None => {}
-            }
+        if has_edit {
+            chosen = apply_key_events(self.events(), state, &matches);
         }
 
         let top = search.bottom() + PAD;
@@ -202,47 +240,64 @@ impl<A: Clone> Ui<'_, A> {
                 c,
                 TextOpts { align: TextAlign::Center, ellipsis: true },
             );
-            return chosen;
+        } else {
+            let list = VirtualList::new(matches.len(), ROW_H);
+            let list_id: WidgetId = self.make_id("options");
+            state.scroll.set_extent(list.content_height(), view.h);
+            if std::mem::take(&mut state.reveal) {
+                let to = list.scroll_to_reveal(state.highlighted, state.scroll.offset(), view.h);
+                state.scroll.scroll_to(to);
+            }
+            self.scroll_events(list_id, view, &mut state.scroll, false);
+            let mut spec: Spec<A> = Spec::new(Role::List, tr("Options"));
+            spec.scroll = true;
+            self.widget(list_id, view, spec);
+            let highlighted = state.highlighted;
+            self.virtual_list(&list, view, state.scroll.offset(), |ui, i, row| {
+                let option = matches[i];
+                let label = options[option].as_ref();
+                let id = ui.make_id(label);
+                let mut spec: Spec<A> = Spec::new(Role::ListItem, label);
+                spec.selected = i == highlighted;
+                spec.checked = (option == selected).then_some(true);
+                spec.focus_as = field.response.id;
+                let r = ui.widget(id, row, spec);
+                if i == highlighted {
+                    ui.fill(row, t.radius_sm, t.selected);
+                } else if r.hovered {
+                    ui.fill(row, t.radius_sm, t.hover);
+                }
+                let text = Rect::new(row.x + t.pad_x, row.y, (row.w - 2.0 * t.pad_x - 20.0).max(0.0), row.h);
+                ui.draw_text(label, text, &t.font_body, t.text, TextOpts::default());
+                if option == selected {
+                    ui.glyph(CHECK, Rect::new(row.right() - t.pad_x - 16.0, row.y, 16.0, row.h), t.icon);
+                }
+                if r.clicked {
+                    chosen = Some(option);
+                }
+            });
+            self.scroll_thumb(list_id, view, &state.scroll);
         }
-        let list = VirtualList::new(matches.len(), ROW_H);
-        let list_id: WidgetId = self.make_id("options");
-        state.scroll.set_extent(list.content_height(), view.h);
-        if std::mem::take(&mut state.reveal) {
-            let to = list.scroll_to_reveal(state.highlighted, state.scroll.offset(), view.h);
-            state.scroll.scroll_to(to);
-        }
-        self.scroll_events(list_id, view, &mut state.scroll, false);
-        let mut spec: Spec<A> = Spec::new(Role::List, tr("Options"));
-        spec.scroll = true;
-        self.widget(list_id, view, spec);
-        let highlighted = state.highlighted;
-        self.virtual_list(&list, view, state.scroll.offset(), |ui, i, row| {
-            let option = matches[i];
-            let label = options[option].as_ref();
-            let id = ui.make_id(label);
-            let mut spec: Spec<A> = Spec::new(Role::ListItem, label);
-            spec.selected = i == highlighted;
-            spec.checked = (option == selected).then_some(true);
-            spec.focus_as = field.response.id;
-            let r = ui.widget(id, row, spec);
-            if i == highlighted {
-                ui.fill(row, t.radius_sm, t.selected);
-            } else if r.hovered {
-                ui.fill(row, t.radius_sm, t.hover);
-            }
-            let text = Rect::new(row.x + t.pad_x, row.y, (row.w - 2.0 * t.pad_x - 20.0).max(0.0), row.h);
-            ui.draw_text(label, text, &t.font_body, t.text, TextOpts::default());
-            if option == selected {
-                ui.glyph(CHECK, Rect::new(row.right() - t.pad_x - 16.0, row.y, 16.0, row.h), t.icon);
-            }
-            if r.clicked {
-                chosen = Some(option);
-            }
-        });
-        self.scroll_thumb(list_id, view, &state.scroll);
         if chosen.is_some() {
             state.close();
         }
+        if !state.open {
+            self.restore_modal(prev_modal);
+        }
         chosen
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::filter;
+
+    #[test]
+    fn filter_orders_exact_match_before_prefix_and_substring() {
+        let options = ["BUSD", "USDT", "USD", "USDC"];
+        assert_eq!(filter(&options, "usd"), vec![2, 1, 3, 0]);
+        assert_eq!(filter(&options, " USD "), vec![2, 1, 3, 0]);
+        assert_eq!(filter(&options, "usdt"), vec![1]);
+        assert_eq!(filter(&options, ""), vec![0, 1, 2, 3]);
     }
 }

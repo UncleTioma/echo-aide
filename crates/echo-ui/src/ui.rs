@@ -433,6 +433,14 @@ impl<'a, A: Clone> Ui<'a, A> {
         self.modal_from = self.hits.len();
     }
 
+    pub(crate) fn modal_from(&self) -> usize {
+        self.modal_from
+    }
+
+    pub(crate) fn restore_modal(&mut self, from: usize) {
+        self.modal_from = from;
+    }
+
     /// Text carets are normally drawn blinking by the compositor; still renders draw them into the picture.
     pub fn set_static_carets(&mut self, yes: bool) {
         self.static_carets = yes;

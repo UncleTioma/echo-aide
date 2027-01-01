@@ -479,46 +479,54 @@ impl ChatView {
                             if card.id == "downloads" {
                                 paint_downloads(ui, &self.hub.downloads, dl_count, inner, p);
                             } else if card.id == "rates" && !value.big.is_empty() {
-                                let main = Rect::new(inner.x, inner.y, r.w * 0.5, 55.0);
-                                let measured = ui.canvas().measure_text(&value.big, &text(38.0, 700)).x;
-                                let size = (38.0 * main.w / measured.max(main.w)).min(38.0);
+                                let perf_x = r.x + r.w * 0.56;
+                                let left_w = (perf_x - 10.0 - inner.x).max(40.0);
+                                let main = Rect::new(inner.x, inner.y, left_w, 55.0);
+                                let size = fit_size(ui.canvas(), 38.0, 12.0, main.w, |c, s| {
+                                    c.measure_text(&value.big, &text(s, 700)).x
+                                });
                                 style::label(ui, &value.big, main, text(size, 700), p.ink1);
                                 if !self.hub.editing {
-                                    style::label(
-                                        ui,
-                                        value.note.split_once('·').map_or("", |(_, source)| source.trim()),
-                                        Rect::new(inner.x, inner.bottom() - 20.0, r.w * 0.5, 20.0),
-                                        text(10.0, 400),
-                                        p.ink3,
-                                    );
+                                    let source = value.note.split_once('·').map_or("", |(_, source)| source.trim());
+                                    let note_rect = Rect::new(inner.x, inner.bottom() - 20.0, left_w, 20.0);
+                                    let note_size = if source.is_empty() {
+                                        10.0
+                                    } else {
+                                        fit_size(ui.canvas(), 10.0, 7.0, note_rect.w, |c, s| {
+                                            c.measure_text(source, &text(s, 400)).x
+                                        })
+                                    };
+                                    style::label(ui, source, note_rect, text(note_size, 400), p.ink3);
                                 }
+                                let stub_x = perf_x + 10.0;
+                                let stub_w = (inner.right() - stub_x).max(20.0);
+                                let stub_h = value.rows.len().min(2) as f32 * 30.0 - 10.0;
+                                let stub_center = r.y + (r.h - if self.hub.editing { 39.0 } else { 0.0 }) / 2.0;
                                 for (j, (code, rate)) in value.rows.iter().take(2).enumerate() {
-                                    let stub_h = value.rows.len().min(2) as f32 * 30.0 - 10.0;
-                                    let stub_center = r.y + (r.h - if self.hub.editing { 39.0 } else { 0.0 }) / 2.0;
                                     let y = (stub_center - stub_h / 2.0).max(inner.y) + j as f32 * 30.0;
-                                    let stub = r.x + r.w * 0.6;
-                                    let sourced = code.contains('\u{b7}');
+                                    let row_size = fit_size(ui.canvas(), 10.0, 5.0, stub_w, |c, s| {
+                                        c.measure_text(code, &text(s, 600)).x
+                                            + 6.0
+                                            + c.measure_text(rate, &text(s, 400)).x
+                                    });
+                                    let code_w = ui.canvas().measure_text(code, &text(row_size, 600)).x;
+                                    let rate_w = ui.canvas().measure_text(rate, &text(row_size, 400)).x;
+                                    let code_box_w =
+                                        (code_w + 2.0).min((stub_w - rate_w - 4.0).max(stub_w * 0.35)).max(1.0);
+                                    let rate_x = stub_x + code_box_w + 2.0;
+                                    let rate_box_w = (inner.right() - rate_x).max(1.0);
                                     style::label(
                                         ui,
                                         code,
-                                        Rect::new(
-                                            stub,
-                                            y,
-                                            r.w * if sourced { 0.34 } else { 0.14 },
-                                            if sourced { 14.0 } else { 20.0 },
-                                        ),
-                                        text(10.0, 600),
+                                        Rect::new(stub_x, y, code_box_w, 20.0),
+                                        text(row_size, 600),
                                         p.ink1,
                                     );
                                     right(
                                         ui,
                                         rate,
-                                        if sourced {
-                                            Rect::new(stub, y + 13.0, r.w * 0.34, 16.0)
-                                        } else {
-                                            Rect::new(stub + r.w * 0.14, y, r.w * 0.20, 20.0)
-                                        },
-                                        text(10.0, 400),
+                                        Rect::new(rate_x, y, rate_box_w, 20.0),
+                                        text(row_size, 400),
                                         p.ink3,
                                     );
                                 }
@@ -738,7 +746,7 @@ impl ChatView {
                     }
                     if card.id == "rates" {
                         for y in [r.y, r.bottom()] {
-                            art::circle(ui, r.x + r.w * 0.6, y, 9.0, p.surface0);
+                            art::circle(ui, r.x + r.w * 0.56, y, 9.0, p.surface0);
                         }
                     }
                     style::focus_ring(ui, &hit, 16.0);
@@ -952,6 +960,34 @@ fn paint_limits(ui: &mut Ui<'_, Msg>, value: &Content, r: Rect, p: Palette) {
             );
         }
     }
+}
+
+fn fit_size(
+    canvas: &mut dyn echo_ui::Canvas,
+    max_size: f32,
+    min_size: f32,
+    avail_w: f32,
+    mut measure: impl FnMut(&mut dyn echo_ui::Canvas, f32) -> f32,
+) -> f32 {
+    if avail_w <= 0.0 {
+        return max_size;
+    }
+    let target = (avail_w - 2.0).max(1.0);
+    let mut size = max_size;
+    let mut w = measure(canvas, size);
+    if w <= target {
+        return size;
+    }
+    size = (size * target / w).clamp(min_size, max_size);
+    for _ in 0..24 {
+        w = measure(canvas, size);
+        if w <= target || size <= min_size {
+            break;
+        }
+        let step = (size * 0.04).max(0.25);
+        size = (size * target / w).min(size - step).max(min_size);
+    }
+    size
 }
 
 fn right(ui: &mut Ui<'_, Msg>, s: &str, r: Rect, style: echo_ui::TextStyle, color: echo_ui::Color) {

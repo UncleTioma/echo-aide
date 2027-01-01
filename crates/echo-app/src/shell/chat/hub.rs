@@ -61,7 +61,7 @@ pub struct State {
     pub rates_rx: Option<Receiver<(Settings, echo_core::widgets::Rates)>>,
     pub rates_choosing: bool,
     pub pending_rates: Option<hub::RatesChoice>,
-    pub rate_select: [echo_ui::SelectState; 4],
+    pub rate_select: [echo_ui::SelectState; 6],
     pub player: hub::PlayerChoice,
     pub player_picker: crate::shell::player_picker::PlayerPicker,
     pub player_icon: Option<echo_ui::ImageId>,
@@ -241,21 +241,24 @@ fn content(widget: Option<&Widget>, now: i64) -> Content {
                 big: rates
                     .items
                     .iter()
-                    .find(|r| r.code == rates.from)
-                    .map_or_else(|| "—".into(), |r| echo_core::widgets::format_money(r.rate)),
+                    .find(|r| r.code == rates.from && (r.quote.is_empty() || r.quote == rates.to))
+                    .map_or_else(|| "—".into(), |r| echo_core::hub::format_rate(r.rate)),
                 note: format!("{} → {} · {}", rates.from, rates.to, rates.note),
                 rows: rates.rows.iter().skip(1).cloned().collect(),
             };
         }
         if let Some(rate) = rates.items.iter().find(|r| r.code.eq_ignore_ascii_case(&rates.from)) {
             return Content {
-                big: echo_core::widgets::format_money(rate.rate),
+                big: echo_core::hub::format_rate(rate.rate),
                 note: format!("{} → {} · {}", rates.from, rates.to, rates.note),
                 rows: rates
                     .items
                     .iter()
                     .filter(|r| !r.code.eq_ignore_ascii_case(&rates.from))
-                    .map(|r| (r.code.clone(), echo_core::widgets::format_money(r.rate)))
+                    .map(|r| {
+                        let to = if r.quote.is_empty() { &rates.to } else { &r.quote };
+                        (format!("{} → {to}", r.code), echo_core::hub::format_rate(r.rate))
+                    })
                     .collect(),
             };
         }
@@ -333,7 +336,10 @@ pub fn sample(view: &mut ChatView, live: &mut HashMap<String, Widget>, editing: 
         Content {
             big: "42.15".into(),
             note: "USD → UAH · NBU · 2026-12-26".into(),
-            rows: vec![("EUR".into(), "44.20".into()), ("BTC".into(), "90000".into())],
+            rows: vec![
+                ("EUR → UAH".into(), "44.20".into()),
+                ("BTC → USD".into(), echo_core::hub::format_rate(90_000.0)),
+            ],
         },
     );
     view.hub.external.insert("system", Content { big: "34%".into(), note: "8.2 / 24 GB".into(), rows: Vec::new() });
@@ -627,7 +633,9 @@ mod tests {
                     .ops
                     .iter()
                     .filter_map(|op| match op {
-                        DrawOp::Text { text, rect, .. } if text == "EUR" || text == "BTC" => Some(*rect),
+                        DrawOp::Text { text, rect, .. } if text == "EUR → UAH" || text == "BTC → USD" => {
+                            Some(*rect)
+                        }
                         _ => None,
                     })
                     .collect();

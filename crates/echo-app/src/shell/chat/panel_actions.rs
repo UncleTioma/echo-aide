@@ -142,6 +142,7 @@ impl Chat {
     pub(super) fn save_hub_rates(&mut self, choice: echo_core::hub::RatesChoice) -> std::io::Result<()> {
         self.widgets.live.remove("hub:rates");
         self.view.hub.due = None;
+        self.view.hub.rates_rx = None;
         self.save_settings(|s| s.hub_rates = choice)
     }
 

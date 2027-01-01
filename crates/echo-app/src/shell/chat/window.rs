@@ -924,6 +924,7 @@ impl Chat {
         if rates_target_changed {
             self.widgets.live.remove("hub:rates");
             self.view.hub.due = None;
+            self.view.hub.rates_rx = None;
         }
         if news_target_changed {
             if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "news", ui_lang) {
@@ -1115,11 +1116,17 @@ impl Chat {
         if player {
             self.close_hub_player_chooser();
         }
+        let rate_select = self.view.hub.rate_select.iter_mut().fold(false, |any, s| {
+            let was = s.open;
+            s.close();
+            any | was
+        });
+        let rates_choosing = std::mem::take(&mut self.view.hub.rates_choosing);
         let open = std::mem::take(&mut self.view.models_open)
             | std::mem::take(&mut self.view.history_open)
             | self.view.quick.take().is_some();
         let editing = self.view.rename.take().is_some();
-        self.view.confirm_delete.take().is_some() | editing | open | player
+        self.view.confirm_delete.take().is_some() | editing | open | player | rate_select | rates_choosing
     }
 
     /// The timer the loop needs: only while the feed is easing towards a wheel target.
@@ -1139,6 +1146,7 @@ impl Chat {
             || self.view.news_scrolling()
             || (self.view.side.is_some() && self.view.panel.scroll.is_moving())
             || self.view.quick.as_ref().is_some_and(AliasesPanel::is_scrolling)
+            || self.view.hub.rate_select.iter().any(echo_ui::SelectState::is_scrolling)
         {
             return Some(FRAME);
         }
@@ -1575,6 +1583,7 @@ impl Chat {
         self.dirty |= self.view.hub.edge_tick && self.hub_visible() && self.drawn_at.elapsed() >= FRAME;
         self.dirty |= self.view.news_scrolling();
         self.dirty |= self.view.side.is_some() && self.view.panel.scroll.is_moving();
+        self.dirty |= self.view.hub.rate_select.iter().any(echo_ui::SelectState::is_scrolling);
         if let Some(panel) = &mut self.view.quick {
             if self.alias_host.poll(panel) {
                 self.dirty = true;
@@ -1861,6 +1870,13 @@ impl Chat {
                     self.dirty = true;
                     return;
                 }
+                if self.view.hub.rate_select.iter().any(|s| s.open) {
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                    self.dirty = true;
+                    return;
+                }
                 if self.close_popups() {
                     self.dirty = true;
                 } else if let Some(page) = &mut self.view.settings {
@@ -2070,6 +2086,11 @@ impl Chat {
             }
             Msg::HubChooseRates => {
                 self.view.hub.rates_choosing = !self.view.hub.rates_choosing;
+                if !self.view.hub.rates_choosing {
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                }
                 Ok(())
             }
             Msg::HubChoosePlayer => {
@@ -2125,6 +2146,12 @@ impl Chat {
             Msg::HubCustomize => {
                 self.view.hub.cancel_drag();
                 self.view.hub.editing = !self.view.hub.editing;
+                if !self.view.hub.editing {
+                    self.view.hub.rates_choosing = false;
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                }
                 Ok(())
             }
             Msg::HubEdit(edit) => {
