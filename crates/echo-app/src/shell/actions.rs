@@ -453,10 +453,7 @@ impl Actions {
                 .timers
                 .timers()
                 .iter()
-                .map(|t| {
-                    let name = if t.title.is_empty() { tr("Timer").to_string() } else { t.title.clone() };
-                    (name, core::countdown(t.expires_ms - now))
-                })
+                .map(|t| (t.display_title(), core::countdown(t.expires_ms - now)))
                 .collect(),
         };
         data.recorder = self.recorder_chip();
@@ -843,7 +840,7 @@ impl Actions {
                 self.timers.set_auto_advance(!on);
             }
             ActionMsg::Countdown(minutes) => {
-                let title = format!("{minutes} {}", tr("min"));
+                let title = format!("{minutes} min");
                 self.timers.create_timer(now, Duration::from_secs(u64::from(minutes) * 60), &title, false);
             }
             ActionMsg::CustomTimer(secs) => {

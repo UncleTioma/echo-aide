@@ -103,6 +103,10 @@ impl Tools {
         std::mem::take(&mut self.notices)
     }
 
+    pub fn reset_news(&mut self) {
+        self.last_news = None;
+    }
+
     fn runner(&mut self, dir: &Path) -> &mut Runner {
         self.runner.get_or_insert_with(|| Runner::reloading(dir))
     }

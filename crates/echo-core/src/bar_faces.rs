@@ -426,6 +426,10 @@ impl Schedule {
         self.due = Default::default();
     }
 
+    pub fn reset_quotas(&mut self) {
+        self.due[2].at_once();
+    }
+
     /// What is wanted changed: the groups that gained something are read at once. Closing a
     /// popup asks nothing again, so toggling it cannot hammer a public service.
     pub fn gained(&mut self, old: Needs, new: Needs) {

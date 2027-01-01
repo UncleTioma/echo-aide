@@ -1,7 +1,7 @@
 //! Widgets inside answers: the shared drawing and the work behind their buttons.
 
 mod run;
-pub(crate) use run::{hub_cached, hub_rates, news_feed};
+pub(crate) use run::{hub_cached, hub_cached_for, hub_rates, hub_rates_for, news_feed};
 pub mod map;
 pub mod sample;
 pub mod sudoku;

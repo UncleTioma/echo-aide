@@ -23,6 +23,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Changing the interface language in the setup wizard or settings now updates the bar, tray menu, dialogs, weather, and chat hub immediately without freezing or clearing cached weather readings.
 - Weather: `/weather` and the Weather panel tab now show up to 7 days of forecast below the current weather.
 - Hub: the start screen no longer shows the side arrows; Alt+Left / Alt+Right still open the side panels.
 - Music player: unified the player choice across the bar music widget, the Hub "Now playing" card, and Settings (carrying over any player or "Don't open anything" saved on the bar in 0.52); changes take effect immediately everywhere, all surfaces offer the same choices (installed players, Echo radio / music panel, "Don't open anything", or another app), and the idle bar widget always shows the plain music note.

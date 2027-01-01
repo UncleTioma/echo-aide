@@ -28,7 +28,7 @@ use layout::palette;
 pub(super) use layout::palette as window_palette;
 pub use player_choice::sample_chooser;
 
-pub type AgendaKey = (u64, Option<std::time::Duration>, echo_core::ics::Date);
+pub type AgendaKey = (u64, Option<std::time::Duration>, echo_core::ics::Date, echo_core::i18n::Language);
 
 /// Main widgets of the empty chat: id, title, subtitle, icon, icon colour, tint.
 pub const HOME: [(&str, &str, &str, char, u32, u32); 12] = [

@@ -44,7 +44,7 @@ use echo_core::{
         window::{accept_attachment, grow_origin, mime_for, open_size, placement, Reject, MAX_ATTACHMENT_BYTES},
         FileAttachment,
     },
-    i18n::tr,
+    i18n::{language, tr, Language},
     keys::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN},
     projects::AliasStore,
     screen_side,
@@ -52,7 +52,7 @@ use echo_core::{
     settings_store,
     slash::{RecordAction, ScreenMode, Surface as SlashSurface},
     spotlight::{Intent, Row},
-    widgets::{Cmd, Widget},
+    widgets::{Cmd, Load, Widget},
 };
 use echo_gfx::{
     windows::{
@@ -618,6 +618,7 @@ pub struct Chat {
     caret_edges: (bool, bool),
     pointer: Option<Point>,
     scale: f32,
+    language: Language,
     visible: bool,
     blur: BlurHide,
     dirty: bool,
@@ -726,6 +727,7 @@ impl Chat {
             caret_edges: (true, true),
             pointer: None,
             scale: 1.0,
+            language: language(),
             visible: false,
             blur: BlurHide::default(),
             dirty: true,
@@ -851,23 +853,89 @@ impl Chat {
         self.dirty = true;
     }
 
+    fn refresh_language_widgets(&mut self, settings: &Settings, ui_lang: Language) {
+        let lang = if ui_lang == Language::Uk { "uk" } else { "en" };
+        if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "weather", ui_lang) {
+            self.widgets.live.insert("hub:weather".into(), w);
+        } else if let Some(Widget::Weather { state: Load::Ready(w), .. }) = self.widgets.live.get_mut("hub:weather") {
+            if let Some(code) = w.sky.code {
+                w.condition = echo_brain::feeds::weather::condition(code, lang).to_string();
+            }
+        }
+        if let Some(Widget::Weather { state: Load::Ready(w), .. }) = self.widgets.live.get_mut("side:weather") {
+            if let Some(code) = w.sky.code {
+                w.condition = echo_brain::feeds::weather::condition(code, lang).to_string();
+            }
+        }
+        if self.widgets.live.contains_key("hub:rates") {
+            if let Ok(rates) = widgets::hub_rates_for(&self.dir, settings, true, ui_lang) {
+                self.widgets.live.insert(
+                    "hub:rates".into(),
+                    Widget::Currency {
+                        crypto: false,
+                        query: (1.0, rates.from.clone(), rates.to.clone()),
+                        state: Load::Ready(rates),
+                    },
+                );
+            }
+        }
+        if !matches!(settings.news_language.as_str(), "uk" | "en") {
+            if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "news", ui_lang) {
+                self.widgets.live.insert("hub:news".into(), w);
+            }
+        }
+        if self.widgets.live.contains_key("side:calculator") {
+            self.widgets.live.insert("side:calculator".into(), SideTab::Calculator.open(widgets::now_ms()).0);
+        }
+        if matches!(self.widgets.live.get("side:files"), Some(Widget::Files { query, state: Load::Failed(_) }) if query.is_empty())
+        {
+            self.widgets.live.insert("side:files".into(), SideTab::Files.open(widgets::now_ms()).0);
+        }
+        self.view.hub.due = None;
+        self.dirty = true;
+    }
+
+    pub fn refresh_language(&mut self) {
+        let cur = language();
+        if cur == self.language {
+            return;
+        }
+        self.language = cur;
+        let settings = self.conversation.settings.clone();
+        self.refresh_language_widgets(&settings, cur);
+    }
+
     pub fn set_settings(&mut self, settings: &Settings) {
         let old = &self.conversation.settings;
-        if old.default_city != settings.default_city || old.weather_units != settings.weather_units {
+        let lang_changed = old.language != settings.language;
+        let ui_lang = if settings.language == "uk" { Language::Uk } else { Language::En };
+        let weather_target_changed =
+            old.default_city != settings.default_city || old.weather_units != settings.weather_units;
+        let rates_target_changed = old.hub_rates != settings.hub_rates
+            || old.currency_provider != settings.currency_provider
+            || old.currency_base != settings.currency_base
+            || old.currency_quote != settings.currency_quote;
+        let news_target_changed = old.news_language != settings.news_language;
+
+        if weather_target_changed {
             self.widgets.live.remove("hub:weather");
             self.view.hub.due = None;
         }
-        if old.hub_rates != settings.hub_rates
-            || old.currency_provider != settings.currency_provider
-            || old.currency_base != settings.currency_base
-            || old.currency_quote != settings.currency_quote
-        {
+        if rates_target_changed {
             self.widgets.live.remove("hub:rates");
             self.view.hub.due = None;
         }
-        if old.news_language != settings.news_language {
-            self.widgets.live.remove("hub:news");
+        if news_target_changed {
+            if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "news", ui_lang) {
+                self.widgets.live.insert("hub:news".into(), w);
+            } else {
+                self.widgets.live.remove("hub:news");
+            }
             self.view.hub.due = None;
+        }
+        if lang_changed {
+            self.refresh_language_widgets(settings, ui_lang);
+            self.language = ui_lang;
         }
         // Another window (the wizard) may have changed what the panel shows.
         if let Some(page) = self.view.settings.as_mut().filter(|p| p.settings != *settings) {

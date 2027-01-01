@@ -921,6 +921,11 @@ impl PillWindow {
         );
     }
 
+    pub fn refresh_language(&mut self) {
+        self.rebuild_commands();
+        self.refresh();
+    }
+
     fn reload(&mut self) {
         let sources = Self::sources(&self.commands, &self.entries, &self.aliases);
         self.input.reload(&sources);

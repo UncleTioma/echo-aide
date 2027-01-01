@@ -177,6 +177,8 @@ struct App {
     notif_screen: Option<usize>,
     notif_wiggled_id: Option<u32>,
     notif_obstacles: Vec<echo_core::screen_side::Rect>,
+    language: echo_core::i18n::Language,
+    weather_preserve_on_error: bool,
 }
 
 fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notification {
@@ -423,6 +425,8 @@ impl App {
             notif_screen: None,
             notif_wiggled_id: None,
             notif_obstacles: Vec::new(),
+            language: echo_core::i18n::language(),
+            weather_preserve_on_error: false,
             popups: Default::default(),
             players: crate::shell::music_player::Players::new(dir, icon_px),
             tools: Default::default(),
@@ -1231,6 +1235,63 @@ impl App {
         self.data.pill.notifications.push(notify(actions::Notice(text), self.started.elapsed()));
     }
 
+    fn retranslate_weather(&mut self, lang: &str) {
+        if let Some(now) = &mut self.data.weather_card.now {
+            let (chip, detail, tooltip) = crate::shell::weather::retranslate(now, lang);
+            self.data.weather = Some(chip);
+            self.data.weather_detail = Some(detail);
+            self.data.weather_tooltip = Some(tooltip);
+        }
+    }
+
+    fn sync_language(&mut self) {
+        let lang = echo_core::i18n::language();
+        if lang == self.language {
+            return;
+        }
+        self.language = lang;
+        let lang_code = if lang == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+        self.retranslate_weather(lang_code);
+        if let Some((old_text, shown)) = &mut self.data.news {
+            let news = match *shown {
+                popups::update::Shown::Offer => self.update.offer.as_ref().map(|m| News::Available(m.version.clone())),
+                popups::update::Shown::Installed => {
+                    self.update.installed.as_ref().map(|m| News::Installed(m.version.clone()))
+                }
+            };
+            if let Some(news) = news {
+                let (title, detail) = news_text(&news);
+                let next_text = format!("{title}\n{detail}");
+                for item in &mut self.data.pill.notifications {
+                    if item.text == *old_text {
+                        item.text = next_text.clone();
+                    }
+                }
+                *old_text = next_text;
+            }
+        }
+        self.actions.refresh(&mut self.data.actions);
+        self.clip.close();
+        self.sources.refresh_quotas();
+        if !matches!(self.settings.news_language.as_str(), "uk" | "en") {
+            self.tools.reset_news();
+        }
+        if let Some(s) = &mut self.spotlight {
+            s.appearance_changed();
+        }
+        if let Some(p) = &mut self.pill {
+            p.refresh_language();
+        }
+        if let Some(chat) = &mut self.chat {
+            chat.refresh_language();
+        }
+        self.screens.iter_mut().for_each(Screen::appearance_changed);
+        self.label_tray_icon();
+        self.dialogs.invalidate();
+        self.refresh_update_card();
+        self.scheduler.mark(DATA | LAYOUT | PANEL | CLOCK | NOTIF);
+    }
+
     /// Takes over what the settings windows (or Windows itself) changed.
     fn apply_settings(&mut self) {
         if self.dialogs.leaving() {
@@ -1238,7 +1299,9 @@ impl App {
         }
         let _frame = crate::shell::perf::Frame::start("apply-settings");
         let settings = settings_store::load(&self.dir).0;
-        services::apply_language(&settings.language);
+        if !self.dialogs.wizard_open() {
+            services::apply_language(&settings.language);
+        }
         crate::shell::downloads::app().follow(&self.dir, &settings);
         if !self.try_mode {
             self.dialogs.sync_recorder(&settings, || self.actions.recorder_handle());
@@ -1270,9 +1333,14 @@ impl App {
             self.push_layout(&settings.bar_layout);
             self.configure_bar();
         }
-        let weather_changed = (&settings.default_city, &settings.weather_units, &settings.language)
-            != (&self.settings.default_city, &self.settings.weather_units, &self.settings.language);
+        let lang_changed = settings.language != self.settings.language;
+        let city_or_units_changed = (&settings.default_city, &settings.weather_units)
+            != (&self.settings.default_city, &self.settings.weather_units);
+        let weather_changed = city_or_units_changed || lang_changed;
         if weather_changed {
+            if let Some(old) = self.weather.take() {
+                old.abandon();
+            }
             self.weather = crate::shell::weather::WeatherWorker::start(
                 &self.dir,
                 settings.default_city.clone(),
@@ -1281,10 +1349,16 @@ impl App {
             )
             .map_err(|e| warn!("weather worker: {e}"))
             .ok();
-            self.data.weather = None;
-            self.data.weather_detail = None;
-            self.data.weather_tooltip = None;
-            self.data.weather_card.now = None;
+            if city_or_units_changed {
+                self.data.weather = None;
+                self.data.weather_detail = None;
+                self.data.weather_tooltip = None;
+                self.data.weather_card.now = None;
+                self.weather_preserve_on_error = false;
+            } else if self.data.weather_card.now.is_some() {
+                self.retranslate_weather(&settings.language);
+                self.weather_preserve_on_error = true;
+            }
             self.weather_due = Due::default();
         }
         let rate_changed =
@@ -1307,7 +1381,18 @@ impl App {
             self.feeds.network_back();
         }
         if rate_changed || crypto_changed || settings.gemini_model != self.settings.gemini_model {
-            self.sources = Sources::system(&self.dir, settings.clone());
+            let old = std::mem::replace(&mut self.sources, Sources::system(&self.dir, settings.clone()));
+            old.abandon();
+        } else if lang_changed {
+            self.sources.refresh_quotas();
+        }
+        if settings.news_language != self.settings.news_language
+            || (lang_changed && !matches!(settings.news_language.as_str(), "uk" | "en"))
+        {
+            self.tools.reset_news();
+        }
+        if lang_changed {
+            self.actions.refresh(&mut self.data.actions);
         }
         // The chat must see privacy and provider changes without a restart.
         if let Some(chat) = &mut self.chat {
@@ -3052,15 +3137,22 @@ impl Handler for App {
                         if let Some(wait) = news.retry_in {
                             self.weather_due.failed(self.started.elapsed(), wait);
                         }
-                        (
-                            self.data.weather,
-                            self.data.weather_detail,
-                            self.data.weather_tooltip,
-                            self.data.weather_card.now,
-                        ) = match news.reading {
-                            Some(r) => (Some(r.chip), Some(r.detail), Some(r.tooltip), Some(r.now)),
-                            None => (None, None, None, None),
-                        };
+                        match news.reading {
+                            Some(r) => {
+                                self.weather_preserve_on_error = false;
+                                self.data.weather = Some(r.chip);
+                                self.data.weather_detail = Some(r.detail);
+                                self.data.weather_tooltip = Some(r.tooltip);
+                                self.data.weather_card.now = Some(r.now);
+                            }
+                            None if !self.weather_preserve_on_error => {
+                                self.data.weather = None;
+                                self.data.weather_detail = None;
+                                self.data.weather_tooltip = None;
+                                self.data.weather_card.now = None;
+                            }
+                            None => {}
+                        }
                         self.scheduler.mark(DATA | PANEL);
                     }
                 }
@@ -3499,6 +3591,7 @@ impl Handler for App {
             self.data.quota.now = unix_now();
             self.scheduler.mark(PANEL);
         }
+        self.sync_language();
         self.sync_visibility();
         let pending = self.scheduler.pending();
         if pending.intersects(LAYOUT | PANEL | NOTIF) {

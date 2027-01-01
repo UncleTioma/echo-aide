@@ -68,7 +68,7 @@ impl Chat {
         if self.hub_has("today") && data.calendar.connected {
             let (year, month, day, _) = data.system.date;
             let date = echo_core::ics::Date::new(year, month, day);
-            let key = (data.calendar.seq, data.calendar.last_fetched, date);
+            let key = (data.calendar.seq, data.calendar.last_fetched, date, echo_core::i18n::language());
             if self.view.hub.agenda_key != Some(key) {
                 if let Some(calendar) = data.calendar.calendar.clone() {
                     let events = calendar.between(date, date.plus_days(1), &echo_platform::timefmt::local_offset_secs);

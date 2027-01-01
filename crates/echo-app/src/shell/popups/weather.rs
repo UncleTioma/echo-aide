@@ -23,6 +23,8 @@ pub struct Now {
     pub city: String,
     pub condition: String,
     pub temp: f64,
+    pub temp_min: f64,
+    pub temp_max: f64,
     pub code: i32,
     pub is_day: bool,
     pub humidity: i32,

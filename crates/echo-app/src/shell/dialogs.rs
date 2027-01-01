@@ -307,6 +307,12 @@ impl Dialogs {
         if let Some(h) = &mut self.wizard {
             h.invalidate();
         }
+        if let Some(h) = &mut self.offer {
+            h.invalidate();
+        }
+        if let Some(h) = &mut self.preview {
+            h.invalidate();
+        }
         if let Some(h) = &mut self.update {
             h.invalidate();
         }

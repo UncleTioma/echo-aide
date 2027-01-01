@@ -724,4 +724,4 @@ pub(crate) fn file_index(dir: &std::path::Path) -> echo_platform::scan::files::F
 
 #[path = "hub_data.rs"]
 mod hub_data;
-pub(crate) use hub_data::{hub_cached, hub_rates};
+pub(crate) use hub_data::{hub_cached, hub_cached_for, hub_rates, hub_rates_for};

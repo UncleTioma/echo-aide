@@ -3,9 +3,18 @@ use super::*;
 
 /// Cached public feeds only; used before the window's first paint.
 pub(crate) fn hub_cached(dir: &Path, s: &Settings, id: &str) -> Option<echo_core::widgets::Widget> {
+    hub_cached_for(dir, s, id, i18n::language())
+}
+
+pub(crate) fn hub_cached_for(
+    dir: &Path,
+    s: &Settings,
+    id: &str,
+    ui_lang: i18n::Language,
+) -> Option<echo_core::widgets::Widget> {
     use echo_core::widgets::{Load, Widget};
     let feeds = shared::in_dir(dir);
-    let lang = if i18n::language() == i18n::Language::Uk { "uk" } else { "en" };
+    let lang = if ui_lang == i18n::Language::Uk { "uk" } else { "en" };
     match id {
         "weather" => {
             let (d, _) = feeds.peek::<weather::WeatherData>(&forecast_key(&s.default_city, &s.weather_units, lang))?;
@@ -66,6 +75,10 @@ pub(crate) fn hub_cached(dir: &Path, s: &Settings, id: &str) -> Option<echo_core
 }
 
 pub(crate) fn hub_rates(dir: &Path, s: &Settings, cached: bool) -> Result<Rates, String> {
+    hub_rates_for(dir, s, cached, i18n::language())
+}
+
+pub(crate) fn hub_rates_for(dir: &Path, s: &Settings, cached: bool, ui_lang: i18n::Language) -> Result<Rates, String> {
     let feeds = shared::in_dir(dir);
     let ends = Endpoints::default();
     let client = client();
@@ -84,7 +97,7 @@ pub(crate) fn hub_rates(dir: &Path, s: &Settings, cached: bool) -> Result<Rates,
     };
     let mut answer = Rates {
         headline: String::new(),
-        note: tr("Unavailable").into(),
+        note: i18n::tr_for(ui_lang, "Unavailable").into(),
         date: String::new(),
         amount: 1.0,
         from: symbols[0].clone(),
@@ -120,7 +133,7 @@ pub(crate) fn hub_rates(dir: &Path, s: &Settings, cached: bool) -> Result<Rates,
                 answer.note = if date.is_empty() { source } else { format!("{source} \u{b7} {date}") };
             }
         } else {
-            answer.rows.push((code.clone(), tr("Unavailable").into()));
+            answer.rows.push((code.clone(), i18n::tr_for(ui_lang, "Unavailable").into()));
         }
     }
     Ok(answer)
