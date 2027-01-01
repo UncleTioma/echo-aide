@@ -297,3 +297,50 @@ fn runs_here_only_for_live_work() {
     flow.apply(Update::WorkflowDone(Ok("ok".into())));
     assert!(!flow.runs_here());
 }
+
+#[test]
+fn weather_card_rows_include_following_days_when_daily_present() {
+    use crate::hub::{Day, SkyData};
+
+    let base = Weather {
+        city: "Kyiv".into(),
+        temp: 2.0,
+        min: -1.0,
+        max: 4.0,
+        condition: "Cloudy".into(),
+        wind: 12.0,
+        humidity: 75,
+        ..Weather::default()
+    };
+
+    let without_daily = Widget::Weather { city: None, state: Load::Ready(base.clone()) };
+    let plain = without_daily.card(0);
+    assert_eq!(plain.rows.len(), 3);
+    assert_eq!(plain.rows[0].label, "Min / max");
+    assert_eq!(plain.rows[1].label, "Wind");
+    assert_eq!(plain.rows[2].label, "Humidity");
+
+    let daily = (0..9)
+        .map(|i| Day { date: format!("2026-12-{:02}", 21 + i), min: -2.0 + i as f64, max: 3.0 + i as f64, code: 0 })
+        .collect();
+    let with_daily = Widget::Weather {
+        city: None,
+        state: Load::Ready(Weather { sky: SkyData { daily, ..SkyData::default() }, ..base }),
+    };
+    let card = with_daily.card(0);
+    assert_eq!(card.rows.len(), 10);
+    assert_eq!(card.rows[0].label, "Min / max");
+    assert_eq!(card.rows[2].label, "Humidity");
+    assert_eq!(
+        card.rows[3..].iter().map(|r| (r.label.as_str(), r.value.as_str())).collect::<Vec<_>>(),
+        vec![
+            ("Tue", "-1° / 4°"),
+            ("Wed", "0° / 5°"),
+            ("Thu", "1° / 6°"),
+            ("Fri", "2° / 7°"),
+            ("Sat", "3° / 8°"),
+            ("Sun", "4° / 9°"),
+            ("Mon", "5° / 10°"),
+        ]
+    );
+}

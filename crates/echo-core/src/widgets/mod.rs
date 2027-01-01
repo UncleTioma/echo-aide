@@ -1160,6 +1160,10 @@ impl Widget {
                         row(tr("Wind"), format!("{:.0} {}", w.wind, tr("km/h"))),
                         row(tr("Humidity"), format!("{}%", w.humidity)),
                     ];
+                    card.rows.extend(w.sky.daily.iter().skip(1).take(7).map(|d| {
+                        let label = crate::weather::weekday(&d.date).unwrap_or(d.date.as_str());
+                        row(label, crate::weather::temp_range(d.min, d.max))
+                    }));
                 }
                 if !self.is_pending() {
                     card.buttons.push(button(tr("Refresh"), Cmd::Refresh));

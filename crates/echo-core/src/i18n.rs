@@ -41,7 +41,11 @@ fn translations() -> &'static HashMap<String, String> {
 
 /// Missing translations borrow the English key unchanged.
 pub fn tr(key: &str) -> &str {
-    if language() == Language::Uk {
+    tr_for(language(), key)
+}
+
+pub fn tr_for(lang: Language, key: &str) -> &str {
+    if lang == Language::Uk {
         translations().get(key).map_or(key, String::as_str)
     } else {
         key
@@ -51,8 +55,12 @@ pub fn tr(key: &str) -> &str {
 /// For an English word that needs different translations by place: the catalogue key is
 /// `context|key`, English shows `key`.
 pub fn tr_in<'a>(context: &str, key: &'a str) -> &'a str {
-    if language() == Language::Uk {
-        translations().get(&format!("{context}|{key}")).map_or_else(|| tr(key), String::as_str)
+    tr_in_for(language(), context, key)
+}
+
+pub fn tr_in_for<'a>(lang: Language, context: &str, key: &'a str) -> &'a str {
+    if lang == Language::Uk {
+        translations().get(&format!("{context}|{key}")).map_or_else(|| tr_for(lang, key), String::as_str)
     } else {
         key
     }

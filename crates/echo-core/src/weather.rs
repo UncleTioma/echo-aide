@@ -29,6 +29,18 @@ pub fn degrees(value: f64) -> String {
     format!("{:.0}°", value.round() + 0.0)
 }
 
+pub fn temp_range(min: f64, max: f64) -> String {
+    format!("{} / {}", degrees(min), degrees(max))
+}
+
+pub fn forecast_day_label(index: usize, date: &str) -> &str {
+    if index == 0 {
+        tr("Today")
+    } else {
+        weekday(date).unwrap_or(date)
+    }
+}
+
 /// City-local ISO minute; the offset comes from the same timezone=auto response.
 pub fn local_time(utc: i64, offset: i32) -> String {
     let secs = utc.saturating_add(i64::from(offset));
@@ -38,6 +50,10 @@ pub fn local_time(utc: i64, offset: i32) -> String {
 }
 
 pub fn weekday(date: &str) -> Option<&'static str> {
+    weekday_for(date, crate::i18n::language())
+}
+
+pub fn weekday_for(date: &str, lang: crate::i18n::Language) -> Option<&'static str> {
     if date.len() != 10 || !date.is_ascii() || date.as_bytes()[4] != b'-' || date.as_bytes()[7] != b'-' {
         return None;
     }
@@ -48,7 +64,8 @@ pub fn weekday(date: &str) -> Option<&'static str> {
     if parts.next().is_some() || y == 0 || !(1..=12).contains(&m) || d == 0 || d > calendar::days_in_month(y, m) {
         return None;
     }
-    Some(tr(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][calendar::weekday_monday_first(y, m, d)]))
+    let day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][calendar::weekday_monday_first(y, m, d)];
+    Some(crate::i18n::tr_in_for(lang, "weekday", day))
 }
 
 /// At least two complete columns, otherwise use the small face.
@@ -127,5 +144,19 @@ mod tests {
             assert_eq!(columns(w, h, c, false), 0);
         }
         assert_eq!(degrees(-0.1), "0°");
+        assert_eq!(temp_range(-0.1, 4.4), "0° / 4°");
+        assert_eq!(forecast_day_label(0, "2026-12-28"), tr("Today"));
+        assert_eq!(forecast_day_label(1, "2026-12-28"), tr("Mon"));
+        assert_eq!(forecast_day_label(2, "bad-date"), "bad-date");
+    }
+
+    #[test]
+    fn ukrainian_weekdays_use_nd_while_sun_star_keeps_its_text() {
+        use crate::i18n::{tr_for, Language};
+        let uk_days: Vec<_> =
+            (21..=27).map(|d| weekday_for(&format!("2026-12-{d:02}"), Language::Uk).unwrap()).collect();
+        assert_eq!(uk_days, ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]);
+        assert_eq!(weekday_for("2026-12-27", Language::En), Some("Sun"));
+        assert_eq!(tr_for(Language::Uk, "Sun"), "Сонце");
     }
 }

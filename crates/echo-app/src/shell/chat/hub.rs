@@ -14,7 +14,7 @@ use echo_ui::{Point, Rect, Ui};
 use std::{collections::HashMap, sync::mpsc::Receiver, time::Instant};
 
 #[path = "hub_art.rs"]
-mod art;
+pub(super) mod art;
 #[path = "hub_drag.rs"]
 mod drag;
 #[path = "hub_layout.rs"]

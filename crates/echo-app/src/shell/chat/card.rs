@@ -60,6 +60,14 @@ fn tile_height(card: &Card) -> f32 {
     }
 }
 
+fn max_rows(widget: &Widget) -> usize {
+    if matches!(widget, Widget::Weather { .. }) {
+        10
+    } else {
+        ROWS
+    }
+}
+
 fn body_blocks(widget: &Widget, card: &Card) -> Vec<f32> {
     let mut blocks = Vec::new();
     if !card.hero.is_empty() {
@@ -73,7 +81,7 @@ fn body_blocks(widget: &Widget, card: &Card) -> Vec<f32> {
     if !card.meters.is_empty() {
         blocks.push(card.meters.len() as f32 * METER_H);
     }
-    let rows = card.rows.len().min(ROWS);
+    let rows = card.rows.len().min(max_rows(widget));
     if rows > 0 {
         let th = tile_height(card);
         blocks.push(if tiles(widget, card) {
@@ -197,7 +205,7 @@ pub fn paint(ui: &mut Ui<'_, Msg>, widget: &Widget, card: &Card, area: Rect, msg
             y += CAPTION_H;
             let th = tile_height(card);
             let tw = (w - 16.0) / 3.0;
-            for (i, row) in card.rows.iter().take(ROWS).enumerate() {
+            for (i, row) in card.rows.iter().take(max_rows(widget)).enumerate() {
                 let r = Rect::new(x + (i % 3) as f32 * (tw + 8.0), y + (i / 3) as f32 * (th + 8.0), tw, th);
                 let hovered = if let Some(cmd) = &row.click {
                     let hit = style::hit(ui, &format!("tile-{i}"), r, &row.label, msg(cmd.clone()));
@@ -236,9 +244,9 @@ pub fn paint(ui: &mut Ui<'_, Msg>, widget: &Widget, card: &Card, area: Rect, msg
                     );
                 }
             }
-            y += card.rows.len().min(ROWS).div_ceil(3) as f32 * (th + 8.0) - 8.0 + GAP;
+            y += card.rows.len().min(max_rows(widget)).div_ceil(3) as f32 * (th + 8.0) - 8.0 + GAP;
         } else {
-            for (i, row) in card.rows.iter().take(ROWS).enumerate() {
+            for (i, row) in card.rows.iter().take(max_rows(widget)).enumerate() {
                 let buttons_w = row.actions.len() as f32 * 70.0;
                 let text_w = w - buttons_w;
                 let label_w = style::width_of(ui, &row.label, text(12.0, 600)).min(text_w * 0.6);
@@ -272,5 +280,58 @@ pub fn paint(ui: &mut Ui<'_, Msg>, widget: &Widget, card: &Card, area: Rect, msg
             BUTTON_H,
         );
         button(ui, &format!("button-{i}"), r, name, msg(cmd.clone()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use echo_core::hub::{Day, SkyData};
+    use echo_core::widgets::{Load, Weather};
+    use echo_ui::{DrawOp, Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn weather_card_draws_all_forecast_rows_with_matching_height() {
+        let base = Weather {
+            city: "Kyiv".into(),
+            temp: 2.0,
+            min: 0.0,
+            max: 5.0,
+            condition: "Clear".into(),
+            wind: 5.0,
+            humidity: 60,
+            ..Weather::default()
+        };
+        let without_daily = Widget::Weather { city: Some("Kyiv".into()), state: Load::Ready(base.clone()) };
+        let plain_h = height(&without_daily, &without_daily.card(0));
+
+        let daily = (0..8)
+            .map(|i| Day { date: format!("2026-12-{:02}", 21 + i), min: i as f64, max: (i + 5) as f64, code: 0 })
+            .collect();
+        let widget = Widget::Weather {
+            city: Some("Kyiv".into()),
+            state: Load::Ready(Weather { sky: SkyData { daily, ..SkyData::default() }, ..base }),
+        };
+        let card = widget.card(0);
+        assert_eq!(card.rows.len(), 10);
+        let h = height(&widget, &card);
+        assert_eq!(h - plain_h, 7.0 * ROW_H);
+
+        let area = Rect::new(0.0, 0.0, MAX_W, h);
+        let mut canvas = RecordingCanvas::new();
+        Session::<Msg>::new().run(&mut canvas, &Theme::dark(), 1.0, &Input::default(), area, |ui| {
+            paint(ui, &widget, &card, area, |cmd| Msg::Widget("w".into(), cmd));
+        });
+        assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Text { text, .. } if text == "Mon")));
+        let last_y = canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Text { text, rect, .. } if text == "7° / 12°" => Some(rect.bottom()),
+                _ => None,
+            })
+            .max_by(f32::total_cmp)
+            .expect("last forecast row painted");
+        assert!(last_y < h);
     }
 }

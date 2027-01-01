@@ -216,6 +216,7 @@ impl ChatView {
                             ui,
                             h.code,
                             h.is_day,
+                            false,
                             Rect::new(hx + col / 2.0 - 11.0, content_y + 15.0 + gap, 22.0, 22.0),
                         );
                         {
@@ -920,12 +921,13 @@ fn paint_forecast(ui: &mut Ui<'_, Msg>, weather: Option<&echo_core::widgets::Wea
         style::label(ui, tr("Open weather forecast"), r, text(12.0, 500), p.ink3);
         return;
     }
+    let light_bg = ui.theme().kind == echo_ui::ThemeKind::Light;
     for (i, d) in days.iter().skip(1).take(5).enumerate() {
         let w = r.w / 5.0;
         let x = r.x + i as f32 * w;
         let label = echo_core::weather::weekday(&d.date).unwrap_or("");
-        style::centered(ui, tr(label), Rect::new(x, r.y, w, 20.0), text(10.0, 600), p.ink3);
-        art::weather_icon(ui, d.code, true, Rect::new(x + w / 2.0 - 11.0, r.y + 32.0, 22.0, 22.0));
+        style::centered(ui, label, Rect::new(x, r.y, w, 20.0), text(10.0, 600), p.ink3);
+        art::weather_icon(ui, d.code, true, light_bg, Rect::new(x + w / 2.0 - 11.0, r.y + 32.0, 22.0, 22.0));
         if r.h >= 85.0 {
             style::centered(ui, &format!("{:.0}°", d.max), Rect::new(x, r.y + 65.0, w, 20.0), text(13.0, 700), p.ink1);
         }

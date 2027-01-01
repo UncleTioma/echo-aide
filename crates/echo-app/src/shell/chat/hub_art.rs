@@ -324,9 +324,12 @@ pub(super) fn object(
     14.0
 }
 
-pub(super) fn weather_icon(ui: &mut Ui<'_, Msg>, code: i32, day: bool, r: Rect) {
-    let gold = hex(0xffd589);
-    let ink = hex(0xdde1f2);
+pub(in crate::shell::chat) fn weather_icon(ui: &mut Ui<'_, Msg>, code: i32, day: bool, light_bg: bool, r: Rect) {
+    let (gold, ink, cloud) = if light_bg {
+        (hex(0xb45309), hex(0x40475e), hex(0xdde1f2))
+    } else {
+        (hex(0xffd589), hex(0xdde1f2), hex(0x40475e))
+    };
     let clear = code == 0;
     if clear || code < 3 {
         if day {
@@ -354,7 +357,7 @@ pub(super) fn weather_icon(ui: &mut Ui<'_, Msg>, code: i32, day: bool, r: Rect) 
         ui.path(
             "M4 21 C0 21 0 14 5 14 C4 8 12 6 15 11 C21 8 26 17 21 21 Z",
             Rect::new(r.x + 1.5, r.y + 6.0, r.w - 3.0, r.h - 7.0),
-            hex(0x40475e),
+            cloud,
         );
     }
     if code >= 51 {
@@ -496,6 +499,36 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn weather_icon_adapts_to_light_background_and_keeps_dark_palette() {
+        let r = Rect::new(0.0, 0.0, 22.0, 22.0);
+        let bounds = Rect::new(0.0, 0.0, 40.0, 40.0);
+        let draw = |code, day, light_bg| {
+            let mut canvas = RecordingCanvas::new();
+            Session::<Msg>::new().run(&mut canvas, &Theme::light(), 1.0, &Input::default(), bounds, |ui| {
+                weather_icon(ui, code, day, light_bg, r);
+            });
+            canvas.ops
+        };
+        let dark_sun = draw(0, true, false);
+        assert!(dark_sun.iter().any(|op| matches!(op, DrawOp::FillRRect { color, .. } if *color == hex(0xffd589))));
+        let dark_rain = draw(61, true, false);
+        assert!(dark_rain.iter().any(|op| matches!(op, DrawOp::Line { color, .. } if *color == hex(0xdde1f2))));
+        let dark_snow = draw(71, true, false);
+        assert!(dark_snow.iter().any(|op| matches!(op, DrawOp::FillRRect { color, .. } if *color == hex(0xdde1f2))));
+
+        let light_card = hex(0xe1e9fa);
+        for (code, day) in [(0, true), (61, true), (71, true)] {
+            let ops = draw(code, day, true);
+            assert!(ops.iter().all(|op| match op {
+                DrawOp::FillRRect { color, .. } | DrawOp::Line { color, .. } => {
+                    echo_ui::contrast(*color, light_card) >= 3.0
+                }
+                _ => true,
+            }));
         }
     }
 }
