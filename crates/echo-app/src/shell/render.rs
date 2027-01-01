@@ -446,6 +446,12 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     if view == "bar" {
         return render_bar(path, &theme, scale, data, None, false);
     }
+    if view == "bar-plugged" {
+        data.system.battery = Some(80);
+        data.system.charging = false;
+        data.system.battery_state = Some(echo_core::battery::from_power_status(1, 0, 80, 0, u32::MAX));
+        return render_bar(path, &theme, scale, data, None, false);
+    }
     if view == "bar-notifications" {
         if let Some(pos) = data.layout.entries.iter().position(|e| e.id == "echo") {
             data.layout.entries.insert(
@@ -704,6 +710,12 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.battery = Some(82);
             data.system.charging = true;
             data.system.battery_state = Some(echo_core::battery::from_power_status(1, 8, 82, 0, u32::MAX));
+            Some(PanelKind::Battery)
+        }
+        "popup-battery-plugged" => {
+            data.system.battery = Some(80);
+            data.system.charging = false;
+            data.system.battery_state = Some(echo_core::battery::from_power_status(1, 0, 80, 0, u32::MAX));
             Some(PanelKind::Battery)
         }
         "popup-battery-saver" => {

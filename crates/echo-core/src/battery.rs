@@ -20,6 +20,7 @@ pub enum BatteryTier {
     Disabled,
     NoBattery,
     Charging,
+    Plugged,
     Full,
     Medium,
     Low,
@@ -133,6 +134,8 @@ impl BatteryStatus {
             BatteryTier::NoBattery
         } else if self.charging {
             BatteryTier::Charging
+        } else if self.ac_line {
+            BatteryTier::Plugged
         } else {
             level_tier(self.percent)
         }
@@ -232,7 +235,7 @@ mod tests {
         let full_ac = from_power_status(1, 8, 100, 0, u32::MAX);
         assert!(full_ac.available && full_ac.has_battery && !full_ac.charging && !full_ac.discharging);
         assert_eq!(full_ac.kind, PowerKind::AcNotCharging);
-        assert_eq!(full_ac.tier(), BatteryTier::Full);
+        assert_eq!(full_ac.tier(), BatteryTier::Plugged);
         assert_eq!(full_ac.state_label(), "Plugged in, not charging");
 
         // AC-1: discharging with remaining lifetime.
@@ -325,6 +328,34 @@ mod tests {
 
         let saver = from_power_status(0, 0, 50, 1, 8100);
         assert_eq!(saver.tooltip(), "50% · On battery · 2 hr 15 m · Battery saver: On");
+    }
+
+    #[test]
+    fn plugged_tier_and_low_checks_on_ac_without_charging_flag() {
+        let limit_80 = from_power_status(1, 0, 80, 0, u32::MAX);
+        assert_eq!(limit_80.kind, PowerKind::AcNotCharging);
+        assert_eq!(limit_80.tier(), BatteryTier::Plugged);
+        assert!(!limit_80.is_low());
+        assert!(!limit_80.is_critical());
+        assert_eq!(limit_80.tooltip(), "80% · Plugged in, not charging");
+
+        let full_no_flag = from_power_status(1, 0, 100, 0, u32::MAX);
+        assert_eq!(full_no_flag.tier(), BatteryTier::Plugged);
+        assert!(!full_no_flag.is_low());
+
+        let low_ac = from_power_status(1, 0, 4, 0, u32::MAX);
+        assert_eq!(low_ac.tier(), BatteryTier::Plugged);
+        assert!(!low_ac.is_low());
+        assert!(!low_ac.is_critical());
+
+        let on_battery_80 = from_power_status(0, 0, 80, 0, 8100);
+        assert_eq!(on_battery_80.tier(), BatteryTier::Medium);
+        assert!(!on_battery_80.is_low());
+
+        let on_battery_4 = from_power_status(0, 4, 4, 0, 300);
+        assert_eq!(on_battery_4.tier(), BatteryTier::Warning);
+        assert!(on_battery_4.is_low());
+        assert!(on_battery_4.is_critical());
     }
 
     #[test]

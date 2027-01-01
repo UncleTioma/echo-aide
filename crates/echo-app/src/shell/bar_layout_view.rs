@@ -210,10 +210,8 @@ fn quick_status(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     } else {
         Icon::Speaker(volume_look::waves(volume_look::percent(level)))
     };
-    let battery = data.system.battery.map(|v| match data.system.charging {
-        true => Icon::BatteryCharging,
-        false => Icon::Battery(v),
-    });
+    let status = data.system.battery_status();
+    let battery = data.system.battery.map(|_| super::bar_faces_view::battery_icon(&status));
     let count = 2.0 + f32::from(u8::from(battery.is_some()));
     let x = r.x + (r.w - 18.0 * count - 6.0 * (count - 1.0)) / 2.0;
     let cell = |i: f32| Rect::new(x + i * 24.0, r.y, 18.0, r.h);

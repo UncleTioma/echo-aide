@@ -1259,6 +1259,7 @@ sound (muted),	звук (вимкнено),
 sound,	звук,
 battery	батарея
 , charging	, заряджається
+, plugged in	, живлення від мережі
 Gauge scale: 100 MiB/s	Шкала: 100 MiB/s
 Rates unavailable	Курси недоступні
 Crypto rates unavailable	Курси криптовалют недоступні

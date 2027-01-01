@@ -148,10 +148,21 @@ fn timer(variant: &str, f: &Facts) -> String {
 fn quick(lead: &str, f: &Facts) -> String {
     let sound = if f.volume.is_some_and(|v| v.1) { tr("sound (muted),") } else { tr("sound,") };
     let mut out = format!("{lead} {sound} {}", tr("battery"));
-    if let Some((level, charging)) = f.battery {
+    if let Some(status) = f.battery_status {
+        if status.available && status.has_battery {
+            out.push_str(&format!(" {}%", status.percent));
+            match status.tier() {
+                crate::battery::BatteryTier::Charging => out.push_str(tr(", charging")),
+                crate::battery::BatteryTier::Plugged => out.push_str(tr(", plugged in")),
+                _ => {}
+            }
+        }
+    } else if let Some((level, charging)) = f.battery {
         out.push_str(&format!(" {level}%"));
         if charging && level < 100 {
             out.push_str(tr(", charging"));
+        } else if charging {
+            out.push_str(tr(", plugged in"));
         }
     }
     out
@@ -269,5 +280,27 @@ mod tests {
         // A top bar, and a pointer with no room above.
         assert_eq!(place((300.0, 10.0), size, AREA, true, 1.0), (300.0, 30.0));
         assert_eq!(place((300.0, 10.0), size, AREA, false, 1.5), (300.0, 40.0));
+    }
+
+    #[test]
+    fn battery_and_quick_panel_tooltips_reflect_ac_plugged_in_state() {
+        use crate::battery::from_power_status;
+        let with = |status| Facts { battery_status: Some(status), volume: Some((0.5, false)), ..Default::default() };
+
+        let ac_80 = with(from_power_status(1, 0, 80, 0, u32::MAX));
+        assert_eq!(say("battery", &ac_80), "80% · Plugged in, not charging");
+        assert_eq!(say("quick_panel", &ac_80), "Echo Quick Settings: network, sound, battery 80%, plugged in");
+
+        let ac_100 = with(from_power_status(1, 8, 100, 0, u32::MAX));
+        assert_eq!(say("battery", &ac_100), "100% · Plugged in, not charging");
+        assert_eq!(say("quick_panel", &ac_100), "Echo Quick Settings: network, sound, battery 100%, plugged in");
+
+        let chg_80 = with(from_power_status(1, 8, 80, 0, u32::MAX));
+        assert_eq!(say("battery", &chg_80), "80% · Charging");
+        assert_eq!(say("quick_panel", &chg_80), "Echo Quick Settings: network, sound, battery 80%, charging");
+
+        let dis_80 = with(from_power_status(0, 0, 80, 0, 8100));
+        assert_eq!(say("battery", &dis_80), "80% · On battery · 2 hr 15 m");
+        assert_eq!(say("quick_panel", &dis_80), "Echo Quick Settings: network, sound, battery 80%");
     }
 }

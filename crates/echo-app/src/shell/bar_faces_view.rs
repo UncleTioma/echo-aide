@@ -253,7 +253,7 @@ pub(super) fn battery_icon(status: &BatteryStatus) -> Icon {
     match status.tier() {
         BatteryTier::Disabled => Icon::Battery(100),
         BatteryTier::NoBattery => Icon::Plug,
-        BatteryTier::Charging => Icon::BatteryCharging,
+        BatteryTier::Charging | BatteryTier::Plugged => Icon::BatteryCharging,
         BatteryTier::Warning => Icon::BatteryWarning,
         BatteryTier::Full | BatteryTier::Medium | BatteryTier::Low => Icon::Battery(status.percent),
     }
@@ -494,5 +494,19 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn battery_icon_maps_plugged_charging_and_discharging() {
+        use super::super::lucide::Icon;
+        use super::battery_icon;
+        use echo_core::battery::from_power_status;
+
+        assert_eq!(battery_icon(&from_power_status(1, 8, 60, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 0, 80, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 8, 100, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 0, 4, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(0, 0, 80, 0, 8100)), Icon::Battery(80));
+        assert_eq!(battery_icon(&from_power_status(0, 4, 12, 0, 1200)), Icon::BatteryWarning);
     }
 }
