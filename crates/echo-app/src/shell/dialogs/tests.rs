@@ -905,7 +905,7 @@ fn vc_runtime_notice_is_shown_in_voice_only_when_forced_or_missing() {
 }
 
 #[test]
-fn hub_player_row_in_settings_shows_choice_and_picks_app_echo_other_or_unset() {
+fn hub_player_row_in_settings_shows_choice_and_picks_app_nothing_other_or_unset() {
     use echo_core::hub::PlayerChoice;
     let dir = temp("hub-player");
     let mut d = settings_page(&dir, &Keys::default());
@@ -918,7 +918,7 @@ fn hub_player_row_in_settings_shows_choice_and_picks_app_echo_other_or_unset() {
 
     d.page.sample_player_picker(true, false);
     d.settle();
-    assert!(d.shown().contains("Echo radio / music panel"));
+    assert!(!d.shown().contains("Echo radio"));
     assert!(d.shown().contains("Don't open anything"));
     assert!(d.shown().contains("Ask on first click"));
     assert!(d.shown().contains("Other app…"));
@@ -928,14 +928,6 @@ fn hub_player_row_in_settings_shows_choice_and_picks_app_echo_other_or_unset() {
     assert!(matches!(&settings_store::load(&dir).0.hub_player, PlayerChoice::App(p) if p.name == "Spotify"));
     assert!(d.page.effects.contains(&Effect::Changed));
     assert!(d.shown().contains("Spotify"));
-
-    d.click("Player");
-    d.page.sample_player_picker(true, false);
-    d.settle();
-    d.click("Echo radio / music panel");
-    assert!(!d.page.player_picker.open);
-    assert_eq!(settings_store::load(&dir).0.hub_player, PlayerChoice::Echo);
-    assert!(d.shown().contains("Echo radio / music panel"));
 
     d.click("Player");
     d.page.sample_player_picker(true, false);

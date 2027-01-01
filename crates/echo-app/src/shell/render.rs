@@ -143,7 +143,6 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         | "chat-hub-all-bottom"
         | "chat-hub-bottom"
         | "chat-hub-player-idle"
-        | "chat-hub-player-echo"
         | "chat-hub-player-chooser"
         | "chat-hub-player-other"
         | "chat-hub-player-gone" => Some(ChatShot::Hub(false)),
@@ -190,10 +189,9 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             "chat-hub-all-bottom" => ChatShot::HubAllBottom,
             "chat-hub-edit-bottom" => ChatShot::HubEditBottom,
             "chat-hub-player-idle" => ChatShot::HubPlayer(0),
-            "chat-hub-player-echo" => ChatShot::HubPlayer(1),
-            "chat-hub-player-chooser" => ChatShot::HubPlayer(2),
-            "chat-hub-player-other" => ChatShot::HubPlayer(3),
-            "chat-hub-player-gone" => ChatShot::HubPlayer(4),
+            "chat-hub-player-chooser" => ChatShot::HubPlayer(1),
+            "chat-hub-player-other" => ChatShot::HubPlayer(2),
+            "chat-hub-player-gone" => ChatShot::HubPlayer(3),
             _ => shot,
         };
         return render_chat_window(path, &theme, scale, shot, None, size, model);
@@ -527,10 +525,6 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.volume = Some(0.64);
             data.system.muted = view.ends_with("muted");
             Some(PanelKind::Volume)
-        }
-        "popup-music" => {
-            super::actions_view::sample(&mut data);
-            Some(PanelKind::Music)
         }
         "popup-sysload" => {
             fake_readings(&mut data);
@@ -1970,12 +1964,9 @@ fn render_chat_window(
                     view.hub.player = echo_core::hub::PlayerChoice::App(spotify);
                 }
                 1 => {
-                    view.hub.player = echo_core::hub::PlayerChoice::Echo;
-                }
-                2 => {
                     super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, false);
                 }
-                3 => {
+                2 => {
                     super::chat::hub::sample_chooser(&mut view.hub, &mut images, true, false);
                 }
                 _ => {

@@ -983,10 +983,6 @@ impl SettingsPage {
                     }
                 }
             }
-            PickerEvent::Echo => {
-                self.close_player_picker();
-                self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::Echo);
-            }
             PickerEvent::Nothing => {
                 self.close_player_picker();
                 self.change(|s| s.hub_player = echo_core::hub::PlayerChoice::Nothing);

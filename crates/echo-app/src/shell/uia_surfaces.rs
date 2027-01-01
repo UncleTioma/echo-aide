@@ -243,7 +243,6 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::BarMenu { .. } => "Bar menu",
         PanelKind::Calendar => "Calendar",
         PanelKind::Volume => "Volume",
-        PanelKind::Music => "Music",
         PanelKind::Player => "Choose a music player",
         PanelKind::SystemLoad => "System Load",
         PanelKind::Keyboard => "Keyboard layout",

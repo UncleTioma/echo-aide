@@ -7,7 +7,7 @@ use echo_core::bar_actions::{
 use echo_core::commands::timers::{Phase, PomodoroStatus};
 use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr;
-use echo_core::music_player::idle_name;
+use echo_core::music_player::{idle_name, playing_name};
 use echo_motion::bar::BarMotionPrefs;
 use echo_ui::{Color, ImageId, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, ThemeKind, Ui};
 use echo_voice::recorder::Status;
@@ -303,7 +303,6 @@ fn idle_music(ui: &mut Ui<Msg>, player: &PlayerCard, r: Rect) {
     }
     let action = match player.choice {
         PlayerChoice::App(_) => Msg::Player(PlayerMsg::Open),
-        PlayerChoice::Echo => Msg::Open(PanelKind::Music),
         PlayerChoice::Unset => Msg::Open(PanelKind::Player),
         PlayerChoice::Nothing => unreachable!(),
     };
@@ -328,9 +327,10 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
     };
     let name = if m.playing { tr("Pause") } else { tr("Play") };
     let toggle = if m.playing { Icon::Pause } else { Icon::Play };
+    let click_name = playing_name(&data.player.choice, data.player.starting);
     if small {
-        // One square: the cover, click opens the player popup.
-        hit(ui, "music", r, &format!("{}: {}", tr("Music"), m.title), Msg::Open(PanelKind::Music));
+        // One square: the cover, click activates or launches the player.
+        hit(ui, "music", r, &click_name, msg(ActionMsg::ActivatePlayer));
         cover(ui, Rect::new(r.x + (r.w - 26.0) / 2.0, r.y + (r.h - 26.0) / 2.0, 26.0, 26.0));
         return;
     }
@@ -351,7 +351,7 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
     let art = Rect::new(r.x + 6.0, r.y + (r.h - 2.0 - 30.0) / 2.0, 30.0, 30.0);
     let controls = r.right() - 6.0 - buttons * step + 2.0;
     let meta = Rect::new(r.x, r.y, controls - r.x, r.h);
-    hit(ui, "player", meta, tr("Show player window"), msg(ActionMsg::ActivatePlayer));
+    hit(ui, "player", meta, &click_name, msg(ActionMsg::ActivatePlayer));
     cover(ui, art);
     let x = art.right() + 7.0;
     let width = (controls - x - 4.0).max(0.0);
@@ -385,7 +385,7 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
 }
 
 /// The hit area of a progress line that can be dragged; `Screen` turns the pointer into a time.
-pub(super) fn seek_line(ui: &mut Ui<Msg>, r: Rect, done: f32, duration_ms: u64) {
+fn seek_line(ui: &mut Ui<Msg>, r: Rect, done: f32, duration_ms: u64) {
     let id = ui.make_id("seek");
     let at = (done.clamp(0.0, 1.0) * duration_ms as f32).round();
     let mut spec: Spec<Msg> = Spec::focusable(Role::Slider, tr("Playback position"));

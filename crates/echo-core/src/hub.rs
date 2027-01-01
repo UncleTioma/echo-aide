@@ -746,14 +746,31 @@ pub fn limits_rows(quotas: &[crate::quota_view::Quota; 3]) -> Vec<(String, Strin
         .collect()
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlayerChoice {
     #[default]
     Unset,
-    Echo,
     Nothing,
     App(crate::music_player::Player),
+}
+
+impl<'de> Deserialize<'de> for PlayerChoice {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(tag = "kind", rename_all = "snake_case")]
+        enum Raw {
+            Unset,
+            Echo,
+            Nothing,
+            App(crate::music_player::Player),
+        }
+        match Raw::deserialize(deserializer)? {
+            Raw::Unset | Raw::Echo => Ok(Self::Unset),
+            Raw::Nothing => Ok(Self::Nothing),
+            Raw::App(player) => Ok(Self::App(player)),
+        }
+    }
 }
 
 impl PlayerChoice {
@@ -773,28 +790,23 @@ impl PlayerChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayerClick {
     Choose,
-    OpenEchoPanel,
     Nothing,
     ShowWindow(crate::apps::WindowId),
     LaunchApp,
 }
 
-pub fn click_player(choice: &PlayerChoice, groups: &[crate::apps::AppGroup]) -> PlayerClick {
-    match choice {
-        PlayerChoice::Unset => PlayerClick::Choose,
-        PlayerChoice::Echo => PlayerClick::OpenEchoPanel,
-        PlayerChoice::Nothing => PlayerClick::Nothing,
-        PlayerChoice::App(player) => match crate::music_player::window(player, groups) {
-            Some(id) => PlayerClick::ShowWindow(id),
-            None => PlayerClick::LaunchApp,
-        },
+pub fn click_player(choice: &PlayerChoice, groups: &[crate::apps::AppGroup], playing_app: Option<&str>) -> PlayerClick {
+    match crate::music_player::click(choice, groups, playing_app, false) {
+        crate::music_player::Click::Choose => PlayerClick::Choose,
+        crate::music_player::Click::Nothing | crate::music_player::Click::Wait => PlayerClick::Nothing,
+        crate::music_player::Click::Show(id) => PlayerClick::ShowWindow(id),
+        crate::music_player::Click::Start => PlayerClick::LaunchApp,
     }
 }
 
 pub fn player_label(choice: &PlayerChoice) -> String {
     match choice {
         PlayerChoice::Unset => crate::i18n::tr("Open player").into(),
-        PlayerChoice::Echo => crate::i18n::tr_args("Open {name}", &[("name", crate::i18n::tr("Echo radio"))]),
         PlayerChoice::Nothing => crate::i18n::tr("Don't open anything").into(),
         PlayerChoice::App(player) => crate::i18n::tr_args("Open {name}", &[("name", player.name.as_str())]),
     }
@@ -803,7 +815,6 @@ pub fn player_label(choice: &PlayerChoice) -> String {
 pub fn player_choice_name(choice: &PlayerChoice) -> String {
     match choice {
         PlayerChoice::Unset => crate::i18n::tr("Ask on first click").into(),
-        PlayerChoice::Echo => crate::i18n::tr("Echo radio / music panel").into(),
         PlayerChoice::Nothing => crate::i18n::tr("Don't open anything").into(),
         PlayerChoice::App(player) => player.name.clone(),
     }
@@ -851,21 +862,20 @@ mod limits_tests {
         assert_eq!(parsed.hub_player, PlayerChoice::Unset);
         assert_eq!(player_label(&parsed.hub_player), "Open player");
         assert_eq!(player_choice_name(&parsed.hub_player), "Ask on first click");
-        assert_eq!(click_player(&parsed.hub_player, &[]), PlayerClick::Choose);
+        assert_eq!(click_player(&parsed.hub_player, &[], None), PlayerClick::Choose);
 
-        let echo = crate::settings::Settings { hub_player: PlayerChoice::Echo, ..Default::default() };
-        let restored_echo = crate::settings::parse(&crate::settings::to_json(&echo)).0;
-        assert_eq!(restored_echo.hub_player, PlayerChoice::Echo);
-        assert_eq!(player_label(&PlayerChoice::Echo), "Open Echo radio");
-        assert_eq!(player_choice_name(&PlayerChoice::Echo), "Echo radio / music panel");
-        assert_eq!(click_player(&PlayerChoice::Echo, &[]), PlayerClick::OpenEchoPanel);
+        let (migrated_echo, echo_warnings) =
+            crate::settings::parse(r#"{"hub_player":{"kind":"echo"},"hub_name":"Olena"}"#);
+        assert!(echo_warnings.is_empty());
+        assert_eq!(migrated_echo.hub_player, PlayerChoice::Unset);
+        assert_eq!(migrated_echo.hub_name, "Olena");
 
         let nothing = crate::settings::Settings { hub_player: PlayerChoice::Nothing, ..Default::default() };
         let restored_nothing = crate::settings::parse(&crate::settings::to_json(&nothing)).0;
         assert_eq!(restored_nothing.hub_player, PlayerChoice::Nothing);
         assert_eq!(player_label(&PlayerChoice::Nothing), "Don't open anything");
         assert_eq!(player_choice_name(&PlayerChoice::Nothing), "Don't open anything");
-        assert_eq!(click_player(&PlayerChoice::Nothing, &[]), PlayerClick::Nothing);
+        assert_eq!(click_player(&PlayerChoice::Nothing, &[], None), PlayerClick::Nothing);
 
         let player = Player {
             name: "Spotify".into(),
@@ -879,7 +889,7 @@ mod limits_tests {
         assert_eq!(restored_app.hub_player, PlayerChoice::App(player.clone()));
         assert_eq!(player_label(&restored_app.hub_player), "Open Spotify");
         assert_eq!(player_choice_name(&restored_app.hub_player), "Spotify");
-        assert_eq!(click_player(&restored_app.hub_player, &[]), PlayerClick::LaunchApp);
+        assert_eq!(click_player(&restored_app.hub_player, &[], Some("vlc.exe")), PlayerClick::LaunchApp);
 
         let id = Identity { exe_path: player.exe.clone(), aumid: String::new(), ..Identity::default() };
         let group = AppGroup {
@@ -887,7 +897,17 @@ mod limits_tests {
             windows: vec![Window { id: 42, identity: id, ..Window::default() }],
             ..AppGroup::default()
         };
-        assert_eq!(click_player(&restored_app.hub_player, &[group]), PlayerClick::ShowWindow(42));
+        let vlc_id = Identity { exe_path: r"C:\Apps\VLC\vlc.exe".into(), aumid: String::new(), ..Identity::default() };
+        let vlc_group = AppGroup {
+            identity: vlc_id.clone(),
+            windows: vec![Window { id: 99, identity: vlc_id, ..Window::default() }],
+            ..AppGroup::default()
+        };
+        let groups = [group, vlc_group];
+        assert_eq!(click_player(&restored_app.hub_player, &groups, Some("vlc.exe")), PlayerClick::ShowWindow(42));
+        assert_eq!(click_player(&PlayerChoice::Unset, &groups, Some("vlc.exe")), PlayerClick::ShowWindow(99));
+        assert_eq!(click_player(&PlayerChoice::Nothing, &groups, Some("vlc.exe")), PlayerClick::ShowWindow(99));
+        assert_eq!(click_player(&PlayerChoice::Unset, &groups, Some("unknown.exe")), PlayerClick::Nothing);
 
         let invalid = crate::settings::parse(r#"{"hub_player":{"kind":"app","name":" ","target":""}}"#).0;
         assert_eq!(invalid.hub_player, PlayerChoice::Unset);

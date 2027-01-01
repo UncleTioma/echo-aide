@@ -579,15 +579,6 @@ fn ipcalc_slider_arrows_copy_keys_and_reopen_reset() {
     assert_eq!(data.tools.ip.copied_key, None);
 }
 
-fn playing(can_seek: bool) -> BarData {
-    let mut data = BarData::default();
-    super::super::actions_view::sample(&mut data);
-    if let Some(m) = &mut data.actions.music {
-        (m.progress, m.duration_ms, m.can_seek) = (Some(0.5), 200_000, can_seek);
-    }
-    data
-}
-
 #[test]
 fn the_volume_popup_mutes_and_names_the_state() {
     let mut data = BarData::default();
@@ -612,28 +603,6 @@ fn the_volume_popup_mutes_and_names_the_state() {
         assert_eq!(hit.name, name);
         assert!((8.0..=24.0).contains(&(height - hit.rect.bottom())), "the card ends under the button");
     }
-}
-
-#[test]
-fn the_progress_line_is_a_slider_only_where_the_player_seeks() {
-    let line = |can_seek| {
-        let f = frame(&playing(can_seek), PanelKind::Music);
-        let node = f.a11y_nodes.iter().find(|n| n.name == "Playback position").expect("a progress line").clone();
-        (node.role, node.value.unwrap_or_default())
-    };
-    assert_eq!(line(true), (Role::Slider, "1:40 / 3:20".into()));
-    assert_eq!(line(false).0, Role::ProgressBar);
-}
-
-#[test]
-fn arrows_move_the_track_five_seconds() {
-    let (mut popups, mut data) = (Popups::default(), playing(true));
-    let seek = |at| KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))));
-    for (key, at) in [(Key::Right, 105_000), (Key::Left, 95_000), (Key::Home, 0), (Key::End, 200_000)] {
-        assert_eq!(popups.key(PanelKind::Music, (key, false, false), None, &mut data), seek(at));
-    }
-    let mut data = playing(false);
-    assert_eq!(popups.key(PanelKind::Music, (Key::Right, false, false), None, &mut data), KeyOutcome::Handled);
 }
 
 #[test]
@@ -708,25 +677,17 @@ fn names(data: &BarData) -> Vec<String> {
 #[test]
 fn the_player_chooser_offers_what_was_found_and_any_app() {
     let mut data = chooser();
-    const ECHO: &str = "Echo radio / music panel";
     const NOTHING: &str = "Don't open anything";
-    assert_eq!(names(&data), ["Spotify", "Deezer", "YouTube Music", "VLC media player", ECHO, NOTHING]);
+    assert_eq!(names(&data), ["Spotify", "Deezer", "YouTube Music", "VLC media player", NOTHING]);
     let sent = actions(&data, PanelKind::Player);
-    for msg in [
-        PlayerMsg::Pick(0),
-        PlayerMsg::Pick(3),
-        PlayerMsg::Echo,
-        PlayerMsg::Nothing,
-        PlayerMsg::Other,
-        PlayerMsg::Close,
-    ] {
+    for msg in [PlayerMsg::Pick(0), PlayerMsg::Pick(3), PlayerMsg::Nothing, PlayerMsg::Other, PlayerMsg::Close] {
         assert!(sent.contains(&Msg::Player(msg)), "{msg:?}");
     }
     let says = |data: &BarData, line: &str| frame(data, PanelKind::Player).a11y_nodes.iter().any(|n| n.name == line);
     // Nothing found: it says so, and any app can still be taken.
     data.actions.player.found = Some(Vec::new());
     assert!(says(&data, "No music players found on this PC"));
-    assert_eq!(names(&data), [ECHO, NOTHING]);
+    assert_eq!(names(&data), [NOTHING]);
     let checked = |data: &BarData, label: &str| {
         let nodes = frame(data, PanelKind::Player).a11y_nodes;
         nodes.into_iter().any(|n| n.name == label && n.checked == Some(true))
@@ -734,8 +695,6 @@ fn the_player_chooser_offers_what_was_found_and_any_app() {
     assert!(!checked(&data, NOTHING));
     data.actions.player.choice = echo_core::hub::PlayerChoice::Nothing;
     assert!(checked(&data, NOTHING));
-    data.actions.player.choice = echo_core::hub::PlayerChoice::Echo;
-    assert!(checked(&data, ECHO));
     assert!(actions(&data, PanelKind::Player).contains(&Msg::Player(PlayerMsg::Other)));
     data.actions.player.found = None;
     assert!(says(&data, "Loading…"));
@@ -753,18 +712,16 @@ fn the_player_chooser_works_from_the_keyboard() {
     popups.key(kind, key(Key::Down), None, &mut data);
     popups.key(kind, key(Key::Down), None, &mut data);
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), pick(1));
-    // Echo radio and "Don't open anything" are the last two rows, with players and without.
+    // "Don't open anything" is the last row, with players and without.
     for _ in 0..9 {
         popups.key(kind, key(Key::Down), None, &mut data);
     }
-    let echo = KeyOutcome::Send(Msg::Player(PlayerMsg::Echo));
     let nothing = KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing));
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
     popups.key(kind, key(Key::Up), None, &mut data);
-    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), echo);
+    assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), pick(3));
     // Picked while the players were still looked for: the row under it is another one now.
     let (found, apps) = (data.actions.player.found.take().unwrap(), data.actions.player.apps.clone());
-    popups.key(kind, key(Key::Down), None, &mut data);
     popups.key(kind, key(Key::Down), None, &mut data);
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), nothing);
     data.actions.player.loaded(found, apps);
@@ -790,7 +747,7 @@ fn the_player_chooser_works_from_the_keyboard() {
     assert_eq!(popups.key(kind, key(Key::Enter), None, &mut data), KeyOutcome::Panel);
     // Escape goes back first, then closes.
     assert!(popups.escape(kind, &mut data) && !popups.escape(kind, &mut data));
-    assert_eq!(names(&data).len(), 6);
+    assert_eq!(names(&data).len(), 5);
 }
 
 #[test]

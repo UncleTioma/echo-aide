@@ -283,12 +283,28 @@ impl ChatView {
                 ui.with_id(&card.id, |ui| {
                     let (title, _, _, _, empty) = appearance(&card.id);
                     let id = ui.make_id("open");
-                    let accessible = if card.id == "music" && self.hub.music.is_none() {
-                        hub::player_label(&self.hub.player)
+                    let accessible = if card.id == "music" {
+                        if self.hub.music.is_some() {
+                            echo_core::music_player::playing_name(&self.hub.player, false)
+                        } else {
+                            hub::player_label(&self.hub.player)
+                        }
                     } else {
                         tr(title).into()
                     };
-                    let mut spec = echo_ui::Spec::clickable(echo_ui::Role::Button, accessible, action(&card.id));
+                    let mut spec =
+                        echo_ui::Spec::clickable(echo_ui::Role::Button, accessible.clone(), action(&card.id));
+                    if card.id == "music" {
+                        spec.tooltip = if self.hub.music.is_some() {
+                            Some(accessible)
+                        } else {
+                            match &self.hub.player {
+                                hub::PlayerChoice::Unset => Some(tr("Choose a music player").into()),
+                                hub::PlayerChoice::Nothing => None,
+                                hub::PlayerChoice::App(_) => Some(accessible),
+                            }
+                        };
+                    }
                     spec.draggable = true;
                     if held {
                         spec.cursor = echo_ui::Cursor::Move;
@@ -657,15 +673,6 @@ impl ChatView {
                                         let icon = Rect::new(inner.x, inner.y + 2.0, 20.0, 20.0);
                                         match (choice, self.hub.player_icon) {
                                             (hub::PlayerChoice::App(_), Some(id)) => ui.image(id, icon),
-                                            (hub::PlayerChoice::Echo, _) => {
-                                                crate::shell::lucide::draw(
-                                                    ui,
-                                                    crate::shell::lucide::Icon::RadioTower,
-                                                    icon,
-                                                    15.0,
-                                                    hex(0xec4899),
-                                                );
-                                            }
                                             (hub::PlayerChoice::Nothing, _) => {
                                                 crate::shell::lucide::draw(
                                                     ui,

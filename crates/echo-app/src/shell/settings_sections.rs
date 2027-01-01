@@ -830,9 +830,6 @@ impl SettingsPage {
         let icon_r = Rect::new(rect.x + 10.0, rect.y + (rect.h - 16.0) / 2.0, 16.0, 16.0);
         match (&self.settings.hub_player, self.player_icon) {
             (echo_core::hub::PlayerChoice::App(_), Some(id)) => ui.image(id, icon_r),
-            (echo_core::hub::PlayerChoice::Echo, _) => {
-                super::super::lucide::draw(ui, super::super::lucide::Icon::RadioTower, icon_r, 14.0, hex(0xec4899));
-            }
             (echo_core::hub::PlayerChoice::Nothing, _) => {
                 super::super::lucide::draw(ui, super::super::lucide::Icon::Ban, icon_r, 14.0, k.ink4);
             }

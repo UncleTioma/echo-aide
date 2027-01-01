@@ -1,4 +1,4 @@
-//! Player chooser for the hub's "Now playing" card: detected players, Echo music panel, or any installed app.
+//! Player chooser for the hub's "Now playing" card: detected players, or any installed app.
 use super::*;
 use crate::shell::player_picker::{self, PickerEvent};
 
@@ -6,7 +6,6 @@ impl ChatView {
     pub(in crate::shell::chat) fn paint_player_choice(&mut self, ui: &mut Ui<'_, Msg>, bounds: Rect) {
         let _ = player_picker::paint(ui, bounds, &self.hub.player, false, &mut self.hub.player_picker, |ev| match ev {
             PickerEvent::Pick(i) => Msg::HubPlayerPick(i),
-            PickerEvent::Echo => Msg::HubPlayerEcho,
             PickerEvent::Nothing => Msg::HubPlayerNothing,
             PickerEvent::Unset | PickerEvent::Close => Msg::HubPlayerClose,
             PickerEvent::Other => Msg::HubPlayerOther,
@@ -27,11 +26,10 @@ pub fn sample_chooser(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use echo_core::i18n::tr_args;
     use echo_ui::{DrawOp, Input, Key, KeyPress, RecordingCanvas, Role, Session, Theme};
 
     #[test]
-    fn player_choice_shows_players_echo_and_other_app_and_is_keyboard_operable() {
+    fn player_choice_shows_players_and_other_app_and_is_keyboard_operable() {
         let mut view = ChatView::default();
         let mut images = HashMap::new();
         sample_chooser(&mut view.hub, &mut images, false, true);
@@ -47,17 +45,7 @@ mod tests {
         let (canvas, frame, _) = step(&mut view, &mut session, Input::default());
         let menu_items: Vec<_> =
             frame.a11y_nodes.iter().filter(|n| n.role == Role::MenuItem).map(|n| n.name.as_str()).collect();
-        assert_eq!(
-            menu_items,
-            [
-                "Spotify",
-                "Deezer",
-                "YouTube Music",
-                "VLC media player",
-                tr("Echo radio / music panel"),
-                tr("Don't open anything"),
-            ]
-        );
+        assert_eq!(menu_items, ["Spotify", "Deezer", "YouTube Music", "VLC media player", tr("Don't open anything")]);
         assert!(frame.hits.iter().any(|h| h.name == tr("Other app…") && h.focusable));
         assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Text { text, .. } if text.contains("Spotify"))));
 
@@ -110,19 +98,24 @@ mod tests {
 
         let (_, frame) = paint(&mut view);
         assert!(frame.hits.iter().any(|h| h.action == Some(Msg::HubChoosePlayer) && h.focusable));
-        assert!(frame.hits.iter().any(|h| h.name == tr("Open player")));
+        let card = frame.hits.iter().find(|h| h.action == Some(Msg::HubOpen("music"))).expect("music card");
+        assert_eq!(card.name, tr("Open player"));
+        assert_eq!(card.tooltip.as_deref(), Some(tr("Choose a music player")));
 
-        view.hub.player = hub::PlayerChoice::Echo;
-        let (canvas, frame) = paint(&mut view);
-        assert!(frame.hits.iter().any(|h| h.name == tr_args("Open {name}", &[("name", tr("Echo radio"))])));
-        assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Text { text, .. } if text == "Open Echo radio")));
+        view.hub.player = hub::PlayerChoice::Nothing;
+        let (_, frame) = paint(&mut view);
+        let card = frame.hits.iter().find(|h| h.action == Some(Msg::HubOpen("music"))).expect("music card");
+        assert_eq!(card.name, tr("Don't open anything"));
+        assert_eq!(card.tooltip, None);
 
         let spotify = view.hub.player_picker.found.as_ref().unwrap()[0].clone();
         let icon_id = view.hub.player_picker.icons[&spotify.target];
         view.hub.player_icon = Some(icon_id);
         view.hub.player = hub::PlayerChoice::App(spotify);
         let (canvas, frame) = paint(&mut view);
-        assert!(frame.hits.iter().any(|h| h.name == "Open Spotify"));
+        let card = frame.hits.iter().find(|h| h.action == Some(Msg::HubOpen("music"))).expect("music card");
+        assert_eq!(card.name, "Open Spotify");
+        assert_eq!(card.tooltip.as_deref(), Some("Open Spotify"));
         assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Image { id, .. } if *id == icon_id)));
 
         view.hub.music = Some(crate::shell::actions_view::MusicView {
@@ -143,5 +136,16 @@ mod tests {
         );
         let (_, frame) = paint(&mut view);
         assert!(frame.hits.iter().any(|h| h.action == Some(Msg::HubChoosePlayer) && h.focusable));
+        let card = frame.hits.iter().find(|h| h.action == Some(Msg::HubOpen("music"))).expect("music card");
+        assert_eq!(card.name, "Open Spotify");
+        assert_eq!(card.tooltip.as_deref(), Some("Open Spotify"));
+
+        for choice in [hub::PlayerChoice::Unset, hub::PlayerChoice::Nothing] {
+            view.hub.player = choice;
+            let (_, frame) = paint(&mut view);
+            let card = frame.hits.iter().find(|h| h.action == Some(Msg::HubOpen("music"))).expect("music card");
+            assert_eq!(card.name, tr("Show player window"));
+            assert_eq!(card.tooltip.as_deref(), Some(tr("Show player window")));
+        }
     }
 }

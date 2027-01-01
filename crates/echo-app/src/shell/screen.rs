@@ -2038,8 +2038,7 @@ impl Screen {
 
     /// Whether a playing track's progress is drawn: the clock then follows it.
     pub fn shows_progress(&self, data: &BarData) -> bool {
-        (self.panel_open && self.panel_kind == PanelKind::Music)
-            || (self.bar.shown && data.actions.progress_drawn.get())
+        self.bar.shown && data.actions.progress_drawn.get()
     }
 
     /// The bar card and the edge thread, in screen pixels.
@@ -2481,9 +2480,6 @@ impl Screen {
         }
         let line = match target {
             Some(IslandKind::Bar) if !self.editing => hit(&self.bar).map(|h| (h, self.bar.rect)),
-            Some(IslandKind::Panel) if self.panel_kind == PanelKind::Music => {
-                hit(&self.panel).map(|h| (h, self.panel.rect))
-            }
             _ => None,
         };
         self.seek_pointer(x, line, kind);

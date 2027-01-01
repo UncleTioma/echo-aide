@@ -588,7 +588,7 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
             "just-enabled" => (signed_in, just_enabled) = (true, true),
             "update" if is_settings => update = value,
             "claude-limits" if is_settings => limits = value,
-            "player" if is_settings && matches!(value, "unset" | "echo" | "nothing" | "spotify") => player = value,
+            "player" if is_settings && matches!(value, "unset" | "nothing" | "spotify") => player = value,
             "player-picker" if is_settings && matches!(value, "" | "list" | "other") => {
                 player_picker = if value.is_empty() { "list" } else { value };
             }
@@ -664,7 +664,6 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
             page.set_claude_cli_status(ClaudeCliUi::Ready);
         }
         match player {
-            "echo" => page.settings.hub_player = echo_core::hub::PlayerChoice::Echo,
             "nothing" => page.settings.hub_player = echo_core::hub::PlayerChoice::Nothing,
             "spotify" => {
                 page.settings.hub_player = echo_core::hub::PlayerChoice::App(echo_core::music_player::Player {

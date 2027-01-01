@@ -28,8 +28,6 @@ pub enum PlayerMsg {
     Open,
     /// A row of the chooser.
     Pick(usize),
-    /// "Echo radio / music panel".
-    Echo,
     /// "Don't open anything".
     Nothing,
     Other,
@@ -88,7 +86,7 @@ impl PlayerCard {
                 let last = self.list().len().saturating_sub(ROWS);
                 self.top = (self.top as f32 + notches * 2.0).round().clamp(0.0, last as f32) as usize;
             }
-            PlayerMsg::Open | PlayerMsg::Pick(_) | PlayerMsg::Echo | PlayerMsg::Nothing | PlayerMsg::Close => {}
+            PlayerMsg::Open | PlayerMsg::Pick(_) | PlayerMsg::Nothing | PlayerMsg::Close => {}
         }
     }
 
@@ -110,8 +108,8 @@ impl PlayerCard {
 
     fn step(&mut self, down: bool) {
         let list = self.list().len();
-        // The players are followed by Echo radio and "Don't open anything".
-        let count = list + if self.other { 0 } else { 2 };
+        // The players are followed by "Don't open anything".
+        let count = list + usize::from(!self.other);
         if count == 0 {
             return;
         }
@@ -139,8 +137,7 @@ impl PlayerCard {
                 let list = self.list().len();
                 return match self.picked {
                     Some(i) if i < list => KeyOutcome::Send(Msg::Player(PlayerMsg::Pick(i))),
-                    Some(i) if i == list && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Echo)),
-                    Some(i) if i == list + 1 && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing)),
+                    Some(i) if i == list && !self.other => KeyOutcome::Send(Msg::Player(PlayerMsg::Nothing)),
                     _ => KeyOutcome::Panel,
                 };
             }
@@ -182,7 +179,7 @@ fn list_height(card: &PlayerCard) -> f32 {
 pub fn size(data: &BarData) -> (i32, i32) {
     let card = &data.actions.player;
     let note = if card.note.is_empty() || card.other { 0.0 } else { NOTE };
-    let extras = if card.other { 0.0 } else { 2.0 * ROW };
+    let extras = if card.other { 0.0 } else { ROW };
     (WIDTH, (HEADER + PAD + note + FIELD + GAP + list_height(card) + extras + PAD).ceil() as i32)
 }
 
@@ -223,16 +220,10 @@ fn paint_player(ui: &mut Ui<Msg>, card: &mut PlayerCard, r: Rect) {
     let area = Rect::new(at.x, at.y, at.w, list_height(card));
     rows(ui, card, area);
     if !card.other {
-        let echo_r = Rect::new(area.x, area.bottom(), area.w, ROW);
-        let echo_current = matches!(card.choice, PlayerChoice::Echo);
-        let echo_picked = card.picked == Some(card.list().len());
-        let echo_icon =
-            row(ui, "echo", echo_r, tr("Echo radio / music panel"), (echo_current, echo_picked), PlayerMsg::Echo);
-        lucide::draw(ui, Icon::RadioTower, echo_icon, 18.0, Color::hex(0xec4899, 1.0));
-        let nothing = Rect::new(area.x, echo_r.bottom(), area.w, ROW);
+        let nothing = Rect::new(area.x, area.bottom(), area.w, ROW);
         let name = tr("Don't open anything");
         let nothing_current = matches!(card.choice, PlayerChoice::Nothing);
-        let picked = card.picked == Some(card.list().len() + 1);
+        let picked = card.picked == Some(card.list().len());
         let icon = row(ui, "nothing", nothing, name, (nothing_current, picked), PlayerMsg::Nothing);
         lucide::draw(ui, Icon::Ban, icon, 18.0, t.text_dim);
         let other = Rect::new(area.x, nothing.bottom() + GAP, area.w, FIELD);

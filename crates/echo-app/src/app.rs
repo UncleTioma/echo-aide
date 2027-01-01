@@ -1559,8 +1559,6 @@ impl App {
     fn player_message(&mut self, index: usize, msg: popups::PlayerMsg) {
         let choice = if let Some(player) = crate::shell::music_player::picked(&self.data.actions.player, msg) {
             Some(echo_core::hub::PlayerChoice::App(player))
-        } else if msg == popups::PlayerMsg::Echo {
-            Some(echo_core::hub::PlayerChoice::Echo)
         } else if msg == popups::PlayerMsg::Nothing {
             Some(echo_core::hub::PlayerChoice::Nothing)
         } else {
@@ -1589,19 +1587,13 @@ impl App {
         self.scheduler.mark(DATA | PANEL);
     }
 
-    /// Brings the chosen player up, or starts it; without one asks.
+    /// Brings the chosen player up (or starts it), or shows the playing program / asks.
     fn start_player(&mut self, index: usize) {
         use echo_core::music_player::Click;
+        let playing = self.data.actions.music.is_some().then_some(self.actions.player.as_str());
         let card = &mut self.data.actions.player;
-        match echo_core::music_player::click(&card.choice, &self.groups, card.starting) {
+        match echo_core::music_player::click(&card.choice, &self.groups, playing, card.starting) {
             Click::Choose => self.choose_player(index, String::new()),
-            Click::OpenEchoPanel => {
-                if let Some(s) = self.screens.get_mut(index) {
-                    s.open_panel(PanelKind::Music);
-                }
-                self.popups.opened(PanelKind::Music, &mut self.data);
-                self.scheduler.mark(PANEL);
-            }
             Click::Show(window) => {
                 echo_platform::windows::actions::activate(window);
             }
@@ -2456,13 +2448,7 @@ impl App {
                 self.open_recording_chat(&id);
             }
             Effect::ActivatePlayer => {
-                let ids: Vec<_> =
-                    self.groups.iter().map(|g| (g.identity.aumid.as_str(), g.identity.exe_path.as_str())).collect();
-                let window = echo_core::bar_actions::match_player(&self.actions.player, &ids)
-                    .and_then(|i| self.groups[i].windows.first());
-                if let Some(w) = window {
-                    echo_platform::windows::actions::activate(w.id);
-                }
+                self.start_player(index);
             }
         }
     }
@@ -3370,17 +3356,12 @@ impl Handler for App {
                 self.tools.apply(crate::shell::bar_tools::ToolMsg::DownloadsOpenFolder, &self.dir, &mut self.data);
             } else if id == "music-launch" {
                 use echo_core::hub::{click_player, PlayerClick};
-                match click_player(&self.settings.hub_player, &self.groups) {
+                let playing = self.data.actions.music.is_some().then_some(self.actions.player.as_str());
+                match click_player(&self.settings.hub_player, &self.groups, playing) {
                     PlayerClick::Choose => {
                         if let Some(chat) = &mut self.chat {
                             chat.open_hub_player_chooser_from_app();
                         }
-                    }
-                    PlayerClick::OpenEchoPanel => {
-                        if let Some(screen) = self.screens.first_mut() {
-                            screen.open_panel(PanelKind::Music);
-                        }
-                        self.action(0, Msg::Open(PanelKind::Music));
                     }
                     PlayerClick::Nothing => {}
                     PlayerClick::ShowWindow(window) => {
@@ -3396,7 +3377,6 @@ impl Handler for App {
                 }
             } else {
                 let kind = match id {
-                    "music" => PanelKind::Music,
                     "recorder" => PanelKind::Recorder,
                     "speedtest" => PanelKind::Network,
                     _ => PanelKind::Calendar,

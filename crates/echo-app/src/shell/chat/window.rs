@@ -2117,13 +2117,6 @@ impl Chat {
                 }
                 Ok(())
             }
-            Msg::HubPlayerEcho => {
-                self.close_hub_player_chooser();
-                if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::Echo) {
-                    self.view.notice = e.to_string();
-                }
-                Ok(())
-            }
             Msg::HubPlayerNothing => {
                 self.close_hub_player_chooser();
                 if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::Nothing) {
@@ -2168,12 +2161,15 @@ impl Chat {
                 Ok(())
             }
             Msg::HubOpen(id) => {
-                if id == "music" && self.view.hub.music.is_none() {
-                    match &self.view.hub.player {
-                        echo_core::hub::PlayerChoice::Unset => self.open_hub_player_chooser(String::new()),
-                        echo_core::hub::PlayerChoice::Echo => self.view.hub.open = Some("music"),
-                        echo_core::hub::PlayerChoice::Nothing => {}
-                        echo_core::hub::PlayerChoice::App(_) => self.view.hub.open = Some("music-launch"),
+                if id == "music" {
+                    if self.view.hub.music.is_none() {
+                        match &self.view.hub.player {
+                            echo_core::hub::PlayerChoice::Unset => self.open_hub_player_chooser(String::new()),
+                            echo_core::hub::PlayerChoice::Nothing => {}
+                            echo_core::hub::PlayerChoice::App(_) => self.view.hub.open = Some("music-launch"),
+                        }
+                    } else {
+                        self.view.hub.open = Some("music-launch");
                     }
                 } else {
                     self.view.hub.open = Some(id);

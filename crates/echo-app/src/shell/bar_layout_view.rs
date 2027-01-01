@@ -286,7 +286,7 @@ fn opens(kind: PanelKind, id: &str) -> bool {
         PanelKind::Notifications => id == "notifications",
         PanelKind::Downloads => id == "downloads",
         PanelKind::Volume => id == "volume",
-        PanelKind::Music | PanelKind::Player => id == "music",
+        PanelKind::Player => id == "music",
         PanelKind::SystemLoad => matches!(id, "cpu" | "ram" | "gpu" | "network" | "ping" | "hardware"),
         PanelKind::Battery => id == "battery",
         PanelKind::Network => id == WIDGET,

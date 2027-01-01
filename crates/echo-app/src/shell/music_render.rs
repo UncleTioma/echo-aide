@@ -23,7 +23,6 @@ const LAYOUT: &str = r#"{"bar_layout":{"version":5,"main_screen":0,"entries":[
 enum Show {
     NoChoice,
     Chosen,
-    Echo,
     Opening,
     Playing,
     Hidden,
@@ -62,9 +61,7 @@ fn fill(data: &mut BarData, show: Show) {
     }
     let card = &mut data.actions.player;
     sample(card, &mut data.images, matches!(show, Show::Chosen | Show::Opening | Show::Playing));
-    if show == Show::Echo {
-        card.choice = PlayerChoice::Echo;
-    } else if show == Show::Nothing {
+    if show == Show::Nothing {
         card.choice = PlayerChoice::Nothing;
     }
     card.starting = show == Show::Opening;
@@ -139,7 +136,6 @@ mod tests {
             let cases = [
                 (Show::NoChoice, "Choose a music player", Msg::Open(PanelKind::Player)),
                 (Show::Chosen, "Open Spotify", Msg::Player(PlayerMsg::Open)),
-                (Show::Echo, "Open Echo radio", Msg::Open(PanelKind::Music)),
                 (Show::Opening, "Opening Spotify…", Msg::Player(PlayerMsg::Open)),
             ];
             for (show, name, action) in cases {
@@ -160,6 +156,30 @@ mod tests {
 
         fill(&mut data, Show::Playing);
         assert_eq!(widget(&data, false).unwrap().0.w, 273.0);
+        let playing_action = Msg::Action(super::super::actions_view::ActionMsg::ActivatePlayer);
+        for vertical in [false, true] {
+            let f = frame(
+                if vertical { Rect::new(0.0, 0.0, 64.0, 900.0) } else { Rect::new(0.0, 0.0, 900.0, 64.0) },
+                |ui| {
+                    view::bar(ui, &data, vertical, 0.0, 0.0);
+                },
+            );
+            let h = f.hits.iter().find(|h| h.action.as_ref() == Some(&playing_action)).expect("player hit");
+            assert_eq!(h.name, "Open Spotify");
+            assert_eq!(h.tooltip.as_deref(), Some("Paper Lighthouse · Open Spotify"));
+        }
+        data.actions.player.choice = PlayerChoice::Nothing;
+        for vertical in [false, true] {
+            let f = frame(
+                if vertical { Rect::new(0.0, 0.0, 64.0, 900.0) } else { Rect::new(0.0, 0.0, 900.0, 64.0) },
+                |ui| {
+                    view::bar(ui, &data, vertical, 0.0, 0.0);
+                },
+            );
+            let h = f.hits.iter().find(|h| h.action.as_ref() == Some(&playing_action)).expect("player hit");
+            assert_eq!(h.name, "Show player window");
+            assert_eq!(h.tooltip.as_deref(), Some("Paper Lighthouse · Show player window"));
+        }
     }
 
     #[test]

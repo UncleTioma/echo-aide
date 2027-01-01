@@ -33,8 +33,6 @@ pub enum PanelKind {
     Downloads,
     Calendar,
     Volume,
-    /// The player popup.
-    Music,
     /// The music player chooser.
     Player,
     /// CPU, memory, GPU and drives.
@@ -663,7 +661,6 @@ fn panel_body(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind, r: Rect) {
         }
         PanelKind::Network => popups::network_panel(ui, data, r),
         PanelKind::Battery => popups::battery_panel(ui, data, r),
-        PanelKind::Music => popups::music_panel(ui, data, r),
         PanelKind::Player => popups::player_panel(ui, data, r),
         PanelKind::SystemLoad => popups::system_load_panel(ui, data, r),
         PanelKind::Quick => quick_view::panel(ui, data, r),

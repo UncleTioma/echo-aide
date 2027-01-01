@@ -1754,7 +1754,6 @@ Window capture failed:	Помилка захоплення вікна:
 # Bar extras: mute, seek, System Load, undo and the group menu
 Mute	Вимкнути звук
 Unmute	Увімкнути звук
-Nothing is playing	Зараз нічого не грає
 Playback position	Позиція відтворення
 Processor (CPU)	Процесор (CPU)
 Memory (RAM)	Пам'ять (RAM)
@@ -2168,8 +2167,6 @@ Recent files in your Downloads folder	Останні файли в теці «З
 No files in Downloads	У завантаженнях порожньо
 Downloads folder unavailable	Тека завантажень недоступна
 {n} d	{n} дн.
-Echo radio / music panel	Ехо радіо / музична панель
-Echo radio	Ехо радіо
 Change player	Змінити плеєр
 Player	Плеєр
 Music player opened from the bar and the Hub's "Now playing" card.	Музичний плеєр, який відкривають бар і картка «Зараз грає» в Огляді.

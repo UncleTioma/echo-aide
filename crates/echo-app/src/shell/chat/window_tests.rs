@@ -324,23 +324,22 @@ fn hub_player_first_click_saves_choice_and_missing_app_reopens_chooser() {
 
     rig.chat.act(Msg::HubOpen("music"));
     assert!(rig.chat.view.hub.player_picker.open);
-    rig.chat.act(Msg::HubPlayerEcho);
-    assert!(!rig.chat.view.hub.player_picker.open);
-    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Echo);
-    let saved = echo_core::settings::parse(&std::fs::read_to_string(rig.dir.join("settings.json")).unwrap()).0;
-    assert_eq!(saved.hub_player, echo_core::hub::PlayerChoice::Echo);
-
-    rig.chat.act(Msg::HubOpen("music"));
-    assert_eq!(rig.chat.take_hub_open(), Some("music"));
-
-    rig.chat.act(Msg::HubChoosePlayer);
-    assert!(rig.chat.view.hub.player_picker.open);
     rig.chat.act(Msg::HubPlayerNothing);
     assert!(!rig.chat.view.hub.player_picker.open);
     assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Nothing);
     rig.chat.act(Msg::HubOpen("music"));
     assert!(!rig.chat.view.hub.player_picker.open);
     assert_eq!(rig.chat.take_hub_open(), None);
+
+    // While something plays, clicking the card delegates to the shared launch/focus decision
+    // even when Unset or Nothing (without opening the chooser).
+    let mut playing_data = crate::shell::view::BarData::default();
+    crate::shell::actions_view::sample(&mut playing_data);
+    rig.chat.hub_snapshot(&playing_data);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), Some("music-launch"));
+    rig.chat.hub_snapshot(&crate::shell::view::BarData::default());
 
     rig.chat.act(Msg::HubChoosePlayer);
     assert!(rig.chat.view.hub.player_picker.open);

@@ -4,7 +4,6 @@ mod battery;
 pub mod calendar;
 pub mod downloads;
 mod ipcalc;
-mod music;
 mod network;
 mod notifications;
 mod password;
@@ -25,13 +24,11 @@ pub use battery::battery_panel;
 pub use calendar::{calendar_panel, calendar_panel_mut, CalendarMsg, CalendarState};
 pub use downloads::{downloads_panel, downloads_panel_mut};
 use echo_core::{
-    bar_actions::{seek_step, MediaCommand},
     i18n::tr,
     textbox::{char_to_byte, Changed, TextBox},
 };
 use echo_ui::{Color, Cursor, Key, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, ThemeKind, Ui};
 pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
-pub use music::music_panel;
 pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
 pub use notifications::{notifications_panel_mut, NotifMsg, NotificationsCard};
 pub use password::{password_panel, slider_msg, PasswordMsg};
@@ -63,7 +60,6 @@ pub fn is_popup(kind: PanelKind) -> bool {
             | PanelKind::Downloads
             | PanelKind::Recorder
             | PanelKind::Weather
-            | PanelKind::Music
             | PanelKind::Player
             | PanelKind::SystemLoad
             | PanelKind::Network
@@ -78,7 +74,6 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
     match kind {
         PanelKind::Battery => Some(battery::size(data)),
         PanelKind::Calculator => Some((420, 560)),
-        PanelKind::Music => Some(music::SIZE),
         PanelKind::Player => Some(player::size(data)),
         PanelKind::SystemLoad => Some(sysload::size(data)),
         PanelKind::Network => Some(network::size(&data.speed)),
@@ -107,17 +102,6 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
 fn custom_secs(text: &str) -> Option<u64> {
     let minutes: f64 = text.trim().replace(',', ".").parse().ok()?;
     (minutes > 0.0 && minutes <= 24.0 * 60.0).then(|| (minutes * 60.0).round().max(1.0) as u64)
-}
-
-/// Where an arrow, Home or End takes the track.
-fn seek_key(key: Key, data: &BarData) -> Option<u64> {
-    let m = data.actions.music.as_ref().filter(|m| m.can_seek)?;
-    let at = (m.progress? * m.duration_ms as f32).round() as u64;
-    Some(match key {
-        Key::Home => 0,
-        Key::End => m.duration_ms,
-        _ => seek_step(at, m.duration_ms, key == Key::Right),
-    })
 }
 
 /// Applies one editing key; returns true when the text changed.
@@ -254,10 +238,6 @@ impl Popups {
             PanelKind::IpCalc => KeyOutcome::Panel,
             PanelKind::Update => data.update.key(key),
             PanelKind::Player => data.actions.player.key((key, shift, ctrl), paste),
-            PanelKind::Music if matches!(key, Key::Left | Key::Right | Key::Home | Key::End) => seek_key(key, data)
-                .map_or(KeyOutcome::Handled, |at| {
-                    KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))))
-                }),
             _ if matches!(key, Key::Tab | Key::Enter) => KeyOutcome::Panel,
             PanelKind::Calendar if data.calendar.pane == calendar::Pane::Connect => {
                 if !data.calendar.busy && edit_key(&mut data.calendar.form_input, key, shift, ctrl, paste) {

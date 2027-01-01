@@ -15,6 +15,7 @@ use crate::settings::BarLayout;
 const MUSIC: &str = "music";
 /// Saved instead of a player: the widget opens nothing and does not ask.
 const NOTHING: &str = "none";
+const ECHO: &str = "echo";
 const APPS_FOLDER: &str = r"shell:AppsFolder\";
 
 /// An installed program that can be chosen.
@@ -40,6 +41,9 @@ pub fn take_bar_player(layout: &mut BarLayout) -> Option<PlayerChoice> {
     }
     if saved.as_str() == Some(NOTHING) {
         return Some(PlayerChoice::Nothing);
+    }
+    if saved.as_str() == Some(ECHO) || saved.get("kind").and_then(Value::as_str) == Some(ECHO) {
+        return Some(PlayerChoice::Unset);
     }
     let text = |key: &str| saved.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let player = Player { name: text("name"), target: text("target"), exe: text("exe"), aumid: text("aumid") };
@@ -88,12 +92,23 @@ pub fn room(playing: bool, hides_idle: bool, editing: bool) -> Room {
 /// Name and tooltip of the idle bar widget.
 pub fn idle_name(choice: &PlayerChoice, starting: bool) -> String {
     match choice {
-        PlayerChoice::App(p) if starting => tr_args("Opening {name}…", &[("name", p.name.as_str())]),
-        PlayerChoice::App(p) => tr_args("Open {name}", &[("name", p.name.as_str())]),
-        PlayerChoice::Echo => tr_args("Open {name}", &[("name", tr("Echo radio"))]),
+        PlayerChoice::App(p) => app_action_name(&p.name, starting),
         PlayerChoice::Nothing => tr("Music").into(),
         PlayerChoice::Unset => tr("Choose a music player").into(),
     }
+}
+
+/// Name of the click target when something is playing.
+pub fn playing_name(choice: &PlayerChoice, starting: bool) -> String {
+    match choice {
+        PlayerChoice::App(p) => app_action_name(&p.name, starting),
+        PlayerChoice::Unset | PlayerChoice::Nothing => tr("Show player window").into(),
+    }
+}
+
+fn app_action_name(name: &str, starting: bool) -> String {
+    let key = if starting { "Opening {name}…" } else { "Open {name}" };
+    tr_args(key, &[("name", name)])
 }
 
 /// How long a vanished session keeps its card: players drop it for a moment between tracks.
@@ -126,7 +141,6 @@ impl Absence {
 pub enum Click {
     /// No player is chosen: ask.
     Choose,
-    OpenEchoPanel,
     /// It runs already.
     Show(WindowId),
     Start,
@@ -136,17 +150,27 @@ pub enum Click {
     Nothing,
 }
 
-pub fn click(choice: &PlayerChoice, groups: &[AppGroup], starting: bool) -> Click {
+pub fn click(choice: &PlayerChoice, groups: &[AppGroup], playing_app: Option<&str>, starting: bool) -> Click {
     match choice {
-        PlayerChoice::Unset => Click::Choose,
-        PlayerChoice::Echo => Click::OpenEchoPanel,
-        PlayerChoice::Nothing => Click::Nothing,
         PlayerChoice::App(p) => match window(p, groups) {
             Some(id) => Click::Show(id),
             None if starting => Click::Wait,
             None => Click::Start,
         },
+        PlayerChoice::Unset => match playing_app {
+            Some(app_id) => playing_window(app_id, groups).map_or(Click::Nothing, Click::Show),
+            None => Click::Choose,
+        },
+        PlayerChoice::Nothing => {
+            playing_app.and_then(|app_id| playing_window(app_id, groups)).map_or(Click::Nothing, Click::Show)
+        }
     }
+}
+
+/// The window of the currently playing session, if found among running groups.
+pub fn playing_window(playing_app_id: &str, groups: &[AppGroup]) -> Option<WindowId> {
+    let ids: Vec<_> = groups.iter().map(|g| (g.identity.aumid.as_str(), g.identity.exe_path.as_str())).collect();
+    crate::bar_actions::match_player(playing_app_id, &ids).and_then(|i| groups[i].windows.first()).map(|w| w.id)
 }
 
 /// The player's window, if it has one.
@@ -372,9 +396,9 @@ mod tests {
         assert!(found.iter().all(|p| p.exe.is_empty() && p.aumid.starts_with("Chrome._crx_")));
         let browser = group(1, r"C:\Google\Chrome\chrome.exe", "Chrome");
         let ytm = PlayerChoice::App(found[0].clone());
-        assert_eq!(click(&ytm, std::slice::from_ref(&browser), false), Click::Start);
+        assert_eq!(click(&ytm, std::slice::from_ref(&browser), None, false), Click::Start);
         let app = group(2, r"C:\Google\Chrome\chrome.exe", "chrome._crx_cinh");
-        assert_eq!(click(&ytm, &[browser, app], false), Click::Show(2));
+        assert_eq!(click(&ytm, &[browser, app], None, false), Click::Show(2));
     }
 
     fn group(id: WindowId, exe: &str, aumid: &str) -> AppGroup {
@@ -393,19 +417,39 @@ mod tests {
         };
         let app = PlayerChoice::App(p.clone());
         let other = group(3, r"C:\x\notepad.exe", "");
-        assert_eq!(click(&PlayerChoice::Unset, &[], false), Click::Choose);
-        assert_eq!(click(&PlayerChoice::Echo, &[], false), Click::OpenEchoPanel);
-        assert_eq!(click(&PlayerChoice::Nothing, &[], false), Click::Nothing);
-        assert_eq!(click(&app, std::slice::from_ref(&other), false), Click::Start);
-        assert_eq!(click(&app, std::slice::from_ref(&other), true), Click::Wait);
+        let vlc = group(9, r"C:\x\vlc.exe", "");
+        assert_eq!(click(&PlayerChoice::Unset, &[], None, false), Click::Choose);
+        assert_eq!(click(&PlayerChoice::Nothing, &[], None, false), Click::Nothing);
+        assert_eq!(click(&PlayerChoice::Unset, std::slice::from_ref(&vlc), Some("vlc.exe"), false), Click::Show(9));
+        assert_eq!(click(&PlayerChoice::Nothing, std::slice::from_ref(&vlc), Some("vlc.exe"), false), Click::Show(9));
+        assert_eq!(
+            click(&PlayerChoice::Unset, std::slice::from_ref(&other), Some("missing.exe"), false),
+            Click::Nothing
+        );
+        assert_eq!(click(&app, std::slice::from_ref(&other), None, false), Click::Start);
+        assert_eq!(click(&app, &[other.clone(), vlc.clone()], Some("vlc.exe"), false), Click::Start);
+        assert_eq!(click(&app, std::slice::from_ref(&other), Some("vlc.exe"), true), Click::Wait);
         // Its window names itself otherwise than the shortcut, or not at all.
         for aumid in ["", "Spotify.Window"] {
             let own = group(7, r"c:\U\spotify\spotify.EXE", aumid);
-            assert_eq!(click(&app, &[other.clone(), own], true), Click::Show(7), "{aumid}");
+            assert_eq!(
+                click(&app, &[other.clone(), vlc.clone(), own], Some("vlc.exe"), true),
+                Click::Show(7),
+                "{aumid}"
+            );
         }
         // Pinned but not running: a button without windows.
         let pinned = AppGroup { windows: Vec::new(), ..group(8, &p.exe, "") };
-        assert_eq!(click(&app, &[pinned], false), Click::Start);
+        assert_eq!(click(&app, &[pinned], None, false), Click::Start);
+
+        assert_eq!(idle_name(&PlayerChoice::Unset, false), "Choose a music player");
+        assert_eq!(idle_name(&PlayerChoice::Nothing, false), "Music");
+        assert_eq!(idle_name(&app, false), "Open Spotify");
+        assert_eq!(idle_name(&app, true), "Opening Spotify…");
+        assert_eq!(playing_name(&PlayerChoice::Unset, false), "Show player window");
+        assert_eq!(playing_name(&PlayerChoice::Nothing, false), "Show player window");
+        assert_eq!(playing_name(&app, false), "Open Spotify");
+        assert_eq!(playing_name(&app, true), "Opening Spotify…");
     }
 
     #[test]
@@ -505,14 +549,25 @@ mod tests {
         assert_eq!(parsed.hub_player, PlayerChoice::Nothing);
         assert!(!parsed.bar_layout.items.contains_key("music"));
 
-        // Hub only.
-        let hub_only = serde_json::json!({ "hub_player": PlayerChoice::Echo }).to_string();
-        let parsed = crate::settings::parse(&hub_only).0;
-        assert_eq!(parsed.hub_player, PlayerChoice::Echo);
+        // Hub only (legacy Echo choice clears to Unset without losing other settings).
+        let hub_only = r#"{"hub_player":{"kind":"echo"},"hub_name":"Olena"}"#;
+        let (parsed, warnings) = crate::settings::parse(hub_only);
+        assert!(warnings.is_empty());
+        assert_eq!(parsed.hub_player, PlayerChoice::Unset);
+        assert_eq!(parsed.hub_name, "Olena");
+
+        // Legacy bar Echo choice migrates to Unset and preserves hide_idle and other settings.
+        let bar_echo = r#"{"hub_name":"Olena","hub_player":{"kind":"app","name":"Spotify","target":"C:\\SM\\Spotify.lnk"},"bar_layout":{"version":5,"items":{"music":{"player":"echo","hide_idle":true}}}}"#;
+        let (parsed, warnings) = crate::settings::parse(bar_echo);
+        assert!(warnings.is_empty());
+        assert_eq!(parsed.hub_player, PlayerChoice::Unset);
+        assert_eq!(parsed.hub_name, "Olena");
+        assert!(hides_idle(&parsed.bar_layout));
+        assert!(!parsed.bar_layout.items["music"].contains_key("player"));
 
         // Both differ: bar wins (app over Echo, and "none" over app).
         let both_app_wins = serde_json::json!({
-            "hub_player": PlayerChoice::Echo,
+            "hub_player": { "kind": "echo" },
             "bar_layout": { "version": 5, "items": { "music": { "player": deezer } } }
         })
         .to_string();
@@ -521,9 +576,9 @@ mod tests {
         assert!(!parsed.bar_layout.items.contains_key("music"));
 
         // Once migrated, later changes to hub_player are not overwritten on reload.
-        parsed.hub_player = PlayerChoice::Echo;
+        parsed.hub_player = PlayerChoice::Nothing;
         let saved = crate::settings::to_json(&parsed);
-        assert_eq!(crate::settings::parse(&saved).0.hub_player, PlayerChoice::Echo);
+        assert_eq!(crate::settings::parse(&saved).0.hub_player, PlayerChoice::Nothing);
 
         let both_nothing_wins = serde_json::json!({
             "hub_player": PlayerChoice::App(spotify),

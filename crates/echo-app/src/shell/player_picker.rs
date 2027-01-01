@@ -36,7 +36,6 @@ const GAP: f32 = 8.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickerEvent {
     Pick(usize),
-    Echo,
     Nothing,
     Unset,
     Other,
@@ -426,7 +425,7 @@ pub fn paint<A: Clone>(
     let body_h = if picker.other {
         PAD + FIELD_H + GAP + list_h + PAD
     } else {
-        PAD + note_h + list_h + 9.0 + 2.0 * ROW_H + unset_h + GAP + FIELD_H + PAD
+        PAD + note_h + list_h + 9.0 + ROW_H + unset_h + GAP + FIELD_H + PAD
     };
     let w = WIDTH.min((bounds.w - 24.0).max(220.0));
     let h = (HEADER_H + body_h).min((bounds.h - 24.0).max(160.0));
@@ -604,22 +603,7 @@ pub fn paint<A: Clone>(
 
     let sep_y = area.bottom() + 4.0;
     ui.line(Point::new(inner_x, sep_y), Point::new(inner_x + inner_w, sep_y), 1.0, p.tint(0.1));
-    let echo_r = Rect::new(inner_x, sep_y + 5.0, inner_w, ROW_H);
-    let echo_current = matches!(current_choice, PlayerChoice::Echo);
-    let (echo_icon, echo_clicked) = player_row(
-        ui,
-        "hub-player-echo",
-        echo_r,
-        tr("Echo radio / music panel"),
-        echo_current,
-        action(PickerEvent::Echo),
-    );
-    if echo_clicked {
-        picked_event = Some(PickerEvent::Echo);
-    }
-    lucide::draw(ui, Icon::RadioTower, echo_icon, 16.0, hex(0xec4899));
-
-    let nothing_r = Rect::new(inner_x, echo_r.bottom(), inner_w, ROW_H);
+    let nothing_r = Rect::new(inner_x, sep_y + 5.0, inner_w, ROW_H);
     let nothing_current = matches!(current_choice, PlayerChoice::Nothing);
     let (nothing_icon, nothing_clicked) = player_row(
         ui,

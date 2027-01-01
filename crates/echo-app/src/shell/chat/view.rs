@@ -71,7 +71,6 @@ pub enum Msg {
     HubChooseRates,
     HubChoosePlayer,
     HubPlayerPick(usize),
-    HubPlayerEcho,
     HubPlayerNothing,
     HubPlayerOther,
     HubPlayerBack,

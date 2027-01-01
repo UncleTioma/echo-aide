@@ -65,13 +65,16 @@ pub fn text(id: &str, variant: &str, f: &Facts) -> Option<String> {
         "clock" => tr("Calendar").into(),
         "layout" => tr("Keyboard Layout").into(),
         "echo" => f.voice.into(),
-        "music" => match f.track {
-            Some("") => tr("Music").into(),
-            Some(title) => title.into(),
-            None => {
-                crate::music_player::idle_name(f.player.unwrap_or(&crate::hub::PlayerChoice::Unset), f.player_starting)
+        "music" => {
+            let choice = f.player.unwrap_or(&crate::hub::PlayerChoice::Unset);
+            match f.track {
+                Some("") => crate::music_player::playing_name(choice, f.player_starting),
+                Some(title) => {
+                    format!("{title} · {}", crate::music_player::playing_name(choice, f.player_starting))
+                }
+                None => crate::music_player::idle_name(choice, f.player_starting),
             }
-        },
+        }
         "recorder" => f.recorder.name(),
         "weather" => f.weather.filter(|w| !w.is_empty()).unwrap_or(tr("Weather unavailable")).into(),
         "timer" => timer(variant, f),
@@ -259,6 +262,44 @@ mod tests {
         };
         let f = Facts { readings: Some(&readings), ..Default::default() };
         assert_eq!(say("quota_claude", &f), "Claude · All models · 5 hr: 30% used");
+    }
+
+    #[test]
+    fn music_tooltip_says_what_clicking_does_both_idle_and_playing() {
+        use crate::hub::PlayerChoice;
+        use crate::music_player::Player;
+
+        let spotify = PlayerChoice::App(Player { name: "Spotify".into(), ..Player::default() });
+        assert_eq!(
+            say("music", &Facts { player: Some(&PlayerChoice::Unset), ..Facts::default() }),
+            "Choose a music player"
+        );
+        assert_eq!(say("music", &Facts { player: Some(&PlayerChoice::Nothing), ..Facts::default() }), "Music");
+        assert_eq!(say("music", &Facts { player: Some(&spotify), ..Facts::default() }), "Open Spotify");
+        assert_eq!(
+            say("music", &Facts { player: Some(&spotify), player_starting: true, ..Facts::default() }),
+            "Opening Spotify…"
+        );
+
+        assert_eq!(
+            say("music", &Facts { track: Some("Night Walk"), player: Some(&spotify), ..Facts::default() }),
+            "Night Walk · Open Spotify"
+        );
+        assert_eq!(
+            say("music", &Facts { track: Some(""), player: Some(&spotify), ..Facts::default() }),
+            "Open Spotify"
+        );
+        assert_eq!(
+            say("music", &Facts { track: Some("Night Walk"), player: Some(&PlayerChoice::Unset), ..Facts::default() }),
+            "Night Walk · Show player window"
+        );
+        assert_eq!(
+            say(
+                "music",
+                &Facts { track: Some("Night Walk"), player: Some(&PlayerChoice::Nothing), ..Facts::default() }
+            ),
+            "Night Walk · Show player window"
+        );
     }
 
     #[test]
