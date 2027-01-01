@@ -58,6 +58,12 @@ pub const TICKER_GAP: f32 = 4.0;
 pub const TICKER_SIZE: f32 = 14.0;
 pub const TICKER_CHANGE_SIZE: f32 = 12.0;
 
+/// Shift a centred `size` rect down so its baseline matches a centred `base` rect.
+pub fn baseline_shift(base: f32, size: f32) -> f32 {
+    // Segoe UI ascent 1.079 and descent 0.251 put a centred baseline 0.414 * size below mid.
+    0.414 * (base - size)
+}
+
 /// `+0.2%`, `-12.3%`.
 pub fn crypto_change(change: f64) -> String {
     format!("{}{change:.1}%", if change >= 0.0 { "+" } else { "" })
@@ -598,6 +604,13 @@ mod tests {
         assert!(short <= 140.0, "{short}");
         assert_eq!(crypto_change(0.0), "+0.0%");
         assert_eq!(crypto_change(-12.5), "-12.5%");
+    }
+
+    #[test]
+    fn smaller_ticker_text_shifts_down_to_share_baseline() {
+        let dy = baseline_shift(TICKER_SIZE, TICKER_CHANGE_SIZE);
+        assert!((dy - 0.828).abs() < 1e-4, "{dy}");
+        assert_eq!(baseline_shift(TICKER_SIZE, TICKER_SIZE), 0.0);
     }
 
     #[test]

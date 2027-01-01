@@ -147,7 +147,9 @@ fn ticker(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     let gap = bar_faces::TICKER_GAP;
     let mut x = r.x + ((r.w - widths.iter().sum::<f32>() - 2.0 * gap) / 2.0).max(0.0);
     for ((s, style, color), w) in parts.into_iter().zip(widths) {
-        let at = Rect::new(x, r.y, w + 1.0, r.h);
+        // Keep the smaller change text on the coin/price baseline instead of centring it higher.
+        let dy = bar_faces::baseline_shift(bar_faces::TICKER_SIZE, style.size);
+        let at = Rect::new(x, r.y + dy, w + 1.0, r.h);
         ui.draw_text(s, at, &style, color, TextOpts { align: TextAlign::Start, ellipsis: false });
         x += w + gap;
     }

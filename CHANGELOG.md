@@ -24,6 +24,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 ## [Unreleased]
 
 - Battery icons and tooltips on the bar and in Quick Settings now show a lightning bolt and plugged-in status whenever the laptop is on AC power, even when Windows does not report it as charging (such as at an 80% charge limit).
+- Bar: aligned the crypto ticker's percentage change to the same baseline as the coin and price.
 - The keyboard layout indicator on the bar no longer stays on the old language after Alt+Shift, Ctrl+Shift or Win+Space.
 - Changing the interface language in the setup wizard or settings now updates the bar, tray menu, dialogs, weather, and chat hub immediately without freezing or clearing cached weather readings.
 - Weather: `/weather` and the Weather panel tab now show up to 7 days of forecast below the current weather.
