@@ -154,6 +154,29 @@ fn project_roots_scan() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[test]
+fn project_roots_skip_linked_worktrees() {
+    let root = tmp("worktrees");
+    let write_git = |rel: &str, body: &str| {
+        let p = root.join(rel).join(".git");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, body).unwrap();
+    };
+    std::fs::create_dir_all(root.join("main-repo/.git")).unwrap();
+    touch(&root, "main-repo/Cargo.toml");
+    write_git("repo-wt/wt-one", "gitdir: D:/main-repo/.git/worktrees/wt-one\n");
+    touch(&root, "repo-wt/wt-one/Cargo.toml");
+    touch(&root, "repo-wt/wt-one/nested/package.json");
+    write_git("repo-wt/wt-two", "gitdir: D:\\main-repo\\.git\\worktrees\\wt-two\r\n");
+    touch(&root, "repo-wt/wt-two/package.json");
+    write_git("submod", "gitdir: ../.git/modules/submod\n");
+    write_git("separate", "gitdir: D:/gitdirs/separate\n");
+    let found = scan_project_roots(std::slice::from_ref(&root));
+    let names: Vec<_> = found.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["main-repo", "separate", "submod"]);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 fn sc(path: &str, target: Option<&str>) -> ShortcutRaw {
     ShortcutRaw { path: path.into(), target: target.map(Into::into), icon: None }
 }

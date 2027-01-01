@@ -161,12 +161,26 @@ fn is_git_dir(dir: &Path) -> bool {
     dir.join(".git").exists()
 }
 
+fn is_linked_worktree(dir: &Path) -> bool {
+    let dot_git = dir.join(".git");
+    if !dot_git.is_file() {
+        return false;
+    }
+    let Ok(content) = fs::read_to_string(&dot_git) else { return false };
+    let line = content.trim_start_matches('\u{feff}').lines().find(|l| !l.trim().is_empty());
+    let Some(rest) = line.and_then(|l| l.trim().strip_prefix("gitdir:")) else { return false };
+    let mut parts = rest.trim().rsplit(['/', '\\']).filter(|s| !s.is_empty());
+    let (Some(name), Some(wt), Some(git)) = (parts.next(), parts.next(), parts.next()) else { return false };
+    name != "." && name != ".." && wt.eq_ignore_ascii_case("worktrees") && git.eq_ignore_ascii_case(".git")
+}
+
 fn has_child_git_repo(dir: &Path) -> bool {
     let Ok(rd) = fs::read_dir(dir) else { return false };
     rd.flatten().any(|e| {
         e.file_type().map(|t| t.is_dir()).unwrap_or(false)
             && !is_ignored_project_dir(&e.file_name().to_string_lossy())
             && is_git_dir(&e.path())
+            && !is_linked_worktree(&e.path())
     })
 }
 
@@ -188,6 +202,9 @@ pub fn scan_project_roots(roots: &[PathBuf]) -> Vec<ProjectInfo> {
                 continue;
             }
             let sub = e.path();
+            if is_linked_worktree(&sub) {
+                continue;
+            }
             let mut add = |t: String| {
                 let key = sub.to_string_lossy().to_lowercase();
                 if !seen.contains(&key) {

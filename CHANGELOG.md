@@ -23,6 +23,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Project Launcher: linked git worktrees (and folders that only hold them) are no longer listed as separate projects.
 - Battery icons and tooltips on the bar and in Quick Settings now show a lightning bolt and plugged-in status whenever the laptop is on AC power, even when Windows does not report it as charging (such as at an 80% charge limit).
 - Bar: aligned the crypto ticker's percentage change to the same baseline as the coin and price.
 - The keyboard layout indicator on the bar no longer stays on the old language after Alt+Shift, Ctrl+Shift or Win+Space.
