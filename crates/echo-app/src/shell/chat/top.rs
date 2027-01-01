@@ -373,6 +373,9 @@ impl ChatView {
 
     /// The edge tabs that open the companion panel on their side.
     pub(super) fn paint_arrows(&self, ui: &mut Ui<'_, Msg>, bounds: Rect) {
+        if self.hub.visible && self.side.is_none() {
+            return;
+        }
         let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(ui.theme()) };
         for (left, key, name) in
             [(true, "side-left", tr("Widgets (left)")), (false, "side-right", tr("Widgets (right)"))]

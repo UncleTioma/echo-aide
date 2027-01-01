@@ -793,7 +793,14 @@ mod tests {
             assert!(reachable(&mut view, &empty, &msg), "{msg:?}");
         }
         assert!(reachable(&mut view, &empty, &Msg::OpenWidget("timer")));
-        assert!(reachable(&mut view, &empty, &Msg::ToggleSide(true)));
+        assert!(!reachable(&mut view, &empty, &Msg::ToggleSide(true)));
+        assert!(!reachable(&mut view, &empty, &Msg::ToggleSide(false)));
+        let messages = many(2);
+        let chat = data(&messages, false);
+        let mut chat_view = ChatView::default();
+        chat_view.prepare(&chat, (WIDTH, HEIGHT), &Theme::dark(), &mut RecordingCanvas::new());
+        assert!(reachable(&mut chat_view, &chat, &Msg::ToggleSide(true)));
+        assert!(reachable(&mut chat_view, &chat, &Msg::ToggleSide(false)));
         view.history_open = true;
         assert!(reachable(&mut view, &empty, &Msg::HistoryTab(true)));
         view.history_open = false;

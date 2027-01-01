@@ -437,7 +437,7 @@ mod tests {
     use echo_ui::{Input, RecordingCanvas, Session, Theme};
 
     #[test]
-    fn window_background_matches_the_hub_while_drawer_handles_remain_available() {
+    fn window_background_matches_the_hub_and_edge_tabs_show_only_with_drawer() {
         use echo_ui::DrawOp;
         let live = HashMap::new();
         let data = ChatData {
@@ -463,8 +463,9 @@ mod tests {
                     view.side = Some(super::super::drawer::PanelTab::Sudoku);
                 }
                 let mut canvas = RecordingCanvas::new();
+                let mut session = Session::new();
                 let bounds = Rect::new(0.0, 0.0, 980.0, 698.0);
-                Session::new().run(&mut canvas, &theme, 1.0, &Input::default(), bounds, |ui| {
+                session.run(&mut canvas, &theme, 1.0, &Input::default(), bounds, |ui| {
                     view.view(ui, &data);
                 });
                 let fill = canvas
@@ -477,6 +478,25 @@ mod tests {
                     .unwrap();
                 assert_eq!(fill, hex(background));
                 assert!(view.hub.visible);
+                let hits = &session.frame().hits;
+                let has_tab = |left: bool, label: &str| {
+                    hits.iter().any(|h| h.action == Some(Msg::ToggleSide(left)) && h.name == tr(label) && h.focusable)
+                };
+                assert_eq!((has_tab(true, "Widgets (left)"), has_tab(false, "Widgets (right)")), (drawer, drawer));
+                if !drawer {
+                    assert!(!hits.iter().any(|h| matches!(h.action, Some(Msg::ToggleSide(_)))));
+                    assert!(!session
+                        .frame()
+                        .a11y_nodes
+                        .iter()
+                        .any(|n| { n.name == tr("Widgets (left)") || n.name == tr("Widgets (right)") }));
+                    view.history_open = true;
+                    let mut history = Session::new();
+                    history.run(&mut RecordingCanvas::new(), &theme, 1.0, &Input::default(), bounds, |ui| {
+                        view.view(ui, &data);
+                    });
+                    assert!(!history.frame().hits.iter().any(|h| matches!(h.action, Some(Msg::ToggleSide(_)))));
+                }
             }
         }
     }

@@ -23,6 +23,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Hub: the start screen no longer shows the side arrows; Alt+Left / Alt+Right still open the side panels.
 - Music player: unified the player choice across the bar music widget, the Hub "Now playing" card, and Settings (carrying over any player or "Don't open anything" saved on the bar in 0.52); changes take effect immediately everywhere, all surfaces offer the same choices (installed players, Echo radio / music panel, "Don't open anything", or another app), and the idle bar widget always shows the plain music note.
 - Settings: added a Player row under General → Hub showing the current Hub "Now playing" player choice and letting you pick an installed player, Echo radio / music panel, another app, or "Ask on first click".
 - Hub: the Now playing card remembers your chosen music player (an installed player, Echo radio / music panel, or any installed app), shows its name and icon, offers a Change control, and re-opens the chooser if the saved app is missing.
