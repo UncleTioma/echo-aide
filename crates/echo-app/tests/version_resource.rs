@@ -179,3 +179,32 @@ fn exe_has_expected_version_resource() {
     assert_eq!(read_u16(translation.value, 0), 0x0409);
     assert_eq!(read_u16(translation.value, 2), 1200);
 }
+
+#[cfg(target_env = "msvc")]
+#[test]
+fn imported_libraries_use_the_system_directory() {
+    let pe = fs::read(env!("CARGO_BIN_EXE_echo-aide")).unwrap();
+    let pe_offset = read_u32(&pe, 0x3C) as usize;
+    let coff = pe_offset + 4;
+    let opt = coff + 20;
+    let (directories, dependent_flags) = match read_u16(&pe, opt) {
+        0x010B => (opt + 96, 54),
+        0x020B => (opt + 112, 78),
+        other => panic!("unexpected PE optional header magic: {other:#x}"),
+    };
+    let config_rva = read_u32(&pe, directories + 10 * 8);
+    assert_ne!(config_rva, 0, "load configuration is present");
+    let sections = opt + read_u16(&pe, coff + 16) as usize;
+    for i in 0..read_u16(&pe, coff + 2) as usize {
+        let section = sections + i * 40;
+        let address = read_u32(&pe, section + 12);
+        let size = read_u32(&pe, section + 8).max(read_u32(&pe, section + 16));
+        if config_rva >= address && config_rva - address < size {
+            let config = (read_u32(&pe, section + 20) + config_rva - address) as usize;
+            assert!(read_u32(&pe, config) as usize >= dependent_flags + 2);
+            assert_eq!(read_u16(&pe, config + dependent_flags), 0x800);
+            return;
+        }
+    }
+    panic!("load configuration is inside a PE section");
+}

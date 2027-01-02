@@ -21,7 +21,7 @@ use crate::http::CancelToken;
 use crate::providers::ProviderError;
 use answer_policy::{is_document_prompt, is_simple_question, looks_looped};
 use echo_core::chat::{local_simple_history, ChatMessage};
-use echo_core::commands::{CommandError, CommandsConfig, Validated};
+use echo_core::commands::{ActionOrigin, CommandError, CommandsConfig, Validated};
 use echo_core::i18n::Language;
 use echo_core::resolve::{
     evaluate_calc, resolve, Action as ResolveAction, Candidate, Catalog, Kind as ResolveKind, Options as ResolveOptions,
@@ -171,7 +171,13 @@ pub trait SlashExecutor: Send + Sync {
 }
 
 pub trait CommandDispatcher: Send + Sync {
-    fn dispatch(&self, cmd_name: &str, args: &Value, lang: Language) -> Result<ActionResult, RouterError>;
+    fn dispatch(
+        &self,
+        cmd_name: &str,
+        args: &Value,
+        lang: Language,
+        origin: ActionOrigin,
+    ) -> Result<ActionResult, RouterError>;
     fn update_commands(&self, _cfg: &CommandsConfig) {}
 }
 
@@ -431,7 +437,7 @@ impl BrainRouter {
                 return Err(RouterError::NotConfigured("dispatcher not initialized".into()));
             };
             let args = Value::Object(action.args.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect());
-            let action_res = dispatcher.dispatch(&action.dispatch, &args, lang)?;
+            let action_res = dispatcher.dispatch(&action.dispatch, &args, lang, ActionOrigin::User)?;
             return Ok(RouteResult {
                 kind: RouteKind::Action,
                 action: Some(action_res),
@@ -523,7 +529,7 @@ impl BrainRouter {
             let Some(dispatcher) = &self.dispatcher else {
                 return Err(RouterError::NotConfigured("dispatcher not initialized".into()));
             };
-            let action_res = dispatcher.dispatch(&resp.function_name, &resp.arguments, lang)?;
+            let action_res = dispatcher.dispatch(&resp.function_name, &resp.arguments, lang, ActionOrigin::Model)?;
             return Ok(RouteResult {
                 kind: RouteKind::Action,
                 action: Some(action_res),
@@ -539,17 +545,20 @@ impl BrainRouter {
             if trimmed.starts_with('{') || trimmed.starts_with("```") {
                 match parse_command_reply(trimmed) {
                     Ok(CommandReply::Command { name, arguments }) => {
-                        if let Ok(action_res) = dispatcher.dispatch(&name, &arguments, lang) {
-                            return Ok(RouteResult {
-                                kind: RouteKind::Action,
-                                action: Some(action_res),
-                                text: String::new(),
-                                response: Some(resp),
-                                fallback_notice,
-                                answered_by,
-                            });
+                        match dispatcher.dispatch(&name, &arguments, lang, ActionOrigin::Model) {
+                            Ok(action_res) => {
+                                return Ok(RouteResult {
+                                    kind: RouteKind::Action,
+                                    action: Some(action_res),
+                                    text: String::new(),
+                                    response: Some(resp),
+                                    fallback_notice,
+                                    answered_by,
+                                })
+                            }
+                            Err(error) if matches!(name.as_str(), "browser" | "open_browser") => return Err(error),
+                            Err(_) => resp.text_response = safe_junk_fallback(trimmed, lang),
                         }
-                        resp.text_response = safe_junk_fallback(trimmed, lang);
                     }
                     Ok(CommandReply::Answer { text }) => {
                         resp.text_response = text;
@@ -559,15 +568,19 @@ impl BrainRouter {
                     }
                 }
             } else if let Some((cmd_name, args)) = extract_text_action(prompt, &resp.text_response) {
-                if let Ok(action_res) = dispatcher.dispatch(&cmd_name, &args, lang) {
-                    return Ok(RouteResult {
-                        kind: RouteKind::Action,
-                        action: Some(action_res),
-                        text: String::new(),
-                        response: Some(resp),
-                        fallback_notice,
-                        answered_by,
-                    });
+                match dispatcher.dispatch(&cmd_name, &args, lang, ActionOrigin::Model) {
+                    Ok(action_res) => {
+                        return Ok(RouteResult {
+                            kind: RouteKind::Action,
+                            action: Some(action_res),
+                            text: String::new(),
+                            response: Some(resp),
+                            fallback_notice,
+                            answered_by,
+                        })
+                    }
+                    Err(error) if matches!(cmd_name.as_str(), "browser" | "open_browser") => return Err(error),
+                    Err(_) => {}
                 }
             }
         }

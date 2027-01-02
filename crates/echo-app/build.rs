@@ -121,6 +121,9 @@ fn res_file(ico: &[u8]) -> Vec<u8> {
 }
 
 fn main() {
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bin=echo-aide=/DEPENDENTLOADFLAG:0x800");
+    }
     println!("cargo:rerun-if-changed={ICON}");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");

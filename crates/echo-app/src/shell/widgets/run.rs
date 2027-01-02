@@ -121,6 +121,13 @@ impl Runner {
                     }
                 }
             }
+            Effect::Launch { target, args } => {
+                if std::env::var_os("ECHO_TEST").is_none() {
+                    if let Err(e) = echo_platform::launcher::open(&target, &args, None, false) {
+                        warn!("widget launch: {e}");
+                    }
+                }
+            }
             Effect::Open(path) => {
                 if std::env::var_os("ECHO_TEST").is_none() {
                     if let Err(e) = echo_platform::launcher::open(&path, "", None, false) {

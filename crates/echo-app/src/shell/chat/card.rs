@@ -39,7 +39,7 @@ pub fn look(widget: &Widget) -> (Color, char) {
         Widget::Projects { .. } => (0xa78bfa, style::CODE),
         Widget::Stopwatch { .. } | Widget::Timer { .. } => (0xc084fc, '\u{E823}'),
         Widget::Sudoku { .. } => (0xf472b6, super::icons::GAMEPAD),
-        Widget::Terminal { .. } => (0xc084fc, '\u{E756}'),
+        Widget::LaunchConfirmation { .. } | Widget::Terminal { .. } => (0xc084fc, '\u{E756}'),
         Widget::Text { .. } => (0x818cf8, '\u{E8A5}'),
         Widget::Weather { .. } => (0xfacc15, '\u{E706}'),
         Widget::Workflow { .. } => (0xfbbf24, '\u{E945}'),
@@ -91,7 +91,8 @@ fn body_blocks(widget: &Widget, card: &Card) -> Vec<f32> {
         });
     }
     if !card.mono.is_empty() {
-        blocks.push(card.mono.len().min(MONO_LINES) as f32 * MONO_H);
+        let lines = if card.full_mono { card.mono.len() } else { card.mono.len().min(MONO_LINES) };
+        blocks.push(lines as f32 * MONO_H);
     }
     if !card.buttons.is_empty() {
         let lines = card.buttons.len().div_ceil(PER_LINE) as f32;
@@ -262,9 +263,9 @@ pub fn paint(ui: &mut Ui<'_, Msg>, widget: &Widget, card: &Card, area: Rect, msg
             y += GAP;
         }
     }
-    // The newest output matters most.
+    // Terminal output keeps its tail; confirmation addresses remain complete.
     if !card.mono.is_empty() {
-        for line in card.mono.iter().skip(card.mono.len().saturating_sub(MONO_LINES)) {
+        for line in card.mono.iter().skip(if card.full_mono { 0 } else { card.mono.len().saturating_sub(MONO_LINES) }) {
             style::label(ui, line, Rect::new(x, y, w, MONO_H), mono(12.0, 400), p.ink3);
             y += MONO_H;
         }
@@ -289,6 +290,64 @@ mod tests {
     use echo_core::hub::{Day, SkyData};
     use echo_core::widgets::{Load, Weather};
     use echo_ui::{DrawOp, Input, RecordingCanvas, Session, Theme};
+
+    #[test]
+    fn confirmation_card_draws_the_complete_address() {
+        let address = format!("https://example.com/{}", "a".repeat(1800));
+        let widget = echo_core::widgets::Widget::LaunchConfirmation {
+            address: address.clone(),
+            launch: Some((address, String::new())),
+        };
+        let card = widget.card(0);
+        assert!(card.mono.len() > MONO_LINES);
+        let area = Rect::new(0.0, 0.0, 420.0, 3000.0);
+        let mut canvas = echo_ui::RecordingCanvas::new();
+        let mut session = echo_ui::Session::new();
+        session.run(&mut canvas, &echo_ui::Theme::dark(), 1.0, &echo_ui::Input::default(), area, |ui| {
+            paint(ui, &widget, &card, area, |cmd| Msg::Widget("confirm".into(), cmd));
+        });
+        let drawn: Vec<_> = canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                echo_ui::DrawOp::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(&drawn[1..=card.mono.len()], card.mono.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn ready_terminal_card_exposes_a_run_action() {
+        let plan = echo_core::commands::ExecPlan {
+            program: "ping".into(),
+            args: vec!["example.com".into()],
+            line_filter: None,
+        };
+        let mut widget = echo_core::widgets::Widget::Terminal {
+            command: plan.preview(),
+            lines: Vec::new(),
+            status: echo_core::widgets::TermStatus::Ready,
+            plan: Some(plan),
+        };
+        let card = widget.card(0);
+        let area = Rect::new(0.0, 0.0, 480.0, 400.0);
+        let mut canvas = echo_ui::RecordingCanvas::new();
+        let mut session = echo_ui::Session::new();
+        session.run(&mut canvas, &echo_ui::Theme::dark(), 1.0, &echo_ui::Input::default(), area, |ui| {
+            paint(ui, &widget, &card, area, |cmd| Msg::Widget("ready".into(), cmd));
+        });
+        let cmd = session
+            .frame()
+            .hits
+            .iter()
+            .find_map(|hit| match &hit.action {
+                Some(Msg::Widget(_, Cmd::Run)) => Some(Cmd::Run),
+                _ => None,
+            })
+            .expect("Run button action");
+        assert!(matches!(widget.press(&cmd, 0), Some(echo_core::widgets::Effect::Run(_))));
+    }
 
     #[test]
     fn weather_card_draws_all_forecast_rows_with_matching_height() {

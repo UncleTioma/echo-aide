@@ -254,6 +254,7 @@ mod tests {
         assert_eq!(route_action(&ping, Surface::Pill), SurfaceRoute::Widget);
 
         let gated = Action::Whitelisted(Validated {
+            origin: crate::commands::ActionOrigin::User,
             name: "custom_exec".into(),
             action: ConfigAction::Exec { plan: ExecPlan { program: "netsh".into(), args: vec![], line_filter: None } },
             preview: "netsh".into(),

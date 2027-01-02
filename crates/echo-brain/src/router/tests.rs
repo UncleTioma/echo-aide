@@ -474,3 +474,66 @@ fn router_structured_json_command_reply_and_junk_fallback() {
     assert_eq!(fallback_res.kind, RouteKind::Text);
     assert_eq!(fallback_res.text, "Could not process the model response.");
 }
+
+#[test]
+fn every_model_reply_form_retains_model_origin() {
+    use echo_core::commands::ActionOrigin;
+    for response in [
+        BrainResponse {
+            has_function_call: true,
+            function_name: "browser".into(),
+            arguments: json!({"url": "https://example.com"}),
+            ..Default::default()
+        },
+        BrainResponse {
+            text_response: r#"{"kind":"command","command":"browser","arguments":{"url":"https://example.com"}}"#.into(),
+            ..Default::default()
+        },
+        BrainResponse { text_response: "Opening website: https://example.com".into(), ..Default::default() },
+    ] {
+        let router = BrainRouter::new(
+            Some(MockLlm::ok(response)),
+            Some(Arc::new(CoreCommandDispatcher::new(CommandsConfig::builtin(), None))),
+            None,
+        );
+        let result = router.process_input("please choose a useful resource", false, &CancelToken::new()).unwrap();
+        let valid = result.action.unwrap().validated.unwrap();
+        assert_eq!(valid.origin, ActionOrigin::Model);
+        assert!(valid.requires_confirm);
+    }
+}
+
+#[test]
+fn local_resolution_retains_user_origin() {
+    use echo_core::commands::ActionOrigin;
+    let router =
+        BrainRouter::new(None, Some(Arc::new(CoreCommandDispatcher::new(CommandsConfig::builtin(), None))), None);
+    let result = router.process_input("ping example.com", false, &CancelToken::new()).unwrap();
+    let valid = result.action.unwrap().validated.unwrap();
+    assert_eq!(valid.origin, ActionOrigin::User);
+    assert!(!valid.requires_confirm);
+}
+
+#[test]
+fn refused_model_browser_addresses_have_a_short_message() {
+    for response in [
+        BrainResponse {
+            has_function_call: true,
+            function_name: "browser".into(),
+            arguments: json!({"url": "custom:example"}),
+            ..Default::default()
+        },
+        BrainResponse {
+            text_response: r#"{"kind":"command","command":"browser","arguments":{"url":"custom:example"}}"#.into(),
+            ..Default::default()
+        },
+    ] {
+        let router = BrainRouter::new(
+            Some(MockLlm::ok(response)),
+            Some(Arc::new(CoreCommandDispatcher::new(CommandsConfig::builtin(), None))),
+            None,
+        );
+        let error = router.process_input("please choose a resource", false, &CancelToken::new()).unwrap_err();
+        assert_eq!(error.to_string(), echo_core::i18n::tr("Only HTTP or HTTPS addresses can be opened"));
+    }
+}
