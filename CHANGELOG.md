@@ -23,6 +23,7 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ## [Unreleased]
 
+- Echo now checks a signature on updates before offering or installing them.
 - AI-selected web addresses now show the full address and wait for Open; only HTTP and HTTPS are accepted.
 - Remote Desktop checks host and user names and asks before connecting to an AI-selected destination.
 - AI-selected network checks wait for Run in chat and the pill.

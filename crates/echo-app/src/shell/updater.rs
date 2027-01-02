@@ -9,18 +9,22 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use echo_brain::update_http::UpdateHttp;
 use echo_core::settings::Settings;
 use echo_core::update::desk::{self, Desk, News, Schedule, Status, Work};
-use echo_core::update::flow::{self, Step, ROLLBACK_MARKER};
+use echo_core::update::flow::{self, Step, TrustMode, ROLLBACK_MARKER};
 use echo_core::update::{UpdateError, UpdateManifest};
 use echo_platform::uiloop::{self, Event};
-use echo_platform::{adopt, info, update, warn};
+use echo_platform::{
+    adopt, info,
+    update::{self, ManifestVerifier},
+    warn,
+};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 enum Cmd {
     Check,
     Install,
-    /// The switch and the manifest address from the settings.
-    Configure(bool, String),
+    /// The switch, the manifest address, and whether `ECHO_UPDATE_URL` exempts it from signing.
+    Configure(bool, String, TrustMode),
     Woke,
 }
 
@@ -90,7 +94,8 @@ pub fn woke() {
 }
 
 pub fn configure(settings: &Settings) {
-    send(Cmd::Configure(settings.auto_update_enabled, address(settings)));
+    let (url, trust) = target(settings);
+    send(Cmd::Configure(settings.auto_update_enabled, url, trust));
 }
 
 /// Dictation, a call or another recording: a restart would cut it off.
@@ -106,8 +111,8 @@ pub fn recording() -> bool {
     *RECORDING.0.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn address(settings: &Settings) -> String {
-    flow::server_url(std::env::var(flow::URL_ENV).ok().as_deref(), &settings.update_server_url)
+fn target(settings: &Settings) -> (String, TrustMode) {
+    flow::server_target(std::env::var(flow::URL_ENV).ok().as_deref(), &settings.update_server_url)
 }
 
 /// Returns whether the last update was rolled back.
@@ -117,15 +122,15 @@ pub fn start(settings: &Settings, dir: &Path) -> bool {
         return false;
     }
     let rolled_back = std::fs::remove_file(dir.join(ROLLBACK_MARKER)).is_ok();
-    let (auto, url) = (settings.auto_update_enabled, address(settings));
-    with(|d| *d = Desk::open(Some(dir.join(desk::FILE)), VERSION, &url, rolled_back));
-    if let Err(e) = std::thread::Builder::new().name("updater".into()).spawn(move || run(&rx, auto, url)) {
+    let (auto, (url, trust)) = (settings.auto_update_enabled, target(settings));
+    with(|d| *d = Desk::open(Some(dir.join(desk::FILE)), VERSION, &url, rolled_back, trust, &ManifestVerifier));
+    if let Err(e) = std::thread::Builder::new().name("updater".into()).spawn(move || run(&rx, auto, url, trust)) {
         warn!("updater: {e}");
     }
     rolled_back
 }
 
-fn run(rx: &Receiver<Cmd>, auto: bool, mut url: String) {
+fn run(rx: &Receiver<Cmd>, auto: bool, mut url: String, mut trust: TrustMode) {
     if let Ok(exe) = std::env::current_exe() {
         flow::cleanup_leftovers(&exe);
         adopt::after_start(&exe, VERSION);
@@ -147,15 +152,16 @@ fn run(rx: &Receiver<Cmd>, auto: bool, mut url: String) {
         };
         match cmd {
             Some(Cmd::Woke) => schedule.woke(Instant::now()),
-            Some(Cmd::Configure(on, address)) => {
+            Some(Cmd::Configure(on, address, next_trust)) => {
                 schedule.configure(on, Instant::now());
-                if address != url {
+                if address != url || next_trust != trust {
                     url = address;
+                    trust = next_trust;
                     change(|d| d.set_url(&url));
                 }
             }
             Some(Cmd::Install) => {
-                if install_offer(&url) {
+                if install_offer(&url, trust) {
                     // The app is on its way out.
                     return;
                 }
@@ -165,7 +171,7 @@ fn run(rx: &Receiver<Cmd>, auto: bool, mut url: String) {
                 if asked {
                     change(Desk::asked);
                 }
-                let answer = flow::check(&UpdateHttp, VERSION, &url);
+                let answer = flow::check(&UpdateHttp, &ManifestVerifier, VERSION, &url, trust);
                 schedule
                     .checked(!matches!(answer, Err(ref e) if !matches!(e, UpdateError::NotFound(_))), Instant::now());
                 let error = answer.as_ref().err().map(ToString::to_string).unwrap_or_default();
@@ -190,13 +196,13 @@ fn take(asked: bool, answer: &Result<Option<UpdateManifest>, UpdateError>) {
 }
 
 /// True when the new version is in place and only our quitting is missing.
-fn install_offer(url: &str) -> bool {
+fn install_offer(url: &str, trust: TrustMode) -> bool {
     let Some(mut m) = with(|d| d.status().offer) else { return false };
     let confirmed = with(|d| d.is_confirmed());
     change(|d| _ = d.install());
     if !confirmed {
         // Known from before the restart: it may have been replaced or withdrawn since.
-        let answer = flow::check(&UpdateHttp, VERSION, url);
+        let answer = flow::check(&UpdateHttp, &ManifestVerifier, VERSION, url, trust);
         match &answer {
             Err(e) => {
                 warn!("updater: {e}");
@@ -217,7 +223,7 @@ fn install_offer(url: &str) -> bool {
     info!("updater: installing {}", m.version);
     let done = std::env::current_exe()
         .map_err(|e| UpdateError::Io(e.to_string()))
-        .and_then(|exe| update::install(&UpdateHttp, &m, &exe, &mut on_step));
+        .and_then(|exe| update::install(&UpdateHttp, &m, &exe, trust, &mut on_step));
     if let Err(e) = &done {
         warn!("updater: {e}");
     }
@@ -238,7 +244,7 @@ fn on_step(step: Step) {
 
 /// A desk with `m` on offer, for renders and tests.
 pub(super) fn sample(m: UpdateManifest, at: i64) -> Desk {
-    let mut desk = Desk::open(None, VERSION, "", false);
+    let mut desk = Desk::open(None, VERSION, "", false, TrustMode::EnvOverride, &ManifestVerifier);
     desk.answered(true, at, &Ok(Some(m)));
     desk
 }

@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use super::flow::{explain, Step};
-use super::{is_newer_version, UpdateError, UpdateManifest};
+use super::flow::{explain, validate_manifest_with_key, Step, TrustMode};
+use super::key::UPDATE_PUBLIC_KEY;
+use super::{is_newer_version, SignatureVerifier, UpdateError, UpdateManifest};
 use crate::pill::PillKind;
 
 /// Lives in the data folder.
@@ -167,7 +168,26 @@ pub struct Desk {
 
 impl Desk {
     /// `rolled_back`: the last update did not start and the previous version (this one) is back.
-    pub fn open(path: Option<PathBuf>, version: &str, url: &str, rolled_back: bool) -> Self {
+    pub fn open(
+        path: Option<PathBuf>,
+        version: &str,
+        url: &str,
+        rolled_back: bool,
+        trust: TrustMode,
+        verifier: &dyn SignatureVerifier,
+    ) -> Self {
+        Self::open_with_key(path, version, url, rolled_back, trust, verifier, UPDATE_PUBLIC_KEY)
+    }
+
+    pub fn open_with_key(
+        path: Option<PathBuf>,
+        version: &str,
+        url: &str,
+        rolled_back: bool,
+        trust: TrustMode,
+        verifier: &dyn SignatureVerifier,
+        public_key: &[u8],
+    ) -> Self {
         let mut memory: Memory = path
             .as_deref()
             .and_then(|p| std::fs::read(p).ok())
@@ -184,10 +204,11 @@ impl Desk {
             memory.url = url.into();
         }
         let failed = memory.failed.clone();
-        memory.offer = memory
-            .offer
-            .take()
-            .filter(|m| is_newer_version(&m.version, version) && Some(&m.version) != failed.as_ref());
+        memory.offer = memory.offer.take().filter(|m| {
+            is_newer_version(&m.version, version)
+                && Some(&m.version) != failed.as_ref()
+                && validate_manifest_with_key(m, trust, verifier, public_key).is_ok()
+        });
         memory.installed = memory.installed.take().filter(|m| m.version == version);
         // Nothing to compare with on the first start; an older version is no news either.
         if memory.running.is_empty() || !is_newer_version(version, &memory.running) {
@@ -345,6 +366,7 @@ fn write(path: &Path, memory: &Memory) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::super::flow;
+    use super::super::verify::test_support::{sign_manifest, FakeVerifier, TEST_PUBLIC_KEY};
     use super::super::{hash_hex, CancelFlag, UpdateTransport};
     use super::*;
     use std::io::Write;
@@ -371,13 +393,16 @@ mod tests {
     }
 
     fn manifest(version: &str) -> UpdateManifest {
-        UpdateManifest {
+        let mut m = UpdateManifest {
             version: version.into(),
             url: format!("https://example.com/{version}.exe"),
             sha256: hash_hex(version.as_bytes()),
+            size_bytes: version.len() as u64,
             notes: format!("- notes of {version}"),
             ..Default::default()
-        }
+        };
+        sign_manifest(&mut m, &TEST_PUBLIC_KEY);
+        m
     }
 
     /// One check against a server that offers `version`.
@@ -385,7 +410,14 @@ mod tests {
         if asked {
             desk.asked();
         }
-        let answer = flow::check(&Server(Ok(version)), &desk.version, URL);
+        let answer = flow::check_with_key(
+            &Server(Ok(version)),
+            &FakeVerifier,
+            &desk.version,
+            URL,
+            TrustMode::Signed,
+            &TEST_PUBLIC_KEY,
+        );
         desk.answered(asked, 1000, &answer);
     }
 
@@ -393,7 +425,14 @@ mod tests {
         if asked {
             desk.asked();
         }
-        let answer = flow::check(&Server(Err(e)), &desk.version, URL);
+        let answer = flow::check_with_key(
+            &Server(Err(e)),
+            &FakeVerifier,
+            &desk.version,
+            URL,
+            TrustMode::Signed,
+            &TEST_PUBLIC_KEY,
+        );
         desk.answered(asked, 2000, &answer);
     }
 
@@ -414,7 +453,15 @@ mod tests {
             Self(path)
         }
         fn start(&self, version: &str) -> Desk {
-            Desk::open(Some(self.0.clone()), version, URL, false)
+            Desk::open_with_key(
+                Some(self.0.clone()),
+                version,
+                URL,
+                false,
+                TrustMode::Signed,
+                &FakeVerifier,
+                &TEST_PUBLIC_KEY,
+            )
         }
     }
 
@@ -474,7 +521,7 @@ mod tests {
 
     #[test]
     fn a_silent_failure_keeps_the_offer() {
-        let mut d = Desk::open(None, "0.51.0", URL, false);
+        let mut d = Desk::open_with_key(None, "0.51.0", URL, false, TrustMode::Signed, &FakeVerifier, &TEST_PUBLIC_KEY);
         look(&mut d, false, "0.52.0");
         let before = d.status();
         assert_eq!((offered(&d).as_deref(), before.checked_at), (Some("0.52.0"), Some(1000)));
@@ -493,7 +540,7 @@ mod tests {
 
     #[test]
     fn a_newer_release_replaces_the_offer_and_a_withdrawn_one_goes() {
-        let mut d = Desk::open(None, "0.51.0", URL, false);
+        let mut d = Desk::open_with_key(None, "0.51.0", URL, false, TrustMode::Signed, &FakeVerifier, &TEST_PUBLIC_KEY);
         look(&mut d, false, "0.52.0");
         look(&mut d, false, "0.53.0");
         assert_eq!(offered(&d).as_deref(), Some("0.53.0"));
@@ -524,13 +571,21 @@ mod tests {
         look(&mut d, false, "0.52.1");
         assert_eq!(d.news(), Some(News::Available("0.52.1".into())));
 
-        let other = Desk::open(Some(file.0.clone()), "0.51.0", "https://example.org/latest.json", false);
+        let other = Desk::open_with_key(
+            Some(file.0.clone()),
+            "0.51.0",
+            "https://example.org/latest.json",
+            false,
+            TrustMode::Signed,
+            &FakeVerifier,
+            &TEST_PUBLIC_KEY,
+        );
         assert_eq!(offered(&other), None, "the offer of another server");
     }
 
     #[test]
     fn progress_and_waiting_for_a_recording() {
-        let mut d = Desk::open(None, "0.51.0", URL, false);
+        let mut d = Desk::open_with_key(None, "0.51.0", URL, false, TrustMode::Signed, &FakeVerifier, &TEST_PUBLIC_KEY);
         assert!(d.install().is_none());
         look(&mut d, false, "0.52.0");
         assert_eq!(d.install().unwrap().version, "0.52.0");
@@ -551,7 +606,7 @@ mod tests {
 
     #[test]
     fn a_failed_installation_can_be_repeated() {
-        let mut d = Desk::open(None, "0.51.0", URL, false);
+        let mut d = Desk::open_with_key(None, "0.51.0", URL, false, TrustMode::Signed, &FakeVerifier, &TEST_PUBLIC_KEY);
         look(&mut d, false, "0.52.0");
         d.install();
         d.installed(&Err(offline()));
@@ -590,7 +645,17 @@ mod tests {
     #[test]
     fn a_move_to_another_address_keeps_the_news_but_not_the_offer() {
         let new_url = "https://example.org/latest.json";
-        let open = |file: &TempFile, version, url| Desk::open(Some(file.0.clone()), version, url, false);
+        let open = |file: &TempFile, version, url| {
+            Desk::open_with_key(
+                Some(file.0.clone()),
+                version,
+                url,
+                false,
+                TrustMode::Signed,
+                &FakeVerifier,
+                &TEST_PUBLIC_KEY,
+            )
+        };
         let file = TempFile::new("move");
         let mut d = file.start("0.51.0");
         look(&mut d, false, "0.52.0");
@@ -623,7 +688,15 @@ mod tests {
         d.install();
         d.step(Step::Ready, false);
         drop(open(&file, "0.52.0", new_url));
-        let mut d = Desk::open(Some(file.0.clone()), "0.51.0", URL, true);
+        let mut d = Desk::open_with_key(
+            Some(file.0.clone()),
+            "0.51.0",
+            URL,
+            true,
+            TrustMode::Signed,
+            &FakeVerifier,
+            &TEST_PUBLIC_KEY,
+        );
         look(&mut d, false, "0.52.0");
         assert_eq!((d.status().failed.as_deref(), offered(&d)), (Some("0.52.0"), None));
     }
@@ -638,7 +711,15 @@ mod tests {
         // The new version lived for a moment and touched the file.
         drop(file.start("0.52.0"));
 
-        let mut d = Desk::open(Some(file.0.clone()), "0.51.0", URL, true);
+        let mut d = Desk::open_with_key(
+            Some(file.0.clone()),
+            "0.51.0",
+            URL,
+            true,
+            TrustMode::Signed,
+            &FakeVerifier,
+            &TEST_PUBLIC_KEY,
+        );
         assert_eq!(d.status().failed.as_deref(), Some("0.52.0"));
         look(&mut d, false, "0.52.0");
         assert_eq!((offered(&d), d.news(), d.status().skipped), (None, None, true));
@@ -678,7 +759,7 @@ mod tests {
             assert!(!bad.suits(), "{bad:?}");
         }
         // Nothing is marked as told while it waits.
-        let mut d = Desk::open(None, "0.51.0", URL, false);
+        let mut d = Desk::open_with_key(None, "0.51.0", URL, false, TrustMode::Signed, &FakeVerifier, &TEST_PUBLIC_KEY);
         look(&mut d, false, "0.52.0");
         for _ in 0..3 {
             assert!(d.news().is_some());
@@ -691,5 +772,44 @@ mod tests {
         std::fs::write(&file.0, b"{\"told\": 5").unwrap();
         let d = file.start("0.51.0");
         assert_eq!((d.news(), offered(&d)), (None, None));
+    }
+
+    #[test]
+    fn remembered_unsigned_or_tampered_offer_in_updates_json_is_dropped() {
+        let file = TempFile::new("remembered");
+        let mut unsigned = manifest("0.52.0");
+        unsigned.signature.clear();
+        let mem = Memory { url: URL.into(), offer: Some(unsigned.clone()), ..Default::default() };
+        std::fs::write(&file.0, serde_json::to_vec(&mem).unwrap()).unwrap();
+
+        let d = Desk::open_with_key(
+            Some(file.0.clone()),
+            "0.51.0",
+            URL,
+            false,
+            TrustMode::Signed,
+            &FakeVerifier,
+            &TEST_PUBLIC_KEY,
+        );
+        assert_eq!((offered(&d), d.news()), (None, None));
+
+        // EnvOverride keeps it.
+        std::fs::write(&file.0, serde_json::to_vec(&mem).unwrap()).unwrap();
+        let d_env = Desk::open_with_key(
+            Some(file.0.clone()),
+            "0.51.0",
+            URL,
+            false,
+            TrustMode::EnvOverride,
+            &FakeVerifier,
+            &TEST_PUBLIC_KEY,
+        );
+        assert_eq!(offered(&d_env).as_deref(), Some("0.52.0"));
+
+        // Explicit check failure from InvalidSignature surfaces user-facing explanation.
+        let mut d = file.start("0.51.0");
+        d.asked();
+        d.answered(true, 1000, &Err(UpdateError::InvalidSignature("bad".into())));
+        assert_eq!(*d.work(), Work::CheckFailed(explain(&UpdateError::InvalidSignature("bad".into())).into()));
     }
 }
