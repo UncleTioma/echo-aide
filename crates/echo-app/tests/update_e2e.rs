@@ -12,13 +12,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use echo_brain::update_http::UpdateHttp;
-use echo_core::update::flow::{self, Verdict, ROLLBACK_MARKER, URL_ENV};
-use echo_core::update::hash_hex;
+use echo_core::update::flow::{self, TrustMode, Verdict, ROLLBACK_MARKER, URL_ENV};
+use echo_core::update::{hash_hex, UpdateError, Updater};
 use echo_platform::msgwin::MessageWindow;
-use echo_platform::update;
+use echo_platform::update::{self, ManifestVerifier};
 
 const TAIL: &str = "\nECHO-FAKE ";
 const CLASS_ENV: &str = "ECHO_FAKE_CLASS";
+const SETTING_URL_ENV: &str = "ECHO_FAKE_SETTING_URL";
 const WATCH: Duration = Duration::from_secs(2);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -40,7 +41,8 @@ fn main() -> ExitCode {
     a_version_that_dies_is_rolled_back(&bytes);
     a_version_without_a_window_is_rolled_back(&bytes);
     bad_downloads_change_nothing(&bytes);
-    println!("update_e2e: 5 passed");
+    unsigned_updates_are_refused(&bytes);
+    println!("update_e2e: 6 passed");
     ExitCode::SUCCESS
 }
 
@@ -54,12 +56,22 @@ fn fake_echo(exe: &Path, version: &str, mode: &str) -> ExitCode {
         ["--version"] => println!("Echo {version}"),
         ["--update"] => {
             // What the button in Settings does.
-            let url = flow::server_url(std::env::var(URL_ENV).ok().as_deref(), "");
-            let done = flow::check(&UpdateHttp, version, &url).and_then(|found| match found {
-                Some(manifest) => {
-                    update::install(&UpdateHttp, &manifest, exe, &mut |_| {}).map(|()| "installed".to_string())
-                }
-                None => Ok("up to date".into()),
+            let setting = std::env::var(SETTING_URL_ENV).unwrap_or_default();
+            let (url, trust) = flow::server_target(std::env::var(URL_ENV).ok().as_deref(), &setting);
+            let done =
+                flow::check(&UpdateHttp, &ManifestVerifier, version, &url, trust).and_then(|found| match found {
+                    Some(manifest) => update::install(&UpdateHttp, &manifest, exe, trust, &mut |_| {})
+                        .map(|()| "installed".to_string()),
+                    None => Ok("up to date".into()),
+                });
+            put(dir, "update.txt", &done.unwrap_or_else(|e| format!("error: {e}")));
+        }
+        ["--install-direct", url] => {
+            let manifest = Updater::new()
+                .check_for_update(&UpdateHttp, version, url)
+                .and_then(|info| info.manifest.ok_or_else(|| UpdateError::NotFound("none".into())));
+            let done = manifest.and_then(|m| {
+                update::install(&UpdateHttp, &m, exe, TrustMode::Signed, &mut |_| {}).map(|()| "installed".to_string())
             });
             put(dir, "update.txt", &done.unwrap_or_else(|e| format!("error: {e}")));
         }
@@ -136,12 +148,19 @@ impl Server {
 
     /// The manifest as scripts/publish_release.ps1 writes it.
     fn publish(&self, version: &str, program: Vec<u8>, sha256: &str) {
+        self.publish_with_sig(version, program, sha256, "");
+    }
+
+    fn publish_with_sig(&self, version: &str, program: Vec<u8>, sha256: &str, signature: &str) {
         let name = format!("/echo-aide_v{version}.exe");
-        let manifest = serde_json::json!({
+        let mut manifest = serde_json::json!({
             "version": version, "release_date": "2026-12-28T10:00:00Z", "url": format!("{}{name}", self.base),
             "sha256": sha256, "size_bytes": program.len(), "min_version": "0.11.0",
             "notes": "n", "notes_en": "n", "notes_uk": "н", "mandatory": false,
         });
+        if !signature.is_empty() {
+            manifest["signature"] = serde_json::Value::String(signature.into());
+        }
         *self.files.lock().unwrap() = vec![("/latest.json".into(), manifest.to_string().into_bytes()), (name, program)];
     }
 }
@@ -170,7 +189,36 @@ impl Pc {
         let status = Command::new(&self.exe)
             .arg("--update")
             .env_remove("ECHO_TEST")
+            .env_remove(SETTING_URL_ENV)
             .env(URL_ENV, format!("{}/latest.json", server.base))
+            .env(CLASS_ENV, format!("Echo.E2e.{}", self.dir.file_name().unwrap().to_string_lossy()))
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        self.wait("update.txt")
+    }
+
+    fn update_from_setting(&self, server: &Server) -> String {
+        let status = Command::new(&self.exe)
+            .arg("--update")
+            .env_remove("ECHO_TEST")
+            .env_remove(URL_ENV)
+            .env(SETTING_URL_ENV, format!("{}/latest.json", server.base))
+            .env(CLASS_ENV, format!("Echo.E2e.{}", self.dir.file_name().unwrap().to_string_lossy()))
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        self.wait("update.txt")
+    }
+
+    fn install_direct(&self, server: &Server) -> String {
+        let status = Command::new(&self.exe)
+            .args(["--install-direct", &format!("{}/latest.json", server.base)])
+            .env_remove("ECHO_TEST")
+            .env_remove(URL_ENV)
+            .env_remove(SETTING_URL_ENV)
             .env(CLASS_ENV, format!("Echo.E2e.{}", self.dir.file_name().unwrap().to_string_lossy()))
             .creation_flags(CREATE_NO_WINDOW)
             .status()
@@ -286,5 +334,41 @@ fn bad_downloads_change_nothing(me: &[u8]) {
     server.publish("0.51.1", new, &good);
     server.files.lock().unwrap().truncate(1);
     check("error");
+    let _ = fs::remove_dir_all(&pc.dir);
+}
+
+fn unsigned_updates_are_refused(me: &[u8]) {
+    let (pc, server) = (Pc::new("unsigned", me), Server::start());
+    let new = fake(me, "0.51.1", "healthy");
+    let good = hash_hex(&new);
+    let check_refused = |said: String| {
+        assert!(said.contains("invalid update signature"), "{said:?}");
+        assert!(fs::read(&pc.exe).unwrap() == pc.old);
+        let mut names = pc.names();
+        names.sort();
+        assert_eq!(names, ["echo-aide.exe", "update.txt"]);
+        fs::remove_file(pc.dir.join("update.txt")).unwrap();
+    };
+
+    // No signature on manifest, coming from update_server_url (not ECHO_UPDATE_URL).
+    server.publish("0.51.1", new.clone(), &good);
+    check_refused(pc.update_from_setting(&server));
+    check_refused(pc.install_direct(&server));
+
+    // Well-formed 64-byte base64 signature, refused when key mismatches or is empty.
+    server.publish_with_sig(
+        "0.51.1",
+        new.clone(),
+        &good,
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+    );
+    check_refused(pc.update_from_setting(&server));
+    check_refused(pc.install_direct(&server));
+
+    // Malformed base64 signature.
+    server.publish_with_sig("0.51.1", new, &good, "not-base64!");
+    check_refused(pc.update_from_setting(&server));
+    check_refused(pc.install_direct(&server));
+
     let _ = fs::remove_dir_all(&pc.dir);
 }

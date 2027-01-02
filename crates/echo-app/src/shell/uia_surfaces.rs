@@ -203,6 +203,9 @@ fn bar_frame(frame: &mut Frame<Msg>, data: &BarData) -> Option<WidgetId> {
                 };
                 status = Some(node(STATUS, Role::Text, text, strip(n.rect)));
             }
+            Some(Msg::Weather(super::popups::weather::WeatherMsg::Forecast(forecast))) => {
+                n.expanded = Some(open == Some(PanelKind::Weather) && data.weather_card.forecast == forecast);
+            }
             Some(Msg::Open(kind)) => {
                 n.expanded = Some(open == Some(kind));
                 match kind {
@@ -240,7 +243,6 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::BarMenu { .. } => "Bar menu",
         PanelKind::Calendar => "Calendar",
         PanelKind::Volume => "Volume",
-        PanelKind::Music => "Music",
         PanelKind::Player => "Choose a music player",
         PanelKind::SystemLoad => "System Load",
         PanelKind::Keyboard => "Keyboard layout",
@@ -256,6 +258,8 @@ fn title(kind: PanelKind) -> &'static str {
         PanelKind::Tray => "Tray",
         PanelKind::Card => "Clipboard history",
         PanelKind::Update => "Echo update",
+        PanelKind::Notifications => "Notifications",
+        PanelKind::Downloads => "Downloads",
         _ => "Panel",
     })
 }
@@ -319,6 +323,16 @@ fn quick_frame(frame: &mut Frame<Msg>, data: &BarData) {
 
 fn panel_frame(frame: &mut Frame<Msg>, data: &BarData, kind: PanelKind) {
     match kind {
+        PanelKind::Calendar => {
+            if data.calendar.pane == super::popups::calendar::Pane::Connect {
+                for n in &mut frame.a11y_nodes {
+                    if n.role == Role::Edit {
+                        (n.password, n.value) = (true, None);
+                    }
+                }
+            }
+            list(&mut frame.a11y_nodes, tr("Calendar"));
+        }
         PanelKind::Quick => quick_frame(frame, data),
         PanelKind::Keyboard => {
             for n in frame.a11y_nodes.iter_mut().filter(|n| n.selected) {
@@ -331,6 +345,8 @@ fn panel_frame(frame: &mut Frame<Msg>, data: &BarData, kind: PanelKind) {
             let rect = strip(frame.bounds);
             frame.a11y_nodes.push(node(NOTE, Role::Text, text, rect));
         }
+        PanelKind::Notifications => list(&mut frame.a11y_nodes, tr("Notifications")),
+        PanelKind::Downloads => list(&mut frame.a11y_nodes, tr("Downloads")),
         _ => {}
     }
     finish(frame);
@@ -341,6 +357,7 @@ pub fn bar_tree(
     data: &BarData,
     bar: Option<(&Session<Msg>, Point)>,
     panel: Option<(&Session<Msg>, Point, PanelKind)>,
+    notif: Option<(&Session<Msg>, Point)>,
     keyboard: bool,
     size: (f32, f32),
 ) -> A11yTree {
@@ -363,6 +380,11 @@ pub fn bar_tree(
         }
         let role = if matches!(kind, PanelKind::BarMenu { .. }) { Role::Menu } else { Role::Group };
         parts.push(Part { frame: plain(&frame), at, group: Some((role, title(kind).into())) });
+    }
+    if let Some((session, at)) = notif {
+        let mut frame = session.frame().clone();
+        finish(&mut frame);
+        parts.push(Part { frame: plain(&frame), at, group: Some((Role::Group, tr("Notification").into())) });
     }
     merge(parts, size, focus, tr("Echo bar"))
 }

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: UncleTioma.EchoAide
+PackageVersion: 0.52.0
+PackageLocale: en-US
+Publisher: UncleTioma
+PublisherUrl: https://github.com/UncleTioma
+PublisherSupportUrl: https://github.com/UncleTioma/echo-aide/issues
+PrivacyUrl: https://github.com/UncleTioma/echo-aide#privacy
+PackageName: Echo Aide
+PackageUrl: https://github.com/UncleTioma/echo-aide
+License: GPL-3.0-only
+LicenseUrl: https://github.com/UncleTioma/echo-aide/blob/main/LICENSE
+ShortDescription: A taskbar, a search and an AI assistant for Windows 11 in one small native program.
+Description: Echo can stand in for the Windows taskbar or stay out of sight until you press Alt+Space. It answers typed or spoken questions, finds files, records meetings and keeps a clipboard history. It is installed for the current user and starts with Windows; you can switch that off in its settings.
+Tags:
+- assistant
+- clipboard
+- launcher
+- taskbar
+ReleaseNotesUrl: https://github.com/UncleTioma/echo-aide/releases/tag/v0.52.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

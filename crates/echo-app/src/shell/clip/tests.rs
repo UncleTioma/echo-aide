@@ -30,6 +30,23 @@ fn the_bar_takes_drops_only_on_its_spots() {
     assert!(s.own.take() && s.over.get().is_none());
 }
 
+#[test]
+fn drop_state_tracks_pin_enter_over_leave_and_drop() {
+    let s = DropState::default();
+    *s.pin_area.borrow_mut() = Some((Rect::new(0, 0, 200, 40), vec![Rect::new(100, 0, 150, 40)]));
+    let files = vec![PathBuf::from(r"C:\app.exe")];
+    assert!(s.hear_pin(PinDrop::Enter(files.clone())));
+    assert_eq!(s.pin_enter.borrow_mut().take(), Some(files.clone()));
+    assert!(s.hear_pin(PinDrop::At { x: 50, y: 20 }));
+    assert_eq!(s.pin_over.get(), Some((50, 20)));
+    assert!(!s.hear_pin(PinDrop::At { x: 120, y: 20 }));
+    assert_eq!(s.pin_over.get(), None);
+    assert!(!s.hear_pin(PinDrop::Leave));
+    assert!(s.pin_left.take());
+    assert!(s.hear_pin(PinDrop::Drop { x: 50, y: 20, files: files.clone() }));
+    assert_eq!(s.pin_drop.borrow_mut().take(), Some(PinDropFiles { x: 50, y: 20, files }));
+}
+
 fn acts(shot: &str) -> Vec<Act> {
     render::state(shot).unwrap().acts().into_iter().map(|(a, _)| a).collect()
 }

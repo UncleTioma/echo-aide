@@ -13,6 +13,10 @@ use echo_ui::ImageId;
 pub struct Held(Vec<(Arc<IconBitmap>, ImageId)>);
 
 impl Held {
+    pub fn adopt(&mut self, bitmap: Arc<IconBitmap>, id: ImageId) {
+        self.0.push((bitmap, id));
+    }
+
     /// Replaces the app pictures in `images` with `icons`; one id per button, in their order.
     pub fn update(
         &mut self,
@@ -65,9 +69,16 @@ mod tests {
         assert_eq!(second, [first[2], first[0]]);
         assert!(images[&second[1].unwrap()].same(&picture));
         assert_eq!((images.len(), next), (2, 2));
-        let third = held.update(&mut images, vec![a.clone(), a, icon(3)], &mut next);
+        let third = held.update(&mut images, vec![a.clone(), a.clone(), icon(3)], &mut next);
         assert_eq!(third[0], first[0]);
         assert_ne!(third[1], third[0], "a shared icon still has two ids");
         assert_eq!((images.len(), next), (3, 4));
+
+        let extra = icon(9).unwrap();
+        let adopted = ImageId(99);
+        images.insert(adopted, Image::from_pbgra(extra.width, extra.height, extra.bgra.clone()));
+        held.adopt(extra.clone(), adopted);
+        let fourth = held.update(&mut images, vec![a, Some(extra)], &mut next);
+        assert_eq!(fourth[1], Some(adopted));
     }
 }

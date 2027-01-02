@@ -297,3 +297,109 @@ fn runs_here_only_for_live_work() {
     flow.apply(Update::WorkflowDone(Ok("ok".into())));
     assert!(!flow.runs_here());
 }
+
+#[test]
+fn weather_card_rows_include_following_days_when_daily_present() {
+    use crate::hub::{Day, SkyData};
+
+    let base = Weather {
+        city: "Kyiv".into(),
+        temp: 2.0,
+        min: -1.0,
+        max: 4.0,
+        condition: "Cloudy".into(),
+        wind: 12.0,
+        humidity: 75,
+        ..Weather::default()
+    };
+
+    let without_daily = Widget::Weather { city: None, state: Load::Ready(base.clone()) };
+    let plain = without_daily.card(0);
+    assert_eq!(plain.rows.len(), 3);
+    assert_eq!(plain.rows[0].label, "Min / max");
+    assert_eq!(plain.rows[1].label, "Wind");
+    assert_eq!(plain.rows[2].label, "Humidity");
+
+    let daily = (0..9)
+        .map(|i| Day { date: format!("2026-12-{:02}", 21 + i), min: -2.0 + i as f64, max: 3.0 + i as f64, code: 0 })
+        .collect();
+    let with_daily = Widget::Weather {
+        city: None,
+        state: Load::Ready(Weather { sky: SkyData { daily, ..SkyData::default() }, ..base }),
+    };
+    let card = with_daily.card(0);
+    assert_eq!(card.rows.len(), 10);
+    assert_eq!(card.rows[0].label, "Min / max");
+    assert_eq!(card.rows[2].label, "Humidity");
+    assert_eq!(
+        card.rows[3..].iter().map(|r| (r.label.as_str(), r.value.as_str())).collect::<Vec<_>>(),
+        vec![
+            ("Tue", "-1° / 4°"),
+            ("Wed", "0° / 5°"),
+            ("Thu", "1° / 6°"),
+            ("Fri", "2° / 7°"),
+            ("Sat", "3° / 8°"),
+            ("Sun", "4° / 9°"),
+            ("Mon", "5° / 10°"),
+        ]
+    );
+}
+
+#[test]
+fn model_network_commands_wait_for_the_run_button() {
+    use crate::commands::{ActionOrigin, CommandsConfig};
+    let config = CommandsConfig::builtin();
+    for (name, key, value) in [
+        ("ping", "target", "example.com"),
+        ("tracert", "target", "example.com"),
+        ("nslookup", "domain", "example.com"),
+        ("curl_head", "url", "https://example.com"),
+    ] {
+        let args = [(key.into(), value.into())].into_iter().collect();
+        for origin in [ActionOrigin::User, ActionOrigin::Model] {
+            let valid = config.validate_from(name, &args, origin).unwrap();
+            assert_eq!(valid.origin, origin);
+            let (mut widget, effect) = Widget::from_action(&crate::slash::Action::Whitelisted(valid), 0).unwrap();
+            if origin == ActionOrigin::Model {
+                assert_eq!(effect, None);
+                assert!(matches!(widget, Widget::Terminal { status: TermStatus::Ready, .. }));
+                let card = widget.card(0);
+                let (_, cmd) = card.buttons.iter().find(|(_, cmd)| *cmd == Cmd::Run).unwrap();
+                assert!(matches!(widget.press(cmd, 0), Some(Effect::Run(_))));
+            } else {
+                assert!(matches!(effect, Some(Effect::Run(_))));
+            }
+        }
+    }
+    let args = [("port".into(), "8080".into())].into_iter().collect();
+    assert!(!config.validate_from("netstat_port", &args, ActionOrigin::Model).unwrap().requires_confirm);
+}
+
+#[test]
+fn model_launch_cards_authorize_only_the_displayed_destination() {
+    use crate::commands::{ActionOrigin, CommandsConfig};
+    let config = CommandsConfig::builtin();
+    let url = format!("https://example.com/{}", "a".repeat(1800));
+    for (name, args, target, cli) in [
+        ("browser", [("url".into(), url.clone())].into_iter().collect(), url.clone(), String::new()),
+        (
+            "rdp",
+            [("host".into(), "::1".into()), ("username".into(), "DOMAIN\\user".into())].into_iter().collect(),
+            "mstsc.exe".into(),
+            "/v:[::1] /u:DOMAIN\\user".into(),
+        ),
+    ] {
+        let valid = config.validate_from(name, &args, ActionOrigin::Model).unwrap();
+        let (mut widget, effect) = Widget::from_action(&crate::slash::Action::Whitelisted(valid), 0).unwrap();
+        assert_eq!(effect, None);
+        let card = widget.card(0);
+        assert!(card.full_mono);
+        assert_eq!(card.mono.join(""), if name == "browser" { url.clone() } else { format!("{target} {cli}") });
+        let mut saved: Widget = serde_json::from_str(&serde_json::to_string(&widget).unwrap()).unwrap();
+        assert_eq!(saved.press(&Cmd::ConfirmLaunch, 0), None);
+        assert!(saved.card(0).buttons.is_empty());
+        let (_, cmd) = card.buttons.first().unwrap();
+        assert_eq!(widget.press(cmd, 0), Some(Effect::Launch { target, args: cli }));
+        assert_eq!(widget.press(cmd, 0), None);
+    }
+}

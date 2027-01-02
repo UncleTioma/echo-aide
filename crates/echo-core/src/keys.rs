@@ -11,6 +11,7 @@
 //! - injected events (ours or anybody's) are never interpreted.
 
 use std::fmt;
+use std::time::Duration;
 
 pub const VK_BACK: u16 = 0x08;
 pub const VK_TAB: u16 = 0x09;
@@ -465,5 +466,165 @@ impl KeyMachine {
             }
         }
         Outcome { decision: Decision::Pass, actions }
+    }
+}
+
+const MOD_VKS: [(u16, u16); 11] = [
+    (VK_LWIN, 1 << 0),
+    (VK_RWIN, 1 << 1),
+    (VK_CONTROL, 1 << 2),
+    (VK_LCONTROL, 1 << 3),
+    (VK_RCONTROL, 1 << 4),
+    (VK_MENU, 1 << 5),
+    (VK_LMENU, 1 << 6),
+    (VK_RMENU, 1 << 7),
+    (VK_SHIFT, 1 << 8),
+    (VK_LSHIFT, 1 << 9),
+    (VK_RSHIFT, 1 << 10),
+];
+
+fn mod_vk_bit(vk: u16) -> Option<u16> {
+    MOD_VKS.iter().find(|(k, _)| *k == vk).map(|(_, bit)| *bit)
+}
+
+fn mods_from_mask(mask: u16) -> u8 {
+    let mut mods = 0u8;
+    if mask & ((1 << 0) | (1 << 1)) != 0 {
+        mods |= MOD_WIN;
+    }
+    if mask & ((1 << 2) | (1 << 3) | (1 << 4)) != 0 {
+        mods |= MOD_CTRL;
+    }
+    if mask & ((1 << 5) | (1 << 6) | (1 << 7)) != 0 {
+        mods |= MOD_ALT;
+    }
+    if mask & ((1 << 8) | (1 << 9) | (1 << 10)) != 0 {
+        mods |= MOD_SHIFT;
+    }
+    mods
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LayoutSwitch {
+    mods_mask: u16,
+    dirty: bool,
+    armed: bool,
+}
+
+impl LayoutSwitch {
+    pub const fn new() -> Self {
+        Self { mods_mask: 0, dirty: false, armed: false }
+    }
+
+    pub fn resync(&mut self, real_down: &dyn Fn(u16) -> bool) {
+        if self.mods_mask == 0 {
+            return;
+        }
+        for (vk, bit) in MOD_VKS {
+            if self.mods_mask & bit != 0 && !real_down(vk) {
+                self.mods_mask &= !bit;
+            }
+        }
+        if self.mods_mask == 0 {
+            self.dirty = false;
+            self.armed = false;
+        } else {
+            let mods = mods_from_mask(self.mods_mask);
+            if mods != (MOD_ALT | MOD_SHIFT) && mods != (MOD_CTRL | MOD_SHIFT) {
+                self.armed = false;
+            }
+        }
+    }
+
+    pub fn handle(&mut self, ev: KeyEvent) -> bool {
+        if ev.injected {
+            return false;
+        }
+        if ev.down {
+            if let Some(bit) = mod_vk_bit(ev.vk) {
+                if self.mods_mask & bit != 0 {
+                    return false;
+                }
+                self.mods_mask |= bit;
+                let mods = mods_from_mask(self.mods_mask);
+                if !self.dirty && (mods == (MOD_ALT | MOD_SHIFT) || mods == (MOD_CTRL | MOD_SHIFT)) {
+                    self.armed = true;
+                } else {
+                    self.armed = false;
+                    if mods != MOD_ALT && mods != MOD_CTRL && mods != MOD_SHIFT {
+                        self.dirty = true;
+                    }
+                }
+                return false;
+            }
+            let mods = mods_from_mask(self.mods_mask);
+            let win_space = ev.vk == VK_SPACE && (mods & MOD_WIN != 0) && (mods & (MOD_CTRL | MOD_ALT) == 0);
+            self.armed = false;
+            if self.mods_mask != 0 {
+                self.dirty = true;
+            }
+            win_space
+        } else if let Some(bit) = mod_vk_bit(ev.vk) {
+            if self.mods_mask & bit == 0 {
+                return false;
+            }
+            self.mods_mask &= !bit;
+            let trigger = self.armed && !self.dirty;
+            self.armed = false;
+            if self.mods_mask == 0 {
+                self.dirty = false;
+            }
+            trigger
+        } else {
+            false
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LayoutRefresh {
+    armed: Option<(Duration, u8)>,
+}
+
+impl LayoutRefresh {
+    pub const FIRST_DELAY: Duration = Duration::from_millis(50);
+    pub const SECOND_DELAY: Duration = Duration::from_millis(250);
+    pub const THIRD_DELAY: Duration = Duration::from_millis(800);
+    const DELAYS: [Duration; 3] = [Self::FIRST_DELAY, Self::SECOND_DELAY, Self::THIRD_DELAY];
+
+    pub const fn new() -> Self {
+        Self { armed: None }
+    }
+
+    pub fn arm(&mut self, now: Duration) {
+        self.armed = Some((now, 0));
+    }
+
+    pub fn poll(&mut self, now: Duration) -> bool {
+        let Some((armed_at, idx)) = self.armed else {
+            return false;
+        };
+        let Some(&delay) = Self::DELAYS.get(usize::from(idx)) else {
+            self.armed = None;
+            return false;
+        };
+        if now < armed_at.saturating_add(delay) {
+            return false;
+        }
+        let mut next = usize::from(idx) + 1;
+        while let Some(&d) = Self::DELAYS.get(next) {
+            if now < armed_at.saturating_add(d) {
+                break;
+            }
+            next += 1;
+        }
+        self.armed = if next < Self::DELAYS.len() { Some((armed_at, next as u8)) } else { None };
+        true
+    }
+
+    pub fn next_wake(&self, now: Duration) -> Option<Duration> {
+        let (armed_at, idx) = self.armed?;
+        let delay = Self::DELAYS.get(usize::from(idx))?;
+        Some(armed_at.saturating_add(*delay).saturating_sub(now))
     }
 }

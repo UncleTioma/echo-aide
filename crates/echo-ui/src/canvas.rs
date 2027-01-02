@@ -54,6 +54,16 @@ pub trait Canvas {
     fn stroke_rrect(&mut self, rect: Rect, radius: f32, width: f32, color: Color);
     /// Single line of text, vertically centred in `rect`.
     fn text(&mut self, text: &str, rect: Rect, style: &TextStyle, color: Color, opts: TextOpts);
+    /// Serif text, wrapped within its box (headlines and captions).
+    fn serif_text(&mut self, text: &str, rect: Rect, size: f32, weight: u16, color: Color) {
+        self.text(text, rect, &TextStyle::new(size, weight), color, TextOpts::default());
+    }
+    /// Natural height of a serif headline, wrapped to at most two lines.
+    fn measure_serif(&mut self, text: &str, width: f32, size: f32, weight: u16) -> Point {
+        let measured = self.measure_text(text, &TextStyle::new(size, weight));
+        let lines = (measured.x / width.max(1.0)).ceil().clamp(1.0, 2.0);
+        Point::new(measured.x.min(width), measured.y * lines)
+    }
     /// One icon-font glyph centred in `rect`.
     fn glyph(&mut self, glyph: char, rect: Rect, size: f32, color: Color);
     fn image(&mut self, id: ImageId, rect: Rect);
@@ -83,6 +93,7 @@ pub enum DrawOp {
     FillRRect { rect: Rect, radius: f32, color: Color },
     StrokeRRect { rect: Rect, radius: f32, width: f32, color: Color },
     Text { text: String, rect: Rect, style: TextStyle, color: Color, opts: TextOpts },
+    Serif { text: String, rect: Rect, size: f32, weight: u16, color: Color },
     Glyph { glyph: char, rect: Rect, size: f32, color: Color },
     Image { id: ImageId, rect: Rect },
     Line { a: Point, b: Point, width: f32, color: Color },
@@ -171,6 +182,9 @@ fn fmt_op(op: &DrawOp) -> String {
             if opts.ellipsis { " ellipsis" } else { "" },
             c(color)
         ),
+        DrawOp::Serif { text, rect, size, weight, color } => {
+            format!("serif {text:?} {} size={} weight={weight} {}", r(rect), n(*size), c(color))
+        }
         DrawOp::Glyph { glyph, rect, size, color } => {
             format!("glyph U+{:04X} {} size={} {}", *glyph as u32, r(rect), n(*size), c(color))
         }
@@ -212,6 +226,9 @@ impl Canvas for RecordingCanvas {
     }
     fn text(&mut self, text: &str, rect: Rect, style: &TextStyle, color: Color, opts: TextOpts) {
         self.ops.push(DrawOp::Text { text: text.to_string(), rect, style: *style, color, opts });
+    }
+    fn serif_text(&mut self, text: &str, rect: Rect, size: f32, weight: u16, color: Color) {
+        self.ops.push(DrawOp::Serif { text: text.into(), rect, size, weight, color });
     }
     fn glyph(&mut self, glyph: char, rect: Rect, size: f32, color: Color) {
         self.ops.push(DrawOp::Glyph { glyph, rect, size, color });

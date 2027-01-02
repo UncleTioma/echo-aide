@@ -103,7 +103,7 @@ unsafe extern "system" fn hook_wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     let shell = SHELL_MSG.load(Ordering::Relaxed);
     if shell != 0 && msg == shell {
         match wp.0 {
-            8 => crate::uiloop::post(crate::uiloop::Event::SystemChanged), // HSHELL_LANGUAGE
+            8 => crate::uiloop::post(crate::uiloop::Event::LayoutChanged), // HSHELL_LANGUAGE
             HSHELL_FLASH => emit(Change::Flash { hwnd: lp.0 as usize as WindowId, on: true }),
             HSHELL_REDRAW => emit(Change::Flash { hwnd: lp.0 as usize as WindowId, on: false }),
             _ => {}

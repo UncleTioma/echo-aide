@@ -209,7 +209,14 @@ impl Interaction {
                 }
                 Some(h) => {
                     if let Some(pos) = input.pointer {
-                        if !p.dragging && p.button == Button::Left && h.draggable && pos.dist(p.origin) > DRAG_THRESHOLD
+                        if !p.dragging
+                            && p.button == Button::Left
+                            && h.draggable
+                            && echo_core::bar_edit::drag::gallery_moved(
+                                (p.origin.x, p.origin.y),
+                                (pos.x, pos.y),
+                                DRAG_THRESHOLD,
+                            )
                         {
                             p.dragging = true;
                             ev.push(Event::DragStart { id: p.id, pos, origin: p.origin });

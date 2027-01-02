@@ -25,6 +25,26 @@ impl ActiveTimer {
     pub fn remaining_sec(&self, now_ms: i64) -> u64 {
         ((self.expires_ms - now_ms).max(0) / 1000) as u64
     }
+
+    pub fn display_title(&self) -> String {
+        self.display_title_for(crate::i18n::language())
+    }
+
+    pub fn display_title_for(&self, lang: crate::i18n::Language) -> String {
+        let trimmed = self.title.trim();
+        if trimmed.is_empty() {
+            return crate::i18n::tr_for(lang, "Timer").to_string();
+        }
+        if !self.is_remind {
+            if let Some((num, unit)) = trimmed.split_once(' ') {
+                if (unit == "min" || unit == "хв") && num.parse::<u64>().ok().is_some_and(|m| m * 60 == self.total_sec)
+                {
+                    return format!("{num} {}", crate::i18n::tr_for(lang, "min"));
+                }
+            }
+        }
+        self.title.clone()
+    }
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
@@ -177,14 +197,14 @@ impl TimerEvent {
         match self {
             TimerEvent::Finished(t) => {
                 let kind_label = tr(if t.is_remind { "Reminder" } else { "Timer finished" });
-                let pill = if t.title.trim().is_empty() {
-                    kind_label.to_string()
+                let (pill, body) = if t.title.trim().is_empty() {
+                    (kind_label.to_string(), tr("Time is up!").to_string())
                 } else {
-                    format!("{kind_label}: {}", t.title)
+                    let display = t.display_title();
+                    (format!("{kind_label}: {display}"), display)
                 };
                 let title =
                     tr(if t.is_remind { "Echo Aide: Reminder!" } else { "Echo Aide: Timer finished!" }).to_string();
-                let body = if t.title.trim().is_empty() { tr("Time is up!").to_string() } else { t.title.clone() };
                 TimerNotice { pill, title, body, is_remind: t.is_remind }
             }
             TimerEvent::PomodoroPhase { to, .. } => {
@@ -789,5 +809,30 @@ mod tests {
         assert!(uk.contains("Echo Aide: Timer finished!\tEcho Aide: Таймер завершено!"));
         assert!(uk.contains("Echo Aide: Reminder!\tEcho Aide: Нагадування!"));
         assert!(uk.contains("Time is up!\tЧас вийшов!"));
+    }
+
+    #[test]
+    fn countdown_display_title_follows_active_language() {
+        use crate::i18n::Language;
+
+        let timer = ActiveTimer {
+            id: "t1".into(),
+            title: "5 min".into(),
+            total_sec: 300,
+            created_ms: T0,
+            expires_ms: T0 + 300_000,
+            is_remind: false,
+        };
+        let custom = ActiveTimer {
+            id: "t2".into(),
+            title: "Tea".into(),
+            total_sec: 300,
+            created_ms: T0,
+            expires_ms: T0 + 300_000,
+            is_remind: false,
+        };
+        assert_eq!(timer.display_title_for(Language::En), "5 min");
+        assert_eq!(timer.display_title_for(Language::Uk), "5 хв");
+        assert_eq!(custom.display_title_for(Language::Uk), "Tea");
     }
 }

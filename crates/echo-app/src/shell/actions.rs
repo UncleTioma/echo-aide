@@ -70,6 +70,7 @@ pub struct Actions {
     dir: PathBuf,
     timers: TimerState,
     media: Option<MediaWorker>,
+    hub_media_owned: bool,
     music: Option<MusicClock>,
     /// Since when the track's session is gone; its card stays for a moment.
     absence: Absence,
@@ -88,6 +89,7 @@ pub struct Actions {
     /// "What to record" picked in the open popup; the setting applies otherwise.
     source: Option<bool>,
     recent: Vec<RecentRecordingView>,
+    recent_requested: bool,
     /// Lists read by worker threads.
     recent_rx: (Sender<Vec<RecentRecordingView>>, Receiver<Vec<RecentRecordingView>>),
     recorder_error: Option<String>,
@@ -158,6 +160,7 @@ impl Actions {
             dir: dir.to_owned(),
             timers,
             media,
+            hub_media_owned: false,
             music: None,
             absence: Absence::default(),
             seeking: None,
@@ -171,6 +174,7 @@ impl Actions {
             consent_due: false,
             source: None,
             recent: Vec::new(),
+            recent_requested: false,
             recent_rx: channel(),
             recorder_error: None,
             recorder_messages: channel(),
@@ -221,6 +225,9 @@ impl Actions {
         data.items = core::action_items(&settings.bar_layout);
         data.motion = motion_prefs(settings);
         let music = data.items.iter().any(|i| i.kind == core::ActionKind::Music);
+        if music {
+            self.hub_media_owned = false;
+        }
         if music && self.media.is_none() {
             self.media = MediaWorker::start(|| post(Event::WorkerReady)).map_err(|e| warn!("media worker: {e}")).ok();
         } else if !music {
@@ -259,7 +266,20 @@ impl Actions {
             .collect();
     }
 
+    /// A hub-only subscription ends when its card leaves the screen.
+    pub fn hub_media(&mut self, visible: bool, _data: &mut ActionsData) {
+        if visible && self.media.is_none() {
+            self.ensure_media();
+            self.hub_media_owned = self.media.is_some();
+        } else if !visible && self.hub_media_owned {
+            self.media = None;
+            self.absence.end();
+            self.hub_media_owned = false;
+        }
+    }
+
     pub fn ensure_media(&mut self) {
+        self.hub_media_owned = false;
         if self.media.is_none() {
             self.media = MediaWorker::start(|| post(Event::WorkerReady)).map_err(|e| warn!("media worker: {e}")).ok();
         }
@@ -433,10 +453,7 @@ impl Actions {
                 .timers
                 .timers()
                 .iter()
-                .map(|t| {
-                    let name = if t.title.is_empty() { tr("Timer").to_string() } else { t.title.clone() };
-                    (name, core::countdown(t.expires_ms - now))
-                })
+                .map(|t| (t.display_title(), core::countdown(t.expires_ms - now)))
                 .collect(),
         };
         data.recorder = self.recorder_chip();
@@ -457,12 +474,26 @@ impl Actions {
         self.refresh(data);
     }
 
+    pub fn hub_recorder(&mut self, visible: bool, data: &mut ActionsData) {
+        if !visible {
+            self.recent_requested = false;
+            return;
+        }
+        if visible && !self.recent_requested {
+            self.request_recent();
+        }
+        if visible {
+            data.recorder_view = self.recorder_view();
+        }
+    }
+
     /// Reads the recent recordings off the UI thread.
-    fn request_recent(&self) {
-        let Some(service) = self.recorder.clone() else { return };
+    fn request_recent(&mut self) {
+        self.recent_requested = true;
+        let dir = self.dir.join("recordings");
         let tx = self.recent_rx.0.clone();
         let spawned = std::thread::Builder::new().name("echo-dict-recent".into()).spawn(move || {
-            match service.list_recent(RECENT_COUNT) {
+            match echo_voice::dictaphone::list_recent_recordings(&dir, RECENT_COUNT) {
                 Ok(list) => {
                     let _ = tx.send(list.into_iter().map(recent_view).collect());
                     post(Event::WorkerReady);
@@ -471,6 +502,7 @@ impl Actions {
             }
         });
         if let Err(e) = spawned {
+            self.recent_requested = false;
             warn!("recordings: {e}");
         }
     }
@@ -808,7 +840,7 @@ impl Actions {
                 self.timers.set_auto_advance(!on);
             }
             ActionMsg::Countdown(minutes) => {
-                let title = format!("{minutes} {}", tr("min"));
+                let title = format!("{minutes} min");
                 self.timers.create_timer(now, Duration::from_secs(u64::from(minutes) * 60), &title, false);
             }
             ActionMsg::CustomTimer(secs) => {
@@ -1055,6 +1087,30 @@ mod tests {
         told.follow_recording(true);
         assert!(told.tick(&mut data, false).0.is_empty() && told.take_toasts().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hub_recorder_reads_saved_metadata_without_initializing_capture() {
+        let dir = std::env::temp_dir().join(format!("echo-hub-recorder-{}", std::process::id()));
+        let recording = dir.join("recordings/20260101-100000-0001");
+        std::fs::create_dir_all(&recording).unwrap();
+        let meta = echo_voice::recorder::Meta {
+            id: "20260101-100000-0001".into(),
+            title: "Fixture meeting".into(),
+            duration_ms: 25000,
+            ..Default::default()
+        };
+        std::fs::write(recording.join("meta.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
+        let (mut a, mut data, _) = actions(&dir);
+        a.hub_recorder(true, &mut data);
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while data.recorder_view.recent.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+            a.hub_recorder(true, &mut data);
+        }
+        assert_eq!(data.recorder_view.recent[0].title, "Fixture meeting");
+        assert!(a.recorder.is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

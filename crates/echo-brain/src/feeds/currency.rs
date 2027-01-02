@@ -408,9 +408,20 @@ pub fn fetch_crypto(
     coins: &[CryptoOption],
     quotes: &[String],
 ) -> Result<CryptoRates> {
+    let mut wanted = vec!["usd".to_owned(), "uah".to_owned()];
+    wanted.extend_from_slice(quotes);
+    fetch_crypto_quotes(client, endpoint, coins, &wanted)
+}
+
+/// Exact quote set for readers that already specify their complete request.
+pub fn fetch_crypto_quotes(
+    client: &HttpClient,
+    endpoint: &str,
+    coins: &[CryptoOption],
+    quotes: &[String],
+) -> Result<CryptoRates> {
     let ids: BTreeSet<_> = coins.iter().map(|c| c.id.as_str()).collect();
-    let mut quote_set = BTreeSet::from(["usd".to_string(), "uah".to_string()]);
-    quote_set.extend(quotes.iter().map(|s| s.trim().to_lowercase()));
+    let quote_set: BTreeSet<_> = quotes.iter().map(|s| s.trim().to_lowercase()).collect();
     let url = format!(
         "{}/simple/price?ids={}&vs_currencies={}&include_24hr_change=true",
         endpoint.trim_end_matches('/'),

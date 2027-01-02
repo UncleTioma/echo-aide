@@ -1,6 +1,8 @@
 //! echo-platform: Win32/WinRT services. Draws nothing.
 
 #[cfg(windows)]
+pub mod account;
+#[cfg(windows)]
 pub mod adopt;
 #[cfg(windows)]
 pub mod appbar;
@@ -17,6 +19,8 @@ pub mod crash;
 pub mod credentials;
 #[cfg(windows)]
 pub mod dirwatch;
+#[cfg(windows)]
+pub mod downloads;
 #[cfg(windows)]
 pub mod drop_target;
 #[cfg(windows)]
@@ -67,6 +71,8 @@ pub mod launcher;
 pub mod media;
 #[cfg(windows)]
 pub mod net_facts;
+#[cfg(windows)]
+pub mod notifications;
 #[cfg(windows)]
 pub mod proxy;
 pub mod recycle_bin;

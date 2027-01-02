@@ -7,7 +7,7 @@ mod ides;
 pub(crate) mod registry;
 mod shortcuts;
 mod steam;
-mod sys;
+pub(crate) mod sys;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;

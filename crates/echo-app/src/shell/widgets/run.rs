@@ -121,6 +121,13 @@ impl Runner {
                     }
                 }
             }
+            Effect::Launch { target, args } => {
+                if std::env::var_os("ECHO_TEST").is_none() {
+                    if let Err(e) = echo_platform::launcher::open(&target, &args, None, false) {
+                        warn!("widget launch: {e}");
+                    }
+                }
+            }
             Effect::Open(path) => {
                 if std::env::var_os("ECHO_TEST").is_none() {
                     if let Err(e) = echo_platform::launcher::open(&path, "", None, false) {
@@ -454,6 +461,12 @@ impl SystemBackend {
         let age = got.stale.then(|| age_text(got.age));
         let d = got.value;
         Ok(Weather {
+            sky: d.sky,
+            hourly: d
+                .hourly
+                .into_iter()
+                .map(|h| echo_core::hub::Hour { time: h.time, temp: h.temp, code: h.code, is_day: h.is_day })
+                .collect(),
             city: d.city,
             temp: d.temp,
             min: d.temp_min,
@@ -715,3 +728,7 @@ pub(crate) fn file_index(dir: &std::path::Path) -> echo_platform::scan::files::F
         Vec::new(),
     )
 }
+
+#[path = "hub_data.rs"]
+mod hub_data;
+pub(crate) use hub_data::{hub_cached, hub_cached_for, hub_rates, hub_rates_for};

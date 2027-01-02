@@ -65,7 +65,7 @@ impl AppPointer {
         self.drag.take().is_some_and(|d| d.pinned && d.moved)
     }
 
-    /// Updates drag state; returns `Some(gap)` when the drop marker visibility/position changes.
+    /// Updates drag state; returns `Some(slot)` when the drop slot visibility/position changes.
     pub fn moved(
         &mut self,
         at: (f32, f32),
@@ -73,22 +73,22 @@ impl AppPointer {
         bar_pos: (f32, f32),
         bar_size: (f32, f32),
         vertical: bool,
-    ) -> Option<Option<usize>> {
+    ) -> Option<Option<(usize, usize)>> {
         let drag = self.drag.as_mut()?;
-        let prev_gap = match drag.drop {
-            PinnedDrop::Reorder { gap, .. } => Some(gap),
+        let prev = match drag.drop {
+            PinnedDrop::Reorder { gap, to } => Some((gap, to)),
             _ => None,
         };
         drag.moved |= (at.0 - drag.start.0).abs().max((at.1 - drag.start.1).abs()) > SLOP;
         if !drag.pinned || !drag.moved {
             return None;
         }
-        drag.drop = bar_apps::pinned_drop(slots, drag.from, bar_pos, bar_size, vertical);
-        let next_gap = match drag.drop {
-            PinnedDrop::Reorder { gap, .. } => Some(gap),
+        drag.drop = bar_apps::pinned_drop(slots, drag.from, prev.map(|p| p.0), bar_pos, bar_size, vertical);
+        let next = match drag.drop {
+            PinnedDrop::Reorder { gap, to } => Some((gap, to)),
             _ => None,
         };
-        (next_gap != prev_gap).then_some(next_gap)
+        (next != prev).then_some(next.map(|(_, to)| (drag.from, to)))
     }
 
     /// Ends a press: `Some((from, drop))` if the pointer moved past `SLOP`.

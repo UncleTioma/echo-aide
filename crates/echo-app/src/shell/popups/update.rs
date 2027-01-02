@@ -75,9 +75,24 @@ impl UpdateCard {
     }
 
     pub fn set(&mut self, status: Status, recording: bool, theme: &Theme, canvas: &mut dyn Canvas) {
+        self.set_in(status, recording, language(), theme, canvas);
+    }
+
+    pub(crate) fn set_in(
+        &mut self,
+        status: Status,
+        recording: bool,
+        iface: Language,
+        theme: &Theme,
+        canvas: &mut dyn Canvas,
+    ) {
         (self.status, self.recording) = (status, recording);
-        let lang = if language() == Language::Uk { "uk" } else { "en" };
-        let notes = self.release().map_or("", |m| m.notes_for_lang(lang).trim()).to_string();
+        let lang = if iface == Language::Uk { "uk" } else { "en" };
+        let notes = match self.shown {
+            Shown::Offer => self.status.offer.as_ref().map_or("", |m| m.notes_for_lang(lang).trim()),
+            Shown::Installed => echo_core::update::notes::installed_notes(&self.status, VERSION, iface).unwrap_or(""),
+        }
+        .to_string();
         if self.notes.source() != notes {
             self.notes = Markdown::parse(&notes);
             self.scroll = ScrollModel::default();
@@ -111,16 +126,9 @@ impl UpdateCard {
         self.shown == Shown::Offer
     }
 
-    fn release(&self) -> Option<&UpdateManifest> {
-        match self.shown {
-            Shown::Offer => self.status.offer.as_ref(),
-            Shown::Installed => self.status.installed.as_ref(),
-        }
-    }
-
     /// The release on offer, unless this is "what's new" of the running one.
     fn offer(&self) -> Option<&UpdateManifest> {
-        self.release().filter(|_| self.is_offer())
+        self.status.offer.as_ref().filter(|_| self.is_offer())
     }
 
     fn remark_text(&self) -> Option<String> {

@@ -158,7 +158,14 @@ fn a_model_tool_call_becomes_a_saved_widget() {
     let (f, _) = factory(vec![("gemini", Play::Tool("ping", r#"{"target":"example.com"}"#))]);
     let (mut c, dir) = ask("tool", settings(), f, "check that example.com answers");
     let todo = c.take_todo();
-    assert!(matches!(todo.as_slice(), [Todo::Widget { widget: Widget::Terminal { .. }, .. }]));
+    assert!(matches!(
+        todo.as_slice(),
+        [Todo::Widget {
+            widget: Widget::Terminal { status: echo_core::widgets::TermStatus::Ready, .. },
+            effect: None,
+            ..
+        }]
+    ));
     let last = c.messages().last().unwrap();
     assert_eq!(last.kind, "widget");
     assert!(serde_json::from_str::<Widget>(&last.content).is_ok());
@@ -245,4 +252,18 @@ fn a_screen_request_keeps_its_title_in_the_chat_and_sends_the_prompt_with_the_pi
     assert_eq!(shown, ["Screenshot analysis", "A window"]);
     assert!(seen.lock().unwrap().iter().any(|(_, sent)| sent.contains("FULL-PROMPT-42")));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn model_launch_destinations_become_confirmation_cards_in_chat() {
+    for (name, args) in [("browser", r#"{"url":"https://example.com"}"#), ("rdp", r#"{"host":"desktop.example.com"}"#)]
+    {
+        let (f, _) = factory(vec![("gemini", Play::Tool(name, args))]);
+        let (mut c, dir) = ask(name, settings(), f, "please choose a destination for this task");
+        assert!(matches!(
+            c.take_todo().as_slice(),
+            [Todo::Widget { widget: Widget::LaunchConfirmation { .. }, effect: None, .. }]
+        ));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

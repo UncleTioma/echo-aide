@@ -1,7 +1,7 @@
 //! Free placement while dragging, as the old bar did it: into a capsule, onto a widget,
 //! into a neighbouring group or as a new group anywhere along the free length.
 
-use crate::settings::{groupable, BarLayout};
+use crate::settings::{groupable, BarEntry, BarLayout};
 
 use super::edit::{Drop, Slot, SNAP_POINTS};
 use super::group;
@@ -213,4 +213,43 @@ fn lefts(widths: &[f32], ats: &[f32], room: f32) -> Vec<f32> {
             })
             .collect()
     })
+}
+
+/// Shared bar/hub edge drag zone, DIPs.
+pub const EDGE_ZONE: f32 = 40.0;
+pub fn edge_direction(pos: f32, length: f32) -> i8 {
+    if pos < 0.0 || pos > length {
+        0
+    } else if pos < EDGE_ZONE {
+        -1
+    } else if pos > length - EDGE_ZONE {
+        1
+    } else {
+        0
+    }
+}
+/// The bar's eight DIPs per frame, clamped so an edge at rest needs no further wake.
+pub fn edge_scroll(offset: f32, max: f32, direction: i8, frames: f32) -> f32 {
+    (offset + f32::from(direction) * 8.0 * frames).clamp(0.0, max.max(0.0))
+}
+
+/// Gallery presses measure travel from their source, independently of bar orientation.
+pub fn gallery_moved(start: (f32, f32), point: (f32, f32), slop: f32) -> bool {
+    (point.0 - start.0).hypot(point.1 - start.1) > slop
+}
+
+/// Plan with the tile's variant, including a widget not yet present on the bar.
+pub fn gallery_plan(layout: &BarLayout, slots: &[Slot], held: Held, track: Track, variant: &str) -> Plan {
+    let mut layout = layout.clone();
+    if let Some(entry) = layout.entries.iter_mut().find(|e| e.id == held.id) {
+        entry.variant = variant.into();
+    } else {
+        layout.entries.push(BarEntry {
+            id: held.id.into(),
+            r#type: "widget".into(),
+            variant: variant.into(),
+            ..BarEntry::default()
+        });
+    }
+    plan(&layout, slots, held, track)
 }

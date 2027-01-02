@@ -1,0 +1,33 @@
+{
+    "version": "0.52.0",
+    "description": "A taskbar, a search and an AI assistant for Windows 11 in one small native program.",
+    "homepage": "https://github.com/UncleTioma/echo-aide",
+    "license": "GPL-3.0-only",
+    "notes": "Echo is installed for your user and is in the Start menu. It updates itself, so Scoop's version may lag behind.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/UncleTioma/echo-aide/releases/download/v0.52.0/echo-aide_v0.52.0.exe#/echo-aide.exe",
+            "hash": "62461b67c94ff703ac076fe1ca7af4a663c2a600629f396a853bf245566e9954"
+        }
+    },
+    "installer": {
+        "script": "Start-Process \"$dir\\echo-aide.exe\" -ArgumentList '--install' -Wait"
+    },
+    "uninstaller": {
+        "script": [
+            "# Scoop runs this on an update too; removing Echo then would switch autostart back on.",
+            "if ($cmd -eq 'uninstall') { Start-Process \"$dir\\echo-aide.exe\" -ArgumentList '--uninstall' -Wait }"
+        ]
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/UncleTioma/echo-aide/releases/download/v$version/echo-aide_v$version.exe#/echo-aide.exe"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}

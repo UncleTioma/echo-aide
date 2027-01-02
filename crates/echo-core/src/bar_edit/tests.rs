@@ -30,8 +30,16 @@ fn entry<'a>(l: &'a BarLayout, id: &str) -> &'a BarEntry {
     l.entries.iter().find(|e| e.id == id).unwrap()
 }
 
-const CONTENT: Content =
-    Content { apps: 2, pinned_apps: 0, battery: true, ticker: 0.0, compact: false, editing: false, music: Room::Card };
+const CONTENT: Content = Content {
+    apps: 2,
+    pinned_apps: 0,
+    battery: true,
+    ticker: 0.0,
+    compact: false,
+    editing: false,
+    music: Room::Card,
+    app_slot: None,
+};
 
 #[test]
 fn imported_old_layout_looks_the_same() {
@@ -341,4 +349,76 @@ fn the_idle_music_widget_shrinks_hides_and_stays_while_editing() {
     assert_eq!(at(&l, true, false, false).0, Some((0.0, 273.0)));
     assert!(apply(&mut l, &mut state, &EditMsg::Undo));
     assert!(!hides_idle(&l));
+}
+
+#[test]
+fn notifications_widget_is_in_catalog_and_places_as_icon() {
+    let w = super::catalog::widget("notifications").expect("notifications widget in catalog");
+    assert_eq!(w.name, "Notifications");
+    let icon = BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() };
+    let password = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
+    assert_eq!(widget_width(&icon, CONTENT), widget_width(&password, CONTENT));
+}
+
+#[test]
+fn downloads_widget_places_as_icon_even_from_saved_layout() {
+    let password = BarEntry { id: "password".into(), r#type: "widget".into(), ..Default::default() };
+    let icon_w = widget_width(&password, CONTENT);
+    let saved = r#"{"bar_layout":{"version":5,"entries":[{"id":"downloads","type":"widget","at":0.5,"width":192,"variant":"full"}]}}"#;
+    let layout = import::parse(saved).settings.bar_layout;
+    let dl = entry(&layout, "downloads");
+    assert_eq!(widget_width(dl, CONTENT), icon_w);
+    assert_eq!(widget_width(dl, Content { compact: true, ..CONTENT }), icon_w);
+    let placed = place(&layout, CONTENT, 1000.0);
+    let item = placed.items.iter().find(|p| layout.entries[p.unit.entry].id == "downloads").unwrap();
+    assert_eq!(item.unit.width, icon_w);
+}
+
+#[test]
+fn gallery_plans_a_widget_absent_from_the_layout() {
+    let (layout, slots) = bar();
+    let held = |pos| Held { id: "gpu", pos, grab: 20.0, width: 40.0, group: false };
+    let track = Track { lead: 10.0, room: 600.0, screen: 0 };
+    let p = super::drag::gallery_plan(&layout, &slots, held(30.0), track, "");
+    assert_eq!(p.label, Label::Join);
+    assert!(matches!(p.drop, Drop::Join(_) | Drop::JoinBefore(_)));
+    let p = super::drag::gallery_plan(&layout, &slots, held(174.0), track, "");
+    assert_eq!(p.drop, Drop::Group { screen: 0, at: 0.25 });
+    assert_eq!(p.ghost, Some((150.0, 40.0)));
+    assert!(!layout.entries.iter().any(|e| e.id == "gpu"));
+}
+
+#[test]
+fn gallery_planning_uses_the_tiles_groupability() {
+    let (layout, slots) = bar();
+    let held = Held { id: "clock", pos: 290.0, grab: 20.0, width: 40.0, group: false };
+    let track = Track { lead: 10.0, room: 600.0, screen: 0 };
+    assert_eq!(super::drag::gallery_plan(&layout, &slots, held, track, "digital").label, Label::Join);
+    assert_ne!(super::drag::gallery_plan(&layout, &slots, held, track, "analog").label, Label::Join);
+}
+
+#[test]
+fn gallery_slop_measures_both_axes_from_the_press_and_stays_latched() {
+    use super::drag::gallery_moved;
+    let origin = (200.0, -500.0);
+    assert!(!gallery_moved(origin, origin, 6.0));
+    assert!(!gallery_moved(origin, (203.0, -496.0), 6.0));
+    assert!(gallery_moved(origin, (205.0, -495.0), 6.0));
+    for point in [(207.0, -500.0), (200.0, -507.0)] {
+        let mut moved = gallery_moved(origin, point, 6.0);
+        moved |= gallery_moved(origin, origin, 6.0);
+        assert!(moved);
+    }
+}
+
+#[test]
+fn drag_edge_scrolling_stops_at_limits_and_outside_the_track() {
+    use super::drag::{edge_direction, edge_scroll};
+    assert_eq!(edge_direction(2.0, 400.0), -1);
+    assert_eq!(edge_direction(398.0, 400.0), 1);
+    assert_eq!(edge_direction(200.0, 400.0), 0);
+    assert_eq!(edge_direction(-1.0, 400.0), 0);
+    assert_eq!(edge_scroll(0.0, 100.0, -1, 1.0), 0.0);
+    assert_eq!(edge_scroll(100.0, 100.0, 1, 1.0), 100.0);
+    assert_eq!(edge_scroll(24.0, 100.0, -1, 2.0), 8.0);
 }

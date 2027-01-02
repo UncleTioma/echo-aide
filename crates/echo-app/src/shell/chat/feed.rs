@@ -1,17 +1,12 @@
-//! The message feed and the empty state: widget grid and example prompts.
+//! The message feed; the empty state is rendered by the hub module.
 
 use super::card;
-use super::icons::{GAMEPAD, MAP_PIN};
 use super::provider;
 use super::style::{self, hex, text, Palette};
 use super::view::{Body, ChatData, ChatView, Item, Msg, GAP};
 use echo_brain::providers::chatgpt::USAGE_URL;
 use echo_core::{
-    chat::{
-        attach::{PromptIcon, EXAMPLE_PROMPTS},
-        suggest::clock_label,
-        ChatMessage,
-    },
+    chat::{suggest::clock_label, ChatMessage},
     i18n::{language, tr, Language},
     widgets::Widget,
 };
@@ -108,45 +103,15 @@ fn is_uk() -> bool {
     language() == Language::Uk
 }
 
-fn prompt_glyph(icon: PromptIcon) -> char {
-    match icon {
-        PromptIcon::Code => style::CODE,
-        PromptIcon::Globe => '\u{E774}',
-        PromptIcon::Coins => style::COINS,
-        PromptIcon::Weather => '\u{E706}',
-        PromptIcon::Calc => '\u{E8EF}',
-        PromptIcon::Terminal => '\u{E756}',
-        PromptIcon::Activity => '\u{E9D9}',
-        PromptIcon::Network => '\u{E968}',
-        PromptIcon::Zap => '\u{E945}',
-        PromptIcon::CheckSquare => '\u{E9D5}',
-    }
-}
-
-/// Main widgets of the empty chat: id, title, subtitle, icon, icon colour, tint.
-pub const HOME: [(&str, &str, &str, char, u32, u32); 12] = [
-    ("filesearch", "File Search", "Built-in index (<50 ms)", '\u{E721}', 0x38bdf8, 0x0ea5e9),
-    ("timer", "Timers & Stopwatch", "Countdown, reminders", '\u{E823}', 0xc084fc, 0xa855f7),
-    ("weather", "Weather", "City forecast", '\u{E706}', 0xfacc15, 0xeab308),
-    ("news", "News & Articles", "Feed by topic", '\u{E8A1}', 0x2dd4bf, 0x14b8a6),
-    ("currency", "Exchange Rates", "Currencies & Crypto", style::COINS, 0xfbbf24, 0xf59e0b),
-    ("map", "Map", "OpenStreetMap", MAP_PIN, 0xf87171, 0xef4444),
-    ("hardware", "System Monitor", "CPU, RAM, disks", '\u{E950}', 0x22d3ee, 0x06b6d4),
-    ("calculator", "Calculator", "Instant math", '\u{E8EF}', 0x34d399, 0x10b981),
-    ("projects", "IDE Projects", "VS Code, Cursor, AGY", style::CODE, 0xa78bfa, 0x8b5cf6),
-    ("ipcalc", "IP Calculator", "CIDR, masks, subnets", '\u{E968}', 0x818cf8, 0x6366f1),
-    ("password", "Passwords", "Generator & Passphrases", '\u{E8D7}', 0x34d399, 0x10b981),
-    ("sudoku", "Sudoku", "9x9 puzzle", GAMEPAD, 0xf472b6, 0xec4899),
-];
-
 impl ChatView {
     pub(super) fn paint_feed(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>, rect: Rect) -> bool {
         let p = Palette::of(ui.theme());
         for state in self.news_states.values_mut() {
             state.list_rect = Rect::default();
         }
+        self.hub.visible = data.messages.is_empty();
         if data.messages.is_empty() {
-            self.paint_home(ui, rect);
+            self.paint_home(ui, data, rect);
             return false;
         }
         let track = Rect::new(rect.right() - 18.0, rect.y + 4.0, 6.0, (rect.h - 8.0).max(0.0));
@@ -198,79 +163,6 @@ impl ChatView {
             style::icon(ui, "to-end", button, '\u{E70D}', 14.0, name, Msg::ToEnd);
         }
         again
-    }
-
-    fn paint_home(&self, ui: &mut Ui<'_, Msg>, rect: Rect) {
-        let p = Palette::of(ui.theme());
-        let at = |id: &str| self.home.iter().position(|h| h == id);
-        let mut cards: Vec<_> = HOME.iter().filter(|c| self.home.is_empty() || at(c.0).is_some()).collect();
-        cards.sort_by_key(|c| at(c.0));
-        let w = (rect.w - 40.0).clamp(200.0, 672.0);
-        let cols = if w >= 560.0 { 4 } else { 2 };
-        let cw = (w - 8.0 * (cols as f32 - 1.0)) / cols as f32;
-        let (card_h, rows) = (88.0, cards.len().div_ceil(cols));
-        let prompt_cols = cols;
-        let prompt_rows = 4_usize.div_ceil(prompt_cols);
-        let grid_h = rows as f32 * (card_h + 8.0) - 8.0;
-        let total = 26.0 + grid_h + 12.0 + 11.0 + 20.0 + 8.0 + prompt_rows as f32 * 39.0;
-        let x = rect.x + (rect.w - w) / 2.0;
-        let mut y = rect.y + ((rect.h - total) / 2.0).max(4.0);
-        ui.clip(rect, 0.0, |ui| {
-            style::sparkles(ui, Point::new(x + 11.0, y + 8.0), 15.0, hex(0x60a5fa));
-            let title = tr("Main widgets").to_uppercase();
-            style::label(ui, &title, Rect::new(x + 24.0, y, w - 24.0, 17.0), text(11.0, 700), p.ink3);
-            y += 26.0;
-            for (i, (id, name, sub, glyph, color, tint)) in cards.iter().enumerate() {
-                let r =
-                    Rect::new(x + (i % cols) as f32 * (cw + 8.0), y + (i / cols) as f32 * (card_h + 8.0), cw, card_h);
-                let hit = style::hit(ui, id, r, tr(name), Msg::OpenWidget(id));
-                ui.fill(r, 12.0, p.surface1);
-                let tint = hex(*tint);
-                style::gradient(ui, r, 12.0, tint, [0.15, 0.05, 0.0]);
-                ui.stroke(r, 12.0, 1.0, tint.with_alpha(if hit.hovered { 0.6 } else { 0.3 }));
-                let tile = Rect::new(r.x + 10.0, r.y + 10.0, 28.0, 28.0);
-                ui.fill(tile, 8.0, p.tint(if hit.hovered { 0.1 } else { 0.05 }));
-                style::glyph(ui, *glyph, tile.center(), 16.0, hex(*color));
-                let inner = r.w - 20.0;
-                style::label(ui, tr(name), Rect::new(r.x + 10.0, r.y + 43.0, inner, 18.0), text(12.0, 700), p.ink1);
-                style::label(ui, tr(sub), Rect::new(r.x + 10.0, r.y + 62.0, inner, 15.0), text(10.0, 400), p.ink4);
-                style::focus_ring(ui, &hit, 12.0);
-            }
-            y += grid_h + 12.0;
-            ui.fill(Rect::new(x, y, w, 1.0), 0.0, p.tint(0.05));
-            y += 11.0;
-            let title = tr("Example assistant prompts").to_uppercase();
-            style::label(ui, &title, Rect::new(x + 4.0, y, w * 0.6, 20.0), text(10.0, 600), p.ink5);
-            let more = tr("More ideas");
-            let mw = style::width_of(ui, more, text(10.0, 400)) + 24.0;
-            let b = Rect::new(x + w - mw - 4.0, y, mw, 20.0);
-            let r = style::hit(ui, "more-ideas", b, more, Msg::MoreIdeas);
-            if r.hovered {
-                ui.fill(b, 6.0, p.tint(0.05));
-            }
-            style::glyph(ui, '\u{E72C}', Point::new(b.x + 9.0, b.center().y), 10.0, p.ink4);
-            style::label(ui, more, Rect::new(b.x + 18.0, b.y, mw - 18.0, b.h), text(10.0, 400), p.ink4);
-            y += 28.0;
-            let pw = (w - 6.0 * (prompt_cols as f32 - 1.0)) / prompt_cols as f32;
-            for i in 0..4 {
-                let item = EXAMPLE_PROMPTS[(self.ideas + i) % EXAMPLE_PROMPTS.len()];
-                let r =
-                    Rect::new(x + (i % prompt_cols) as f32 * (pw + 6.0), y + (i / prompt_cols) as f32 * 39.0, pw, 33.0);
-                let hit =
-                    style::hit(ui, item.label_key, r, tr(item.label_key), Msg::Prompt(tr(item.prompt_key).to_owned()));
-                ui.fill(r, 12.0, p.tint(if hit.hovered { 0.08 } else { 0.03 }));
-                ui.stroke(r, 12.0, 1.0, p.tint(if hit.hovered { 0.15 } else { 0.05 }));
-                style::glyph(ui, prompt_glyph(item.icon), Point::new(r.x + 15.0, r.center().y), 14.0, hex(item.color));
-                style::label(
-                    ui,
-                    tr(item.label_key),
-                    Rect::new(r.x + 30.0, r.y, r.w - 38.0, r.h),
-                    text(11.0, 500),
-                    p.ink3,
-                );
-                style::focus_ring(ui, &hit, 12.0);
-            }
-        });
     }
 }
 
@@ -365,7 +257,7 @@ fn paint_answer(
         Body::Markdown(md) => {
             if m.content.is_empty() {
                 let waiting = if !live {
-                    ""
+                    tr("No reply received.")
                 } else if m.answered_by == "local" && provider::local_starting() {
                     tr("Starting the built-in model…")
                 } else {

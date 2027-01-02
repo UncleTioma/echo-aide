@@ -9,6 +9,7 @@ pub enum Tone {
 
 struct Feature {
     id: &'static str,
+    seen: &'static str,
     since: (u32, u32, u32),
     tone: Tone,
     /// Minor releases after `since` that still show the dot.
@@ -16,13 +17,38 @@ struct Feature {
 }
 
 macro_rules! features {
-    ($($id:literal $minor:literal $patch:literal $tone:ident $lag:literal),* $(,)?) => {
-        &[$(Feature { id: $id, since: (0, $minor, $patch), tone: Tone::$tone, lag: $lag }),*]
+    (@acc [] $($out:tt)*) => { &[$($out)*] };
+    (@acc [$id:literal @ $seen:literal $minor:literal $patch:literal $tone:ident $lag:literal $(, $($rest:tt)*)?] $($out:tt)*) => {
+        features!(@acc [$($($rest)*)?] $($out)* Feature { id: $id, seen: $seen, since: (0, $minor, $patch), tone: Tone::$tone, lag: $lag },)
+    };
+    (@acc [$id:literal $minor:literal $patch:literal $tone:ident $lag:literal $(, $($rest:tt)*)?] $($out:tt)*) => {
+        features!(@acc [$($($rest)*)?] $($out)* Feature { id: $id, seen: $id, since: (0, $minor, $patch), tone: Tone::$tone, lag: $lag },)
+    };
+    ($($items:tt)*) => {
+        features!(@acc [$($items)*])
     };
 }
 
 /// The old list without `companion:screen`: there is no screen tab here.
 const FEATURES: &[Feature] = features![
+    // 0.53
+    "bar:downloads" 53 0 New 2,
+    "bar:clock" @ "bar:clock@53" 53 0 Updated 2,
+    "popup:calendar.connect" 53 0 New 2,
+    "popup:calendar.new_event" 53 0 New 2,
+    "bar:weather" @ "bar:weather@53" 53 0 Updated 2,
+    "bar:music" @ "bar:music@53" 53 0 Updated 2,
+    "bar:pinned" @ "bar:pinned@53" 53 0 Updated 2,
+    "gallery:drag" 53 0 Updated 2,
+    "settings:general.hub_player" 53 0 New 2,
+    "hub:customize" 53 0 New 2,
+    "hub:downloads" 53 0 New 2,
+    "hub:rates" 53 0 New 2,
+    // 0.52
+    "bar:notifications" 52 0 New 2,
+    "bar:filesearch" @ "bar:filesearch@52" 52 0 Updated 2,
+    "bar:password" @ "bar:password@52" 52 0 Updated 2,
+    "popup:password.history" 52 0 Updated 2,
     // 0.51, the first native version: what a user of 0.50 has not seen.
     "settings:general.bar_mode" 51 0 New 2,
     "settings:general.pill_volume" 51 0 New 2,
@@ -83,7 +109,7 @@ fn version_active(since: (u32, u32, u32), current: &str, lag: u32) -> bool {
 }
 
 fn active(f: &Feature, seen: &[String], version: &str) -> bool {
-    !seen.iter().any(|s| s == f.id) && version_active(f.since, version, f.lag)
+    !seen.iter().any(|s| s == f.seen) && version_active(f.since, version, f.lag)
 }
 
 /// The dot of one feature, if it still has one.
@@ -91,17 +117,52 @@ pub fn tone(id: &str, seen: &[String], version: &str) -> Option<Tone> {
     FEATURES.iter().find(|f| f.id == id && active(f, seen, version)).map(|f| f.tone)
 }
 
+/// Strongest unseen dot under `prefix` (`New` wins over `Updated`).
+pub fn prefix_tone(prefix: &str, seen: &[String], version: &str) -> Option<Tone> {
+    let mut best = None;
+    for f in FEATURES {
+        if f.id.starts_with(prefix) && active(f, seen, version) {
+            match f.tone {
+                Tone::New => return Some(Tone::New),
+                Tone::Updated => best = Some(Tone::Updated),
+            }
+        }
+    }
+    best
+}
+
 /// Features under `prefix` (`bar:`, `settings:general.`) that still have a dot.
 pub fn unseen(prefix: &str, seen: &[String], version: &str) -> Vec<&'static str> {
-    FEATURES.iter().filter(|f| f.id.starts_with(prefix) && active(f, seen, version)).map(|f| f.id).collect()
+    let mut out = Vec::new();
+    for f in FEATURES {
+        if f.id.starts_with(prefix) && active(f, seen, version) && !out.contains(&f.id) {
+            out.push(f.id);
+        }
+    }
+    out
 }
 
 /// Remembers the listed features among `ids`; true if `seen` grew.
 pub fn mark(seen: &mut Vec<String>, ids: &[&str]) -> bool {
     let before = seen.len();
     for id in ids {
-        if FEATURES.iter().any(|f| f.id == *id) && !seen.iter().any(|s| s == id) {
-            seen.push((*id).to_string());
+        if let Some(f) = FEATURES.iter().find(|f| f.id == *id) {
+            if !seen.iter().any(|s| s == f.seen) {
+                seen.push(f.seen.to_string());
+            }
+        }
+    }
+    seen.len() != before
+}
+
+/// Remembers only revisions of `ids` active at `version`; true if `seen` grew.
+pub fn mark_at(seen: &mut Vec<String>, ids: &[&str], version: &str) -> bool {
+    let before = seen.len();
+    for id in ids {
+        for f in FEATURES {
+            if f.id == *id && version_active(f.since, version, f.lag) && !seen.iter().any(|s| s == f.seen) {
+                seen.push(f.seen.to_string());
+            }
         }
     }
     seen.len() != before
@@ -142,8 +203,10 @@ mod tests {
             assert_eq!(tone(id, &[], "0.54.0"), None, "{id}");
         }
         // Every dot belongs to a widget that exists, or it could never be cleared.
-        for id in unseen("bar:", &[], "0.51.0") {
-            assert!(crate::bar_edit::catalog::widget(id.trim_start_matches("bar:")).is_some(), "{id}");
+        for v in ["0.51.0", "0.52.0", "0.53.0"] {
+            for id in unseen("bar:", &[], v) {
+                assert!(crate::bar_edit::catalog::widget(id.trim_start_matches("bar:")).is_some(), "{v}: {id}");
+            }
         }
     }
 
@@ -165,5 +228,53 @@ mod tests {
         assert_eq!(seen, ["old:entry", "settings:voice.stt_language"]);
         assert!(unseen("settings:voice.", &seen, "1.0.0").is_empty());
         assert_eq!(tone("bar:currency", &seen, "1.0.0"), Some(Tone::Updated));
+    }
+
+    #[test]
+    fn revised_and_new_0_53_ids_show_even_after_old_ids_were_seen_and_clear_on_mark() {
+        let mut seen: Vec<String> = FEATURES.iter().filter(|f| f.since.1 < 52).map(|f| f.id.to_string()).collect();
+
+        let expected = [
+            ("bar:downloads", Tone::New),
+            ("bar:clock", Tone::Updated),
+            ("popup:calendar.connect", Tone::New),
+            ("popup:calendar.new_event", Tone::New),
+            ("bar:weather", Tone::Updated),
+            ("bar:music", Tone::Updated),
+            ("bar:pinned", Tone::Updated),
+            ("gallery:drag", Tone::Updated),
+            ("settings:general.hub_player", Tone::New),
+            ("hub:customize", Tone::New),
+            ("hub:downloads", Tone::New),
+            ("hub:rates", Tone::New),
+            ("bar:notifications", Tone::New),
+            ("bar:filesearch", Tone::Updated),
+            ("bar:password", Tone::Updated),
+            ("popup:password.history", Tone::Updated),
+        ];
+
+        for (id, want) in expected {
+            assert_eq!(tone(id, &seen, "0.53.0"), Some(want), "{id} at 0.53.0");
+        }
+        assert_eq!(prefix_tone("bar:", &seen, "0.53.0"), Some(Tone::New));
+        assert_eq!(prefix_tone("gallery:", &seen, "0.53.0"), Some(Tone::Updated));
+        assert_eq!(tone("bar:downloads", &seen, "0.52.0"), None);
+        assert_eq!(tone("bar:filesearch", &seen, "0.52.0"), Some(Tone::Updated));
+        assert_eq!(tone("bar:filesearch", &seen, "0.55.0"), None);
+        assert_eq!(tone("bar:weather", &seen, "0.55.0"), Some(Tone::Updated));
+        assert_eq!(tone("bar:weather", &seen, "0.56.0"), None);
+
+        assert!(mark_at(&mut seen, &["bar:weather", "hub:customize"], "0.53.0"));
+        assert!(!mark_at(&mut seen, &["bar:weather", "hub:customize"], "0.53.0"));
+        assert_eq!(tone("bar:weather", &seen, "0.53.0"), None);
+        assert_eq!(tone("hub:customize", &seen, "0.53.0"), None);
+        // Old seen entry stays intact for backwards compatibility.
+        assert!(seen.iter().any(|s| s == "bar:weather"));
+        assert!(seen.iter().any(|s| s == "bar:weather@53"));
+
+        let all_bar = unseen("bar:", &seen, "0.53.0");
+        assert!(!all_bar.is_empty());
+        assert!(mark_at(&mut seen, &all_bar, "0.53.0"));
+        assert!(unseen("bar:", &seen, "0.53.0").is_empty());
     }
 }

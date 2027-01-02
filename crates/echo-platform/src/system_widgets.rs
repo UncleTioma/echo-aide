@@ -1,7 +1,7 @@
 //! Event-driven system widget services. Callbacks only wake the UI; reads happen on its thread.
 use crate::uiloop::{post, Event};
 use windows::core::{implement, Result, PCWSTR};
-use windows::Win32::Foundation::{HANDLE, PROPERTYKEY};
+use windows::Win32::Foundation::{HANDLE, HWND, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
@@ -18,7 +18,9 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, GUITHREADINFO, SW_SHOWNORMAL,
+};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
@@ -255,13 +257,7 @@ impl Services {
                 }
                 FreeMibTable(table.cast());
             }
-            let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
-            let lang = GetKeyboardLayout(thread).0 as usize & 0xffff;
-            s.layout = match lang {
-                0x0422 => "UK".into(),
-                0x0409 | 0x0809 => "EN".into(),
-                _ => format!("{lang:04X}"),
-            };
+            s.layout = current_layout().unwrap_or_default();
             s.date = local_date();
         }
         s.layouts = keyboard_layouts();
@@ -303,6 +299,59 @@ pub fn local_date() -> (u16, u16, u16, u16) {
     // SAFETY: returns a plain struct.
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     (t.wYear, t.wMonth, t.wDay, t.wDayOfWeek)
+}
+
+fn focused_thread(fg: HWND, fg_thread: u32) -> u32 {
+    if crate::windows::info::class_name(crate::windows::info::id_of(fg)) != "ApplicationFrameWindow" {
+        return fg_thread;
+    }
+    let mut info = GUITHREADINFO { cbSize: core::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    // SAFETY: valid sized GUITHREADINFO out buffer.
+    let mut ok = unsafe { GetGUIThreadInfo(0, &mut info) }.is_ok() && !info.hwndFocus.0.is_null();
+    if !ok {
+        info = GUITHREADINFO { cbSize: core::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        // SAFETY: valid sized GUITHREADINFO out buffer.
+        ok = unsafe { GetGUIThreadInfo(fg_thread, &mut info) }.is_ok() && !info.hwndFocus.0.is_null();
+    }
+    if ok {
+        // SAFETY: plain window thread query.
+        let focus_thread = unsafe { GetWindowThreadProcessId(info.hwndFocus, None) };
+        if focus_thread != 0 {
+            return focus_thread;
+        }
+    }
+    fg_thread
+}
+
+pub fn current_layout() -> Option<String> {
+    // SAFETY: plain foreground window query.
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.0.is_null() {
+        return None;
+    }
+    // SAFETY: plain window thread query.
+    let fg_thread = unsafe { GetWindowThreadProcessId(fg, None) };
+    if fg_thread == 0 {
+        return None;
+    }
+    let thread = focused_thread(fg, fg_thread);
+    // SAFETY: plain thread keyboard layout query.
+    let hkl = unsafe { GetKeyboardLayout(thread) };
+    let lang = hkl.0 as usize & 0xffff;
+    if hkl.0.is_null() || lang == 0 {
+        return None;
+    }
+    Some(layout_name(lang))
+}
+
+pub fn thread_layout() -> Option<String> {
+    // SAFETY: queries the current thread's keyboard layout.
+    let hkl = unsafe { GetKeyboardLayout(0) };
+    let lang = hkl.0 as usize & 0xffff;
+    if hkl.0.is_null() || lang == 0 {
+        return None;
+    }
+    Some(layout_name(lang))
 }
 
 fn layout_name(lang: usize) -> String {

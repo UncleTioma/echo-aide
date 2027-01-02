@@ -16,6 +16,12 @@ const ICON: f32 = 36.0;
 const PILL: f32 = 236.0;
 const PILL_MIN: f32 = 148.0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppSlot {
+    Insert(usize),
+    Move { from: usize, to: usize },
+}
+
 /// What the bar has to show besides the layout.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Content {
@@ -31,6 +37,7 @@ pub struct Content {
     pub editing: bool,
     /// What the music widget shows now.
     pub music: Room,
+    pub app_slot: Option<AppSlot>,
 }
 
 /// One drawable piece: a widget, or one button of the app list.
@@ -49,6 +56,7 @@ pub enum Part {
     Whole,
     Shortcut(usize),
     App(usize),
+    DropSlot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -122,6 +130,7 @@ pub fn widget_width(entry: &BarEntry, c: Content) -> f32 {
         "battery" => size(if entry.variant == "details" { 148.0 } else { ICON }),
         "weather" => size(match entry.variant.as_str() {
             "details" => 172.0,
+            "day" | "week" => crate::bar_faces::width("weather", &entry.variant).unwrap_or(48.0),
             "chip" => 48.0,
             _ => 100.0,
         }),
@@ -158,11 +167,27 @@ fn units(layout: &BarLayout, range: std::ops::Range<usize>, c: Content) -> Vec<U
         let unit = |part, width| Unit { entry: i, part, width, divided: false };
         if e.id == "pinned" {
             let before = out.len();
-            out.extend((0..shortcuts(layout).len()).map(|s| unit(Part::Shortcut(s), ICON)));
-            // Only between two non-empty groups; custom shortcuts count as pinned.
-            let pinned = out.len() - before + c.pinned_apps.min(c.apps);
+            let shortcut_count = shortcuts(layout).len();
+            out.extend((0..shortcut_count).map(|s| unit(Part::Shortcut(s), ICON)));
+            let pinned_count = c.pinned_apps.min(c.apps);
+            let mut pinned_parts: Vec<Part> = (0..pinned_count).map(Part::App).collect();
+            match c.app_slot {
+                Some(AppSlot::Insert(at)) => {
+                    pinned_parts.insert(at.min(pinned_parts.len()), Part::DropSlot);
+                }
+                Some(AppSlot::Move { from, to })
+                    if from < pinned_parts.len() && to < pinned_parts.len() && from != to =>
+                {
+                    let item = pinned_parts.remove(from);
+                    pinned_parts.insert(to, item);
+                }
+                _ => {}
+            }
+            let pinned = shortcut_count + pinned_parts.len();
+            out.extend(pinned_parts.into_iter().map(|part| unit(part, ICON)));
             out.extend(
-                (0..c.apps).map(|a| Unit { divided: a == c.pinned_apps && pinned > 0, ..unit(Part::App(a), ICON) }),
+                (pinned_count..c.apps)
+                    .map(|a| Unit { divided: a == pinned_count && pinned > 0, ..unit(Part::App(a), ICON) }),
             );
             if out.len() == before && c.editing {
                 out.push(unit(Part::Whole, ICON));
@@ -278,7 +303,7 @@ pub fn place(layout: &BarLayout, c: Content, length: f32) -> Placement {
         let total: f32 = list.iter().map(|g| g.width(layout)).sum::<f32>() + GAP * list.len().saturating_sub(1) as f32;
         let mut over = (total - length).max(0.0);
         for u in list.iter_mut().flat_map(|g| &mut g.units) {
-            if layout.entries[u.entry].id == "echo" && u.width > PILL_MIN {
+            if layout.entries[u.entry].id == "echo" && u.part == Part::Whole && u.width > PILL_MIN {
                 let cut = over.min(u.width - PILL_MIN);
                 u.width -= cut;
                 over -= cut;
@@ -339,4 +364,98 @@ pub fn fills(layout: &BarLayout, c: Content, room: f32) -> Vec<u32> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::{BarEntry, BarLayout};
+
+    #[test]
+    fn notifications_widget_sits_next_to_pill_as_its_own_island() {
+        let echo = BarEntry { id: "echo".into(), r#type: "widget".into(), at: Some(0.5), ..Default::default() };
+        let without =
+            place(&BarLayout { entries: vec![echo.clone()], ..Default::default() }, Content::default(), 1000.0);
+        assert_eq!(without.items.len(), 1);
+        assert_eq!(without.cards.len(), 1);
+
+        let with_widget = place(
+            &BarLayout {
+                entries: vec![
+                    echo,
+                    BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() },
+                ],
+                ..Default::default()
+            },
+            Content::default(),
+            1000.0,
+        );
+        assert_eq!(with_widget.items.len(), 2);
+        assert_eq!(with_widget.items[0].unit.part, Part::Whole);
+        assert_eq!(with_widget.items[1].unit.part, Part::Whole);
+        assert_eq!(with_widget.items[1].unit.width, ICON);
+        assert_eq!(with_widget.cards.len(), 2);
+        assert!(
+            (with_widget.items[1].x - (with_widget.items[0].x + with_widget.items[0].unit.width + GAP)).abs() < 0.01
+        );
+    }
+
+    #[test]
+    fn crowded_bar_narrows_pill_but_not_notifications_widget() {
+        let layout = BarLayout {
+            entries: vec![
+                BarEntry { id: "music".into(), r#type: "widget".into(), variant: "full".into(), ..Default::default() },
+                BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() },
+                BarEntry { id: "notifications".into(), r#type: "widget".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let placed = place(&layout, Content { music: Room::Card, ..Default::default() }, 420.0);
+        let echo = placed.items.iter().find(|p| p.unit.entry == 1).expect("echo");
+        let notifications = placed.items.iter().find(|p| p.unit.entry == 2).expect("notifications");
+        assert!(echo.unit.width < PILL && echo.unit.width >= PILL_MIN);
+        assert_eq!(notifications.unit.part, Part::Whole);
+        assert_eq!(notifications.unit.width, ICON);
+    }
+
+    #[test]
+    fn app_slot_opens_free_space_and_reorders_within_pinned() {
+        let layout = BarLayout {
+            entries: vec![
+                BarEntry { id: "pinned".into(), r#type: "widget".into(), at: Some(0.0), ..Default::default() },
+                BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let base = Content { apps: 3, pinned_apps: 2, ..Default::default() };
+        let at_rest = place(&layout, base, 1000.0);
+        let with_insert = place(&layout, Content { app_slot: Some(AppSlot::Insert(1)), ..base }, 1000.0);
+        let parts: Vec<_> = with_insert.items.iter().map(|i| (i.unit.part, i.unit.divided)).collect();
+        assert_eq!(
+            parts,
+            [
+                (Part::App(0), false),
+                (Part::DropSlot, false),
+                (Part::App(1), false),
+                (Part::App(2), true),
+                (Part::Whole, false),
+            ]
+        );
+        assert!((with_insert.items[4].x - (at_rest.items[3].x + ICON + APP_GAP)).abs() < 0.01);
+
+        let moved = place(&layout, Content { app_slot: Some(AppSlot::Move { from: 0, to: 1 }), ..base }, 1000.0);
+        let moved_parts: Vec<_> = moved.items.iter().map(|i| i.unit.part).collect();
+        assert_eq!(moved_parts, [Part::App(1), Part::App(0), Part::App(2), Part::Whole]);
+        assert!((moved.items[3].x - at_rest.items[3].x).abs() < 0.01);
+
+        let empty_running = place(
+            &layout,
+            Content { apps: 1, pinned_apps: 0, app_slot: Some(AppSlot::Insert(0)), ..Default::default() },
+            1000.0,
+        );
+        assert_eq!(
+            empty_running.items.iter().take(2).map(|i| (i.unit.part, i.unit.divided)).collect::<Vec<_>>(),
+            [(Part::DropSlot, false), (Part::App(0), true)]
+        );
+    }
 }

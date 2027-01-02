@@ -108,6 +108,21 @@ impl Scalars {
         self.set.StartAnimation(&self.names[i], &a)
     }
 
+    pub fn animate_from(&mut self, i: usize, from: f32, to: f32, spring: Spring) -> Result<()> {
+        let Some(spring) = motion_prefs().movement(spring) else { return self.put(i, to) };
+        let now = self.now();
+        self.axes[i].jump(now, from as f64);
+        self.axes[i].retarget_with(now, to as f64, spring, MotionPrefs::default());
+        let (zeta, period) = compositor_params(spring);
+        let a = self.compositor.CreateSpringScalarAnimation()?;
+        a.SetInitialValue(&boxed(from)?)?;
+        a.SetFinalValue(&boxed(to)?)?;
+        a.SetInitialVelocity(0.0)?;
+        a.SetDampingRatio(zeta)?;
+        a.SetPeriod(period)?;
+        self.set.StartAnimation(&self.names[i], &a)
+    }
+
     /// Sets scalar `i` at once with a 1 ms animation (stop+set can be skipped by the compositor).
     pub fn put(&mut self, i: usize, to: f32) -> Result<()> {
         let now = self.now();

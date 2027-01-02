@@ -307,6 +307,12 @@ impl Dialogs {
         if let Some(h) = &mut self.wizard {
             h.invalidate();
         }
+        if let Some(h) = &mut self.offer {
+            h.invalidate();
+        }
+        if let Some(h) = &mut self.preview {
+            h.invalidate();
+        }
         if let Some(h) = &mut self.update {
             h.invalidate();
         }
@@ -568,6 +574,7 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
     let (mut section, mut step, mut scroll) = (initial_section, Step::Language, 0.0f32);
     let (mut models, mut update, mut limits) = ("", "", "");
     let (mut card, mut signed_in, mut just_enabled, mut state) = (None::<String>, false, false, "");
+    let (mut player, mut player_picker) = ("", "");
     for option in options {
         let (key, value) = option.split_once('=').unwrap_or((option, ""));
         match key {
@@ -581,6 +588,10 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
             "just-enabled" => (signed_in, just_enabled) = (true, true),
             "update" if is_settings => update = value,
             "claude-limits" if is_settings => limits = value,
+            "player" if is_settings && matches!(value, "unset" | "nothing" | "spotify") => player = value,
+            "player-picker" if is_settings && matches!(value, "" | "list" | "other") => {
+                player_picker = if value.is_empty() { "list" } else { value };
+            }
             // What an exhausted limit looks like on the cards.
             "limit" if is_settings => {
                 echo_brain::limits::set("gemini", Some(std::time::Duration::from_secs(42)));
@@ -651,6 +662,20 @@ pub fn render(view: &str, path: &Path, options: &[String]) -> Result<(), String>
             page.set_chatgpt(sample_auth());
             page.chatgpt_status.just_enabled = just_enabled;
             page.set_claude_cli_status(ClaudeCliUi::Ready);
+        }
+        match player {
+            "nothing" => page.settings.hub_player = echo_core::hub::PlayerChoice::Nothing,
+            "spotify" => {
+                page.settings.hub_player = echo_core::hub::PlayerChoice::App(echo_core::music_player::Player {
+                    name: "Spotify".into(),
+                    target: r"C:\Apps\Spotify.lnk".into(),
+                    ..Default::default()
+                });
+            }
+            _ => {}
+        }
+        if player == "spotify" || !player_picker.is_empty() {
+            page.sample_player_picker(!player_picker.is_empty(), player_picker == "other");
         }
         let theme = services::theme_of(&page.settings);
         return super::render::render_chat_settings(path, &theme, scale, page);

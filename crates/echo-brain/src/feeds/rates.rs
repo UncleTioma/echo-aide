@@ -66,7 +66,25 @@ pub fn crypto(
     force: bool,
     cancel: &CancelToken,
 ) -> Result<(Vec<CryptoOption>, Got<CryptoRates>), Failure> {
+    crypto_selected(feeds, client, ends, symbols, quotes, force, cancel, false)
+}
+
+/// The ticket asks only for selected coins and quote currencies.
+#[allow(clippy::too_many_arguments)]
+pub fn crypto_selected(
+    feeds: &SharedFeeds,
+    client: &HttpClient,
+    ends: &Endpoints,
+    symbols: &[String],
+    quotes: &[String],
+    force: bool,
+    cancel: &CancelToken,
+    selected_only: bool,
+) -> Result<(Vec<CryptoOption>, Got<CryptoRates>), Failure> {
     let mut coins = currency::default_crypto_options();
+    if selected_only {
+        coins.retain(|c| symbols.contains(&c.symbol));
+    }
     for symbol in symbols {
         let symbol = super::input::normalize_code(symbol);
         if symbol.is_empty() || currency::FIAT_CODES.contains(&symbol.as_str()) {
@@ -77,7 +95,8 @@ pub fn crypto(
         }
     }
     let mut want: Vec<String> = coins.iter().map(|c| format!("c:{}={}", c.symbol, c.id)).collect();
-    want.extend(["usd".to_owned(), "uah".to_owned()].iter().chain(quotes).map(|q| format!("q:{}", q.to_lowercase())));
+    let defaults = if selected_only { Vec::new() } else { vec!["usd".to_owned(), "uah".to_owned()] };
+    want.extend(defaults.iter().chain(quotes).map(|q| format!("q:{}", q.to_lowercase())));
     let policy = Policy { ttl: Feed::Crypto.ttl(), keep: CRYPTO_KEEP };
     let got = feeds.get(CRYPTO_KEY, policy, &want, force, cancel, |tags: &BTreeSet<String>| {
         let asked: Vec<CryptoOption> = tags
@@ -86,7 +105,7 @@ pub fn crypto(
             .map(|(symbol, id)| CryptoOption { id: id.into(), symbol: symbol.into(), name: symbol.into() })
             .collect();
         let quotes: Vec<String> = tags.iter().filter_map(|t| t.strip_prefix("q:")).map(str::to_owned).collect();
-        currency::fetch_crypto(client, &ends.coingecko, &asked, &quotes)
+        currency::fetch_crypto_quotes(client, &ends.coingecko, &asked, &quotes)
     })?;
     Ok((coins, got))
 }

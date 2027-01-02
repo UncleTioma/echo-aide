@@ -72,15 +72,39 @@ pub struct SudokuState {
     pub paused: bool,
     pub won: bool,
     pub hints_used: u32,
+    #[serde(default)]
+    pub daily_date: Option<u64>,
+    #[serde(skip)]
+    pub resumed: bool,
 }
 
 impl Default for SudokuState {
     fn default() -> Self {
-        Self::new(Difficulty::Medium, 1)
+        Self::daily(crate::ics::Date::new(1970, 1, 1))
     }
 }
 
 impl SudokuState {
+    /// The date is local to the user; the same date always opens the same puzzle.
+    pub fn daily(date: crate::ics::Date) -> Self {
+        let seed = u64::from(date.year) * 10_000 + u64::from(date.month) * 100 + u64::from(date.day);
+        Self { daily_date: Some(seed), ..Self::new(Difficulty::Medium, seed) }
+    }
+
+    pub fn has_progress(&self) -> bool {
+        self.seconds > 0 || self.hints_used > 0 || self.grid.iter().any(|c| c.notes != 0 || (!c.fixed && c.value != 0))
+    }
+
+    /// Never replace an unfinished game, including a saved game from an earlier day.
+    pub fn prepare_daily(&mut self, date: crate::ics::Date) {
+        let seed = u64::from(date.year) * 10_000 + u64::from(date.month) * 100 + u64::from(date.day);
+        if (self.won || (self.daily_date.is_some() && !self.resumed && !self.has_progress()))
+            && self.daily_date != Some(seed)
+        {
+            *self = Self::daily(date);
+        }
+    }
+
     pub fn new(difficulty: Difficulty, seed: u64) -> Self {
         let (puzzle, solution) = generate_puzzle(difficulty, seed);
         let grid = puzzle.iter().map(|&v| SudokuCell { value: v, fixed: v != 0, notes: 0 }).collect();
@@ -94,6 +118,8 @@ impl SudokuState {
             paused: false,
             won: false,
             hints_used: 0,
+            daily_date: None,
+            resumed: false,
         }
     }
 
@@ -657,5 +683,55 @@ mod tests {
         assert_eq!(back, s);
         assert_eq!(SudokuState::from_json("{}"), None);
         assert_eq!(SudokuState::from_json("{\"grid\":[],\"solution\":[]}"), None);
+    }
+}
+
+#[cfg(test)]
+mod daily_tests {
+    use super::*;
+    use crate::ics::Date;
+
+    #[test]
+    fn daily_is_repeatable_valid_and_changes_with_the_date() {
+        let date = Date::new(2026, 12, 31);
+        let puzzle = SudokuState::daily(date);
+        assert_eq!(puzzle, SudokuState::daily(date));
+        assert_ne!(puzzle.grid, SudokuState::daily(Date::new(2027, 1, 1)).grid);
+        assert_eq!(puzzle.grid.iter().filter(|c| c.fixed).count(), Difficulty::Medium.clues());
+        assert!((0..81).all(|i| !puzzle.has_conflict(i)));
+        let mut solved = puzzle.clone();
+        for (cell, value) in solved.grid.iter_mut().zip(&solved.solution) {
+            cell.value = *value;
+        }
+        assert!(solved.is_complete());
+        let mut grid = [0; 81];
+        for (v, cell) in grid.iter_mut().zip(&puzzle.grid) {
+            *v = cell.value;
+        }
+        assert_eq!(count_solutions(&grid, 2), 1);
+    }
+
+    #[test]
+    fn preview_keeps_unfinished_saves_and_only_rolls_over_unplayed_daily_games() {
+        let today = Date::new(2026, 12, 31);
+        let tomorrow = Date::new(2027, 1, 1);
+        let mut saved = SudokuState::new(Difficulty::Hard, 72);
+        let before = saved.clone();
+        saved.prepare_daily(today);
+        assert_eq!(saved, before, "even an untouched legacy save is retained");
+        let mut daily = SudokuState::daily(today);
+        daily.prepare_daily(tomorrow);
+        assert_eq!(daily, SudokuState::daily(tomorrow));
+        let mut resumed = SudokuState::daily(today);
+        resumed.resumed = true;
+        let saved = resumed.clone();
+        resumed.prepare_daily(tomorrow);
+        assert_eq!(resumed, saved, "an untouched saved daily game is retained too");
+        daily.seconds = 4;
+        let before = daily.clone();
+        daily.prepare_daily(today);
+        assert_eq!(daily, before);
+        let restored = SudokuState::from_json(&daily.to_json().unwrap()).unwrap();
+        assert_eq!(restored, before);
     }
 }

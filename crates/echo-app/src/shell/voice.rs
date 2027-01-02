@@ -205,8 +205,9 @@ impl Voice {
         for request in self.driver.take_requests() {
             match (request, pill.as_mut()) {
                 (Request::Ask { turn, text }, Some(p)) => {
+                    let hide_card = settings_store::load(&self.dir).0.open_chat_on_reply;
                     self.asked = Some((turn, text.clone()));
-                    p.voice_ask(turn, text);
+                    p.voice_ask(turn, text, hide_card);
                 }
                 (Request::Ask { turn, .. }, None) => self.driver.reply(turn, None, now),
                 (Request::Dismiss, Some(p)) => p.dismiss_voice(),

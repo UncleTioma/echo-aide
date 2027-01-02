@@ -10,6 +10,7 @@ pub const CRASH_FILE: &str = "crash.txt";
 pub const SECRETS_FILE: &str = "secrets.json";
 pub const QUOTAS_FILE: &str = "quotas.json";
 pub const WORKFLOWS_FILE: &str = "workflows.json";
+pub const NOTIFICATION_BANNERS_FILE: &str = "notification-banners.json";
 /// What clicks on tray icons send, see `echo_platform::tray`.
 pub const TRAY_CLICKS_FILE: &str = "tray-clicks.txt";
 pub const SUDOKU_FILE: &str = "sudoku_state.json";
@@ -53,6 +54,10 @@ pub fn quotas_path(dir: &Path) -> PathBuf {
 
 pub fn workflows_path(dir: &Path) -> PathBuf {
     dir.join(WORKFLOWS_FILE)
+}
+
+pub fn notification_banners_path(dir: &Path) -> PathBuf {
+    dir.join(NOTIFICATION_BANNERS_FILE)
 }
 
 pub fn sudoku_path(dir: &Path) -> PathBuf {
@@ -108,6 +113,7 @@ mod tests {
         assert_eq!(secrets_path(d), d.join("secrets.json"));
         assert_eq!(quotas_path(d), d.join("quotas.json"));
         assert_eq!(workflows_path(d), d.join("workflows.json"));
+        assert_eq!(notification_banners_path(d), d.join("notification-banners.json"));
     }
 
     #[test]

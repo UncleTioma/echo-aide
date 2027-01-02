@@ -2,7 +2,7 @@
 use super::actions_view::{self, ActionMsg, ActionsData};
 use super::feature_marks as marks;
 use super::lucide::{self, Icon};
-use super::popups::{self, CalendarState, PasswordMsg};
+use super::popups::{self, CalendarMsg, CalendarState, PasswordMsg};
 use super::quick_view::{self, QuickData, QuickMsg};
 use echo_core::{
     bar_edit::edit::{EditMsg, EditState},
@@ -30,10 +30,9 @@ pub enum PanelKind {
     Calculator,
     IpCalc,
     Projects,
+    Downloads,
     Calendar,
     Volume,
-    /// The player popup.
-    Music,
     /// The music player chooser.
     Player,
     /// CPU, memory, GPU and drives.
@@ -60,6 +59,8 @@ pub enum PanelKind {
     Card,
     /// What a new version brings, and its installation.
     Update,
+    /// Windows toast notifications from the bell beside the pill.
+    Notifications,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
@@ -79,7 +80,7 @@ pub enum Msg {
         from: usize,
         to: usize,
     },
-    AppDrag(Option<usize>),
+    AppDrag(Option<echo_core::bar_edit::place::AppSlot>),
     Unpin(usize),
     SetVolume(u8),
     VolumeDragEnd,
@@ -89,7 +90,7 @@ pub enum Msg {
     Action(ActionMsg),
     Quick(QuickMsg),
     Edit(EditMsg),
-    CalendarShift(i32),
+    Calendar(CalendarMsg),
     PasswordPopup(PasswordMsg),
     Quota(super::quota_view::QuotaMsg),
     Weather(popups::WeatherMsg),
@@ -124,6 +125,13 @@ pub enum Msg {
     /// Opens the update card.
     OpenUpdate,
     Update(popups::update::UpdateMsg),
+    Notif(popups::NotifMsg),
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppDropPreview {
+    pub slot: echo_core::bar_edit::place::AppSlot,
+    pub icon: Option<ImageId>,
+    pub name: String,
 }
 #[derive(Clone, Debug)]
 pub struct AppButton {
@@ -169,13 +177,14 @@ pub struct BarData {
     pub timer_custom: TextBox,
     pub password: PasswordPopup,
     pub menu: Option<super::app_buttons::AppMenu>,
-    pub app_drop: Option<usize>,
+    pub app_drop: Option<AppDropPreview>,
     pub media_window: Option<u64>,
     /// The pill's field as typed on the bar.
     pub ask: FieldView,
     /// Where the field's text starts and where its caret is, bar DIPs; set while drawing.
     pub ask_at: Cell<(f32, f32)>,
     pub clip: super::clip::BarClip,
+    pub hub_notes: Vec<String>,
     /// Set while the pill shows a new copy.
     pub clip_card: Option<super::clip::pill::BarCard>,
     pub update: popups::update::UpdateCard,
@@ -183,6 +192,7 @@ pub struct BarData {
     pub news: Option<(String, popups::update::Shown)>,
     /// The one about the clipboard history.
     pub clip_news: Option<String>,
+    pub notifications: popups::NotificationsCard,
 }
 
 impl BarData {
@@ -233,10 +243,12 @@ impl Default for BarData {
             ask: FieldView::default(),
             ask_at: Cell::default(),
             clip: Default::default(),
+            hub_notes: Vec::new(),
             clip_card: None,
             update: Default::default(),
             news: None,
             clip_news: None,
+            notifications: Default::default(),
         }
     }
 }
@@ -474,9 +486,9 @@ fn pill_field(ui: &mut Ui<Msg>, at: Rect, data: &BarData, state: PillView) {
             ui.fill(Rect::new(origin + a, top, b - a, line_h), 2.0, t.selection);
         }
         if !ask.text.is_empty() {
-            let w = ui.measure(&ask.text, &style).x + 2.0;
+            let w = ui.measure(&ask.text, &style).x.max(at.w) + 2.0;
             let clip = if ask.focused { Rect::new(origin, at.y, w, at.h) } else { at };
-            let opts = if ask.focused { TextOpts::default() } else { ellipsis };
+            let opts = if ask.focused { TextOpts { ellipsis: false, ..TextOpts::default() } } else { ellipsis };
             ui.draw_text(&ask.text, clip, &style, t.text, opts);
         } else {
             // Beside a focused field the volume is only a line.
@@ -555,27 +567,39 @@ fn bar_menu(ui: &mut Ui<Msg>, data: &BarData, of: MenuOf, update: bool, r: Rect)
                     t.text,
                     TextOpts { align: TextAlign::Start, ellipsis: true },
                 );
-                let prefix = match item.action {
-                    bar_menu::BarMenuAction::Widgets => Some("bar:"),
-                    bar_menu::BarMenuAction::Settings => Some("settings:"),
+                let dot_tone = match item.action {
+                    bar_menu::BarMenuAction::Widgets => {
+                        match (marks::prefix_tone("bar:"), marks::prefix_tone("gallery:")) {
+                            (Some(marks::Tone::New), _) | (_, Some(marks::Tone::New)) => Some(marks::Tone::New),
+                            (Some(t), _) | (_, Some(t)) => Some(t),
+                            (None, None) => None,
+                        }
+                    }
+                    bar_menu::BarMenuAction::Settings => {
+                        marks::prefix_tone("settings:").or_else(|| update.then_some(marks::Tone::Updated))
+                    }
+                    bar_menu::BarMenuAction::Update if update => Some(marks::Tone::Updated),
                     _ => None,
                 };
-                if prefix.is_some_and(|p| !marks::unseen(p).is_empty()) {
-                    marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::New);
-                } else if update
-                    && matches!(item.action, bar_menu::BarMenuAction::Settings | bar_menu::BarMenuAction::Update)
-                {
-                    marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::Updated);
+                if let Some(tone) = dot_tone {
+                    marks::dot(ui, row.right() - 14.0, row.center().y, tone);
                 }
             });
         }
     });
 }
 
-pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
+fn panel_chrome(ui: &mut Ui<Msg>, kind: PanelKind) -> Rect {
     let r = ui.remaining();
     let t = ui.theme();
-    ui.block(r, tr(if matches!(kind, PanelKind::BarMenu { .. }) { "Bar menu" } else { "Panel" }));
+    ui.block(
+        r,
+        tr(match kind {
+            PanelKind::BarMenu { .. } => "Bar menu",
+            PanelKind::Notifications => "Notifications",
+            _ => "Panel",
+        }),
+    );
     let styled_popup = matches!(kind, PanelKind::BarMenu { .. }) || popups::is_popup(kind);
     let quick = matches!(kind, PanelKind::Quick | PanelKind::Keyboard);
     let radius = if styled_popup {
@@ -587,6 +611,15 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
     };
     ui.fill(r, radius, t.popup_bg);
     ui.stroke(r, radius, 1.0, t.line);
+    r
+}
+
+pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
+    let r = panel_chrome(ui, kind);
+    panel_body(ui, data, kind, r);
+}
+
+fn panel_body(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind, r: Rect) {
     let title = Rect::new(r.x + 16.0, r.y + 12.0, r.w - 32.0, 30.0);
     match kind {
         PanelKind::Calculator | PanelKind::IpCalc | PanelKind::Projects => popups::tools_panel(ui, data, kind, r),
@@ -633,7 +666,6 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
         }
         PanelKind::Network => popups::network_panel(ui, data, r),
         PanelKind::Battery => popups::battery_panel(ui, data, r),
-        PanelKind::Music => popups::music_panel(ui, data, r),
         PanelKind::Player => popups::player_panel(ui, data, r),
         PanelKind::SystemLoad => popups::system_load_panel(ui, data, r),
         PanelKind::Quick => quick_view::panel(ui, data, r),
@@ -642,6 +674,8 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
         PanelKind::BarMenu(of, update) => bar_menu(ui, data, of, update, r),
         // Drawn by `panel_mut`, which can scroll it.
         PanelKind::Update => {}
+        PanelKind::Notifications => {}
+        PanelKind::Downloads => popups::downloads_panel(ui, data, r),
         PanelKind::Card => super::clip::pill::panel(ui, data, r),
         PanelKind::Timer => popups::timer_panel(ui, data, r),
         PanelKind::Password => popups::password_panel(ui, data, r),
@@ -653,30 +687,44 @@ pub fn panel(ui: &mut Ui<Msg>, data: &BarData, kind: PanelKind) {
 }
 
 pub fn panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, kind: PanelKind) -> bool {
-    if kind == PanelKind::Aliases {
-        let r = ui.remaining();
-        let t = ui.theme();
-        ui.block(r, tr("Panel"));
-        ui.fill(r, t.radius_lg, t.popup_bg);
-        ui.stroke(r, t.radius_lg, 1.0, t.line);
-        return actions_view::aliases_panel_mut(ui, &mut data.actions, r);
+    let r = panel_chrome(ui, kind);
+    match kind {
+        PanelKind::Aliases => actions_view::aliases_panel_mut(ui, &mut data.actions, r),
+        PanelKind::Calendar => popups::calendar_panel_mut(ui, data, r),
+        PanelKind::IpCalc => popups::ipcalc_panel_mut(ui, data, r),
+        PanelKind::Update => {
+            popups::update::card(ui, &mut data.update, r, Msg::Update);
+            false
+        }
+        PanelKind::Notifications => {
+            popups::notifications_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Downloads => {
+            popups::downloads_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Calculator => {
+            popups::calculator_mut(ui, data, r);
+            false
+        }
+        PanelKind::Timer => {
+            popups::timer_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Player => {
+            popups::player_panel_mut(ui, data, r);
+            false
+        }
+        PanelKind::Weather => {
+            popups::weather_panel_mut(ui, data, r);
+            false
+        }
+        _ => {
+            panel_body(ui, data, kind, r);
+            false
+        }
     }
-    if kind == PanelKind::IpCalc {
-        let r = ui.remaining();
-        let t = ui.theme();
-        ui.block(r, tr("Panel"));
-        ui.fill(r, popups::RADIUS, t.popup_bg);
-        ui.stroke(r, popups::RADIUS, 1.0, t.line);
-        return popups::ipcalc_panel_mut(ui, data, r);
-    }
-    if kind == PanelKind::Update {
-        panel(ui, data, kind);
-        let r = ui.remaining();
-        popups::update::card(ui, &mut data.update, r, Msg::Update);
-        return false;
-    }
-    panel(ui, data, kind);
-    false
 }
 
 #[cfg(test)]
@@ -698,6 +746,31 @@ mod tests {
             },
         );
         (session.frame().clone(), canvas.ops)
+    }
+    #[test]
+    fn gallery_drag_draws_an_absent_widgets_face_only_over_the_bar_in_both_orientations() {
+        use echo_core::bar_edit::{edit::EditState, release::Release};
+        let mut data = super::super::render::sample_data();
+        data.layout.entries.retain(|e| e.id != "cpu");
+        for vertical in [false, true] {
+            for aim in [Release::OnBar, Release::Cancel, Release::Screen(0)] {
+                data.edit = Some(EditState {
+                    drag: Some(("cpu".into(), 200.0)),
+                    gallery: Some("bars".into()),
+                    grab: (20.0, 40.0),
+                    aim,
+                    ..Default::default()
+                });
+                let mut canvas = RecordingCanvas::new();
+                let mut session = Session::new();
+                let bounds =
+                    if vertical { Rect::new(0.0, 0.0, 64.0, 1000.0) } else { Rect::new(0.0, 0.0, 1000.0, 64.0) };
+                session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], bounds, |ui| {
+                    bar(ui, &data, vertical, 0.0, 0.0);
+                });
+                assert_eq!(canvas.ops.contains(&DrawOp::PushOpacity(0.7)), aim == Release::OnBar);
+            }
+        }
     }
     #[test]
     fn weather_without_data_still_opens_its_popup() {
@@ -961,5 +1034,53 @@ mod tests {
         let hit = f.hits.iter().find(|h| h.action == Some(Msg::Spotlight)).unwrap();
         assert_eq!(hit.name, "Search");
         assert_eq!(hit.tooltip.as_deref(), Some("Search"));
+    }
+    #[test]
+    fn focused_pill_field_keeps_caret_past_trailing_space_without_ellipsis() {
+        let gfx = echo_gfx::Gfx::new().expect("gfx");
+        let mut data = super::super::render::sample_data();
+        let mut paint = |text: &str| {
+            data.ask = FieldView::of(&TextBox::from_text(text), true, false);
+            let mut canvas = super::super::canvas::MeasuredCanvas::new(&gfx);
+            let mut session = Session::new();
+            session.paint(
+                &mut canvas,
+                &Theme::dark(),
+                1.0,
+                &Input::default(),
+                &[],
+                Rect::new(0.0, 0.0, 236.0, 44.0),
+                |ui| {
+                    let r = ui.remaining();
+                    draw_pill(ui, r, &data, false);
+                },
+            );
+            (data.ask_at.get().1, canvas.rec.ops)
+        };
+        let (caret_a, ops) = paint("hello");
+        let (caret_b, _) = paint("hello ");
+        assert!(caret_b > caret_a);
+        assert!(ops
+            .iter()
+            .any(|op| matches!(op, DrawOp::Text { text, opts, .. } if text == "hello" && !opts.ellipsis)));
+    }
+
+    #[test]
+    fn notifications_bell_is_drawn_only_by_its_widget() {
+        let mut data = super::super::render::sample_data();
+        data.notifications.unread = 2;
+        data.layout.entries =
+            vec![echo_core::settings::BarEntry { id: "echo".into(), r#type: "widget".into(), ..Default::default() }];
+        let (without, _) = frame(&data, 1100.0);
+        assert!(!without.hits.iter().any(|h| h.action == Some(Msg::Open(PanelKind::Notifications))));
+
+        data.layout.entries.push(echo_core::settings::BarEntry {
+            id: "notifications".into(),
+            r#type: "widget".into(),
+            ..Default::default()
+        });
+        let (with, _) = frame(&data, 1100.0);
+        let bell = with.hits.iter().find(|h| h.action == Some(Msg::Open(PanelKind::Notifications))).unwrap();
+        assert_eq!(bell.name, "Notifications (2 unread)");
     }
 }

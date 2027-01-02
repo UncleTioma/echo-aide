@@ -1,7 +1,7 @@
 //! Drops onto the pill, the shelf widget and the popup. The memory formats are copied during the
 //! drop, everything slow happens on another thread where the source allows it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Write;
@@ -55,6 +55,15 @@ pub enum Over {
     },
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PinDrop {
+    Enter(Vec<PathBuf>),
+    At { x: i32, y: i32 },
+    Leave,
+    Drop { x: i32, y: i32, files: Vec<PathBuf> },
+}
+
+pub type OnPin = Box<dyn Fn(PinDrop) -> bool>;
 /// Formats copied out of a drag, readable after it ended.
 struct Copy(HashMap<u16, Vec<u8>>);
 
@@ -320,7 +329,89 @@ fn wanted(data: &IDataObject) -> (bool, bool) {
     (known || offers(data, descriptor_id()), false)
 }
 
+fn is_pinnable_file(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("lnk"))
+}
+
+fn pinnable_files(data: &IDataObject) -> Vec<PathBuf> {
+    if offers(data, Format::Own.id()) || !offers(data, Format::Files.id()) {
+        return Vec::new();
+    }
+    let Some(raw) = memory(data, &memory_format(Format::Files.id())) else {
+        return Vec::new();
+    };
+    let paths = parse_dropfiles(&raw).unwrap_or_default();
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let out: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    if out.iter().all(|p| is_pinnable_file(p)) {
+        out
+    } else {
+        Vec::new()
+    }
+}
+
 type OnOver = Box<dyn Fn(Over) -> bool>;
+
+struct PinState {
+    on_pin: Option<OnPin>,
+    files: RefCell<Vec<PathBuf>>,
+    here: Cell<bool>,
+}
+
+impl PinState {
+    fn has_files(&self) -> bool {
+        !self.files.borrow().is_empty()
+    }
+
+    fn enter(&self, files: Vec<PathBuf>) {
+        if !files.is_empty() {
+            if let Some(on_pin) = &self.on_pin {
+                on_pin(PinDrop::Enter(files.clone()));
+            }
+        }
+        *self.files.borrow_mut() = files;
+    }
+
+    fn over(&self, x: i32, y: i32) -> bool {
+        let pin = self.has_files() && self.on_pin.as_ref().is_some_and(|f| f(PinDrop::At { x, y }));
+        self.here.set(pin);
+        pin
+    }
+
+    fn leave(&self) {
+        let had_pins = self.has_files();
+        self.files.borrow_mut().clear();
+        self.here.set(false);
+        if had_pins {
+            if let Some(on_pin) = &self.on_pin {
+                on_pin(PinDrop::Leave);
+            }
+        }
+    }
+
+    fn finish_drop(&self, takes: bool, x: i32, y: i32) -> bool {
+        let files = std::mem::take(&mut *self.files.borrow_mut());
+        let here = self.here.replace(false);
+        if takes && here {
+            if let Some(on_pin) = &self.on_pin {
+                on_pin(PinDrop::Drop { x, y, files });
+            }
+            return true;
+        }
+        if !files.is_empty() {
+            if let Some(on_pin) = &self.on_pin {
+                on_pin(PinDrop::Leave);
+            }
+        }
+        false
+    }
+}
 
 #[implement(IDropTarget)]
 struct Target {
@@ -328,11 +419,20 @@ struct Target {
     dropped: Dropped,
     wanted: Cell<bool>,
     own: Cell<bool>,
+    pins: PinState,
 }
 
 impl Target_Impl {
     fn over(&self, point: &POINTL, effect: *mut DROPEFFECT) {
-        let here = self.wanted.get() && (self.on)(Over::At { x: point.x, y: point.y });
+        let pin = self.pins.over(point.x, point.y);
+        let here = if pin {
+            if self.wanted.get() {
+                (self.on)(Over::Leave);
+            }
+            true
+        } else {
+            self.wanted.get() && (self.on)(Over::At { x: point.x, y: point.y })
+        };
         if effect.is_null() {
             return;
         }
@@ -356,8 +456,14 @@ impl IDropTarget_Impl for Target_Impl {
         effect: *mut DROPEFFECT,
     ) -> Result<()> {
         let (wanted, own) = data.as_ref().map_or((false, false), wanted);
+        let pins = if self.pins.on_pin.is_some() && !own {
+            data.as_ref().map(pinnable_files).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         self.wanted.set(wanted);
         self.own.set(own);
+        self.pins.enter(pins);
         self.over(point, effect);
         Ok(())
     }
@@ -368,6 +474,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
 
     fn DragLeave(&self) -> Result<()> {
+        self.pins.leave();
         if self.wanted.replace(false) {
             (self.on)(Over::Leave);
         }
@@ -386,7 +493,7 @@ impl IDropTarget_Impl for Target_Impl {
         let takes = !effect.is_null() && unsafe { *effect } != DROPEFFECT_NONE;
         self.wanted.set(false);
         (self.on)(Over::Leave);
-        if takes {
+        if !self.pins.finish_drop(takes, point.x, point.y) && takes {
             if let Some(data) = data.as_ref().filter(|_| !self.own.get()) {
                 take(data, &self.dropped);
             }
@@ -401,10 +508,26 @@ pub struct ShelfTarget(HWND);
 
 /// Lets `hwnd` of this (STA) thread take drops for the shelf.
 pub fn register(hwnd: HWND, dropped: Dropped, on: OnOver) -> Result<ShelfTarget> {
+    register_target(hwnd, dropped, on, None)
+}
+
+/// Lets `hwnd` of this (STA) thread take shelf drops and `.exe`/`.lnk` app-pin drops.
+pub fn register_bar(hwnd: HWND, dropped: Dropped, on: OnOver, on_pin: OnPin) -> Result<ShelfTarget> {
+    register_target(hwnd, dropped, on, Some(on_pin))
+}
+
+fn register_target(hwnd: HWND, dropped: Dropped, on: OnOver, on_pin: Option<OnPin>) -> Result<ShelfTarget> {
     // SAFETY: OLE on the UI thread (idempotent for an STA) and our own window.
     unsafe {
         OleInitialize(None)?;
-        let target: IDropTarget = Target { on, dropped, wanted: Default::default(), own: Default::default() }.into();
+        let target: IDropTarget = Target {
+            on,
+            dropped,
+            wanted: Default::default(),
+            own: Default::default(),
+            pins: PinState { on_pin, files: Default::default(), here: Default::default() },
+        }
+        .into();
         RegisterDragDrop(hwnd, &target)?;
     }
     Ok(ShelfTarget(hwnd))
@@ -515,5 +638,82 @@ mod tests {
         let one = |n: &str| vec![(n.to_string(), false)];
         assert!(only_a_shortcut(&one("Echo.URL"), true));
         assert!(!only_a_shortcut(&one("Echo.url"), false) && !only_a_shortcut(&one("photo.png"), true));
+    }
+
+    #[test]
+    fn pinnable_files_accepts_only_exe_and_lnk_files() {
+        crate::windows::ensure_com();
+        let root = temp("pinnable");
+        fs::create_dir_all(&root).unwrap();
+        let exe = root.join("app.exe");
+        let lnk = root.join("app.lnk");
+        let txt = root.join("note.txt");
+        let dir = root.join("dir.exe");
+        fs::write(&exe, b"").unwrap();
+        fs::write(&lnk, b"").unwrap();
+        fs::write(&txt, b"").unwrap();
+        fs::create_dir_all(&dir).unwrap();
+
+        let dropfiles = |paths: &[&Path]| {
+            let mut raw = vec![0u8; 20];
+            raw[0..4].copy_from_slice(&20u32.to_le_bytes());
+            raw[16..20].copy_from_slice(&1u32.to_le_bytes());
+            for p in paths {
+                for u in p.to_string_lossy().encode_utf16().chain([0]) {
+                    raw.extend_from_slice(&u.to_le_bytes());
+                }
+            }
+            raw.extend_from_slice(&0u16.to_le_bytes());
+            data_object(&[(Format::Files.id(), raw)]).unwrap()
+        };
+
+        assert_eq!(pinnable_files(&dropfiles(&[&exe, &lnk])), vec![exe.clone(), lnk.clone()]);
+        assert!(pinnable_files(&dropfiles(&[&txt])).is_empty());
+        assert!(pinnable_files(&dropfiles(&[&exe, &txt])).is_empty());
+        assert!(pinnable_files(&dropfiles(&[&dir])).is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn pin_drop_lifecycle_reports_enter_at_leave_and_drop() {
+        use std::rc::Rc;
+        let events: Rc<RefCell<Vec<PinDrop>>> = Default::default();
+        let log = events.clone();
+        let accept = Rc::new(Cell::new(true));
+        let allow = accept.clone();
+        let state = PinState {
+            on_pin: Some(Box::new(move |ev| {
+                log.borrow_mut().push(ev);
+                allow.get()
+            })),
+            files: Default::default(),
+            here: Default::default(),
+        };
+        let files = vec![PathBuf::from(r"C:\app.exe")];
+        state.enter(files.clone());
+        assert!(state.over(120, 1000));
+        state.leave();
+        state.enter(files.clone());
+        assert!(state.over(120, 1000));
+        assert!(state.finish_drop(true, 120, 1000));
+        state.enter(files.clone());
+        accept.set(false);
+        assert!(!state.over(120, 1000));
+        assert!(!state.finish_drop(false, 120, 1000));
+
+        assert_eq!(
+            &*events.borrow(),
+            &[
+                PinDrop::Enter(files.clone()),
+                PinDrop::At { x: 120, y: 1000 },
+                PinDrop::Leave,
+                PinDrop::Enter(files.clone()),
+                PinDrop::At { x: 120, y: 1000 },
+                PinDrop::Drop { x: 120, y: 1000, files: files.clone() },
+                PinDrop::Enter(files),
+                PinDrop::At { x: 120, y: 1000 },
+                PinDrop::Leave,
+            ]
+        );
     }
 }

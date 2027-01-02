@@ -337,6 +337,7 @@ fn requires_confirm_never_executes_directly_on_any_surface() {
     let aliases = AliasStore::in_data_dir(&dir);
 
     let exec_gated = slash::Action::Whitelisted(Validated {
+        origin: echo_core::commands::ActionOrigin::User,
         name: "danger".into(),
         action: ConfigAction::Exec {
             plan: ExecPlan {
@@ -360,6 +361,7 @@ fn requires_confirm_never_executes_directly_on_any_surface() {
     }
 
     let widget_gated = slash::Action::Whitelisted(Validated {
+        origin: echo_core::commands::ActionOrigin::User,
         name: "rdp".into(),
         action: ConfigAction::Widget { args: [("host".into(), "10.0.0.5".into())].into_iter().collect() },
         preview: "rdp 10.0.0.5".into(),
@@ -368,7 +370,7 @@ fn requires_confirm_never_executes_directly_on_any_surface() {
     for surface in [Surface::Chat, Surface::Pill, Surface::Spotlight] {
         let res =
             slash_exec::execute_action(widget_gated.clone(), "/rdp 10.0.0.5", surface, &dir, &catalog, &aliases, false);
-        assert!(matches!(res, ActionExec::Failed(_)), "gated widget must not run on {surface:?}");
+        assert!(matches!(res, ActionExec::Widget { effect: None, .. }), "gated widget must wait on {surface:?}");
     }
 
     // What the router validated stays gated: nothing turns it into another command.
@@ -585,5 +587,31 @@ fn catalog_commands_run_on_chat_pill_spotlight_and_voice_without_stub_errors() {
         }
     }
 
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn model_action_policy_survives_every_surface() {
+    use echo_core::commands::{ActionOrigin, CommandsConfig};
+    let dir = temp_dir("model-confirmation");
+    let aliases = AliasStore::in_data_dir(&dir);
+    let config = CommandsConfig::builtin();
+    for (name, key, value) in
+        [("browser", "url", "example.com"), ("rdp", "host", "desktop.example.com"), ("ping", "target", "example.com")]
+    {
+        let args = [(key.into(), value.into())].into_iter().collect();
+        let valid = config.validate_from(name, &args, ActionOrigin::Model).unwrap();
+        let result = ActionResult { validated: Some(valid), ..Default::default() };
+        let action = slash_exec::action_from_result(&result, &RunContext::default()).unwrap().unwrap();
+        assert!(matches!(&action, slash::Action::Whitelisted(v) if v.origin == ActionOrigin::Model));
+        for surface in [Surface::Chat, Surface::Pill, Surface::Spotlight] {
+            let result = slash_exec::execute_action(action.clone(), "", surface, &dir, &[], &aliases, false);
+            let ActionExec::Widget { mut widget, effect, .. } = result else { panic!("confirmation card required") };
+            assert_eq!(effect, None);
+            let card = widget.card(0);
+            let (_, cmd) = card.buttons.first().unwrap();
+            assert!(widget.press(cmd, 0).is_some());
+        }
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

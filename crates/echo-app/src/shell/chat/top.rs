@@ -29,6 +29,10 @@ const STEP: f32 = 38.0;
 const QUICK_BUTTON: usize = 4;
 
 fn button_rect(bar: Rect, i: usize) -> Rect {
+    if bar.w < 436.0 {
+        let step = ((bar.w - 24.0) / BUTTONS as f32).min(STEP);
+        return Rect::new(bar.x + 12.0 + i as f32 * step, bar.bottom() - 44.0, step.min(32.0), 32.0);
+    }
     let x = bar.right() - 16.0 - 32.0 - (BUTTONS - 1 - i) as f32 * STEP;
     Rect::new(x, bar.bottom() - 44.0, 32.0, 32.0)
 }
@@ -113,7 +117,7 @@ pub(super) fn attachment_bar_layout(
 
 impl ChatView {
     pub(super) fn paint_bar(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>, areas: &Areas) -> EditorResponse {
-        let p = Palette::of(ui.theme());
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(ui.theme()) };
         let bar = areas.bar;
         // The ring of the focused field, then the field.
         let ring = Rect::new(bar.x - 2.0, bar.y - 2.0, bar.w + 4.0, bar.h + 4.0);
@@ -218,7 +222,7 @@ impl ChatView {
             }
         }
 
-        let middle = bar.bottom() - 28.0;
+        let middle = if bar.w < 436.0 { areas.editor.center().y } else { bar.bottom() - 28.0 };
         style::glyph(ui, '\u{E721}', Point::new(bar.x + 26.0, middle), 20.0, p.ink4);
         let asking = self.recordings_page.as_ref().is_some_and(|p| p.ask_target().is_some());
         let placeholder = tr(if asking {
@@ -293,8 +297,12 @@ impl ChatView {
                 continue;
             }
             style::icon(ui, key, rect, glyph, 16.0, name, action);
-            if key == "settings" && crate::shell::updater::has_offer() {
-                marks::dot(ui, rect.right() - 9.0, rect.y + 9.0, marks::Tone::Updated);
+            if key == "settings" {
+                let dot = marks::prefix_tone("settings:")
+                    .or_else(|| crate::shell::updater::has_offer().then_some(marks::Tone::Updated));
+                if let Some(tone) = dot {
+                    marks::dot(ui, rect.right() - 9.0, rect.y + 9.0, tone);
+                }
             }
         }
         response
@@ -369,7 +377,10 @@ impl ChatView {
 
     /// The edge tabs that open the companion panel on their side.
     pub(super) fn paint_arrows(&self, ui: &mut Ui<'_, Msg>, bounds: Rect) {
-        let p = Palette::of(ui.theme());
+        if self.hub.visible && self.side.is_none() {
+            return;
+        }
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(ui.theme()) };
         for (left, key, name) in
             [(true, "side-left", tr("Widgets (left)")), (false, "side-right", tr("Widgets (right)"))]
         {

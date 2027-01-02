@@ -388,7 +388,7 @@ pub fn measure_text(
     unsafe { e.layout.GetMetrics(&mut m)? };
     // DirectWrite still counts the lines the limit cut off.
     let lines = if style.max_lines > 0 { m.lineCount.min(style.max_lines) } else { m.lineCount };
-    Ok(TextMetrics { width: m.width, height: m.height, lines })
+    Ok(TextMetrics { width: m.widthIncludingTrailingWhitespace, height: m.height, lines })
 }
 
 #[cfg(test)]
@@ -400,5 +400,20 @@ mod tests {
         assert_eq!(family_chain("Segoe UI Variable"), ["Segoe UI Variable", "Segoe UI"]);
         assert_eq!(family_chain("Segoe Fluent Icons"), ["Segoe Fluent Icons", "Segoe MDL2 Assets"]);
         assert_eq!(family_chain("Consolas"), ["Consolas", "Segoe UI"]);
+    }
+
+    #[test]
+    fn trailing_whitespace_is_measured() {
+        let gfx = crate::Gfx::new().expect("gfx");
+        let style = TextStyle::new(14.0).weight(400);
+        let plain = gfx.measure_text("hello", &style).unwrap();
+        let spaced = gfx.measure_text("hello ", &style).unwrap();
+        assert!(spaced.width > plain.width);
+        let spaces = gfx.measure_text("   ", &style).unwrap();
+        assert!(spaces.width > 0.0);
+        for align in [Align::Center, Align::Right] {
+            let aligned = gfx.measure_text("hello ", &style.clone().align(align)).unwrap();
+            assert!((aligned.width - spaced.width).abs() < 0.01);
+        }
     }
 }

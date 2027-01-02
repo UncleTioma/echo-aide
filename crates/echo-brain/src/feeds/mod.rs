@@ -1,6 +1,7 @@
 //! Caller-scheduled widget feeds. Times are Unix seconds supplied by the caller.
 pub mod cache;
 pub mod currency;
+pub mod ical;
 pub mod input;
 pub mod news;
 pub mod rates;

@@ -221,3 +221,254 @@ fn a_chat_opened_without_the_focus_does_not_hide() {
     rig.chat.follow_focus(true);
     assert!(rig.chat.visible && rig.chat.blur.wait(rig.chat.started.elapsed()).is_none());
 }
+
+#[test]
+fn hub_drag_saves_only_on_release_and_escape_keeps_the_window_open() {
+    let mut rig = rig("hub-drag");
+    rig.chat.visible = true;
+    draw(&mut rig);
+    let original = rig.chat.view.hub.cards.clone();
+    let tile = |rig: &Rig, name: &str| rig.chat.view.hub.hits.values().find(|(id, _)| id == name).unwrap().1;
+    let send = |rig: &mut Rig, at: Point, down: bool, up: bool| {
+        let at = Point::new(at.x * rig.chat.scale, at.y * rig.chat.scale);
+        let input = if down {
+            Input::at(at).press(Button::Left)
+        } else if up {
+            Input::at(at).release(Button::Left)
+        } else {
+            Input::at(at).hold(Button::Left)
+        };
+        let theme = crate::shell::services::theme_of(&Settings::default());
+        rig.chat.input(&rig.gfx, &theme, input);
+    };
+    let r = tile(&rig, "today");
+    let start = Point::new(r.x + 130.0, r.y + 45.0);
+    let end = Point::new(tile(&rig, "forecast").right() - 20.0, start.y);
+    send(&mut rig, start, true, false);
+    send(&mut rig, end, false, false);
+    assert_eq!(rig.chat.conversation.settings.hub_cards_8a, original);
+    assert_eq!(rig.chat.view.hub.cards, original);
+    assert!(rig.chat.view.hub.drag.is_some());
+    key(&mut rig, Key::Escape);
+    assert!(rig.chat.visible && rig.chat.view.hub.drag.is_none());
+    assert_eq!(rig.chat.view.hub.cards, original);
+    send(&mut rig, end, false, true);
+    send(&mut rig, start, true, false);
+    send(&mut rig, end, false, false);
+    send(&mut rig, end, false, true);
+    assert_eq!(rig.chat.conversation.settings.hub_cards_8a[1].id, "today");
+    assert!(rig.chat.view.hub.drag.is_none() && !rig.chat.view.hub.edge_tick);
+    let json = std::fs::read_to_string(rig.dir.join("settings.json")).unwrap();
+    let saved = echo_core::settings::parse(&json).0;
+    assert_eq!(saved.hub_cards_8a, rig.chat.view.hub.cards);
+    assert!(rig.chat.hub_layers.is_some(), "real presentation uses the card sheets");
+    assert_ne!(rig.chat.next_wake(), Some(FRAME), "DWM springs require no UI frame timer");
+}
+
+#[test]
+fn hub_music_messages_leave_the_hub_open_and_hidden_windows_release_layers() {
+    use echo_core::bar_actions::MediaCommand;
+    let mut rig = rig("hub-music");
+    rig.chat.visible = true;
+    rig.chat.view.hub.cards = vec![echo_core::hub::Card { id: "music".into(), size: echo_core::hub::Size::Small }];
+    let mut data = crate::shell::view::BarData::default();
+    crate::shell::actions_view::sample(&mut data);
+    rig.chat.hub_snapshot(&data);
+    draw(&mut rig);
+    assert!(rig.chat.hub_layers.is_some());
+    for command in [MediaCommand::Previous, MediaCommand::PlayPause, MediaCommand::Next] {
+        rig.chat.act(Msg::HubMedia(command));
+        assert_eq!(rig.chat.take_hub_media(), Some(command));
+        assert_eq!(rig.chat.take_hub_media(), None);
+        assert_eq!(rig.chat.take_hub_open(), None);
+        assert!(rig.chat.hub_visible());
+    }
+    data.actions.music.as_mut().unwrap().playing = false;
+    rig.chat.dirty = false;
+    rig.chat.hub_snapshot(&data);
+    assert!(rig.chat.dirty, "playback notifications repaint the icon even when metadata is unchanged");
+    draw(&mut rig);
+    assert!(!rig.chat.view.hub.layers[0].spinning);
+    data.actions.music.as_mut().unwrap().playing = true;
+    rig.chat.hub_snapshot(&data);
+    draw(&mut rig);
+    rig.chat.open_widget("timer");
+    draw(&mut rig);
+    assert!(!rig.chat.hub_visible() && rig.chat.hub_layers.is_none());
+    rig.chat.act(Msg::NewChat);
+    draw(&mut rig);
+    assert!(rig.chat.hub_layers.is_some());
+    rig.chat.hide();
+    assert!(rig.chat.hub_layers.is_none());
+    assert_eq!(rig.chat.next_wake(), None);
+}
+
+#[test]
+fn hub_player_first_click_saves_choice_and_missing_app_reopens_chooser() {
+    let mut rig = rig("hub-player");
+    rig.chat.visible = true;
+    rig.chat.view.hub.cards = vec![echo_core::hub::Card { id: "music".into(), size: echo_core::hub::Size::Small }];
+    draw(&mut rig);
+
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Unset);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), None);
+
+    rig.chat.act(Msg::HubPlayerOther);
+    assert!(rig.chat.view.hub.player_picker.other);
+    key(&mut rig, Key::Escape);
+    assert!(rig.chat.view.hub.player_picker.open && !rig.chat.view.hub.player_picker.other && rig.chat.visible);
+    key(&mut rig, Key::Escape);
+    assert!(!rig.chat.view.hub.player_picker.open && rig.chat.visible);
+
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(rig.chat.view.hub.player_picker.open);
+    rig.chat.act(Msg::HubPlayerNothing);
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Nothing);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), None);
+
+    // While something plays, clicking the card delegates to the shared launch/focus decision
+    // even when Unset or Nothing (without opening the chooser).
+    let mut playing_data = crate::shell::view::BarData::default();
+    crate::shell::actions_view::sample(&mut playing_data);
+    rig.chat.hub_snapshot(&playing_data);
+    rig.chat.act(Msg::HubOpen("music"));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.take_hub_open(), Some("music-launch"));
+    rig.chat.hub_snapshot(&crate::shell::view::BarData::default());
+
+    rig.chat.act(Msg::HubChoosePlayer);
+    assert!(rig.chat.view.hub.player_picker.open);
+    let missing = echo_core::music_player::Player {
+        name: "GonePlayer".into(),
+        target: r"Z:\echo-missing\GonePlayer.lnk".into(),
+        ..Default::default()
+    };
+    rig.chat.view.hub.player_picker.found = Some(vec![missing.clone()]);
+    rig.chat.act(Msg::HubPlayerPick(0));
+    assert!(!rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::App(missing.clone()));
+
+    rig.chat.act(Msg::HubOpen("music"));
+    assert_eq!(rig.chat.take_hub_open(), Some("music-launch"));
+    rig.chat.launch_hub_player();
+    for _ in 0..200 {
+        rig.chat.sync_hub_player();
+        if rig.chat.view.hub.player_picker.open {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    draw(&mut rig);
+    assert!(rig.chat.view.hub.player_picker.open);
+    assert_eq!(rig.chat.view.hub.player, echo_core::hub::PlayerChoice::Unset);
+    assert!(rig.chat.view.hub.player_picker.note.contains("GonePlayer"));
+}
+
+#[test]
+fn chat_set_settings_with_another_language_refreshes_hub_widgets() {
+    use echo_brain::feeds::shared::{Policy, SharedFeeds};
+    use echo_brain::http::CancelToken;
+    use echo_core::{
+        hub::SkyData,
+        i18n::{tr_for, Language},
+        widgets::{Load, NewsArticle, NewsData, Rates, Weather, Widget},
+    };
+    use std::sync::Arc;
+
+    let mut rig = rig("lang-hub-refresh");
+    rig.chat.widgets.live.insert(
+        "hub:weather".into(),
+        Widget::Weather {
+            city: Some("Kyiv".into()),
+            state: Load::Ready(Weather {
+                sky: SkyData { code: Some(0), ..SkyData::default() },
+                hourly: Vec::new(),
+                city: "Kyiv".into(),
+                temp: 5.0,
+                min: 1.0,
+                max: 7.0,
+                condition: "Clear sky".into(),
+                wind: 3.0,
+                humidity: 70,
+            }),
+        },
+    );
+    rig.chat.widgets.live.insert(
+        "hub:rates".into(),
+        Widget::Currency {
+            crypto: false,
+            query: (1.0, "USD".into(), "UAH".into()),
+            state: Load::Ready(Rates {
+                headline: String::new(),
+                note: "Unavailable".into(),
+                date: String::new(),
+                amount: 1.0,
+                from: "USD".into(),
+                to: "UAH".into(),
+                rows: vec![("USD".into(), "Unavailable".into())],
+                items: Vec::new(),
+            }),
+        },
+    );
+    rig.chat.widgets.live.insert(
+        "hub:news".into(),
+        Widget::News {
+            topic: "it".into(),
+            state: Load::Ready(NewsData {
+                topic: "it".into(),
+                stale: false,
+                articles: vec![NewsArticle {
+                    title: "English headline".into(),
+                    link: "https://example.invalid/en".into(),
+                    source: "Fixture".into(),
+                    pub_date: String::new(),
+                    description: String::new(),
+                }],
+            }),
+        },
+    );
+    let feeds = SharedFeeds::new(&rig.dir, Arc::new(|| 100));
+    feeds
+        .get("news-uk-it", Policy { ttl: 600, keep: 3600 }, &[], false, &CancelToken::new(), |_| {
+            Ok(serde_json::json!([{
+                "title": "Ukrainian headline",
+                "link": "https://example.invalid/uk",
+                "source": "Fixture",
+                "pub_date": "",
+                "description": "",
+                "id": "uk-1",
+                "image_url": "",
+                "category": "it"
+            }]))
+        })
+        .unwrap();
+    rig.chat.view.hub.due = Some(Instant::now() + Duration::from_secs(60));
+
+    rig.chat.set_settings(&Settings { language: "uk".into(), ..Settings::default() });
+
+    assert!(rig.chat.view.hub.due.is_none());
+    match rig.chat.widgets.live.get("hub:weather") {
+        Some(Widget::Weather { state: Load::Ready(w), .. }) => {
+            assert_eq!(w.city, "Kyiv");
+            assert_eq!(w.condition, echo_brain::feeds::weather::condition(0, "uk"));
+        }
+        other => panic!("expected kept weather widget, got {other:?}"),
+    }
+    match rig.chat.widgets.live.get("hub:rates") {
+        Some(Widget::Currency { state: Load::Ready(r), .. }) => {
+            assert_eq!(r.note, tr_for(Language::Uk, "Unavailable"));
+        }
+        other => panic!("expected refreshed rates widget, got {other:?}"),
+    }
+    match rig.chat.widgets.live.get("hub:news") {
+        Some(Widget::News { state: Load::Ready(n), .. }) => {
+            assert_eq!(n.articles[0].title, "Ukrainian headline");
+        }
+        other => panic!("expected refreshed news widget, got {other:?}"),
+    }
+}

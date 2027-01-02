@@ -81,7 +81,7 @@ fn measure(theme: &Theme, scale: f32, data: &BarData) -> Result<()> {
         let recorded = start.elapsed();
         paint_surface(&gfx, &mut surface, data, ops)?;
         let painted = start.elapsed();
-        layers.sync(&gfx, &host, &surface, &islands, &icons, &data.images, (motion, scale, false))?;
+        layers.sync(&gfx, &host, &surface, &islands, &icons, None, &data.images, (motion, scale, false))?;
         let synced = start.elapsed();
         icon_count = icons.len();
         if i > 0 {
@@ -133,10 +133,10 @@ fn measure(theme: &Theme, scale: f32, data: &BarData) -> Result<()> {
         let start = Instant::now();
         // A first build, then one as after a slide or a scroll: icons already painted.
         let mut fresh = BarLayers::new(&gfx)?;
-        fresh.sync(&gfx, &host, &surface, &islands, &icons, &data.images, (motion, scale, false))?;
+        fresh.sync(&gfx, &host, &surface, &islands, &icons, None, &data.images, (motion, scale, false))?;
         let first = start.elapsed();
         let start = Instant::now();
-        fresh.sync(&gfx, &host, &surface, &islands[1..], &icons, &data.images, (motion, scale, false))?;
+        fresh.sync(&gfx, &host, &surface, &islands[1..], &icons, None, &data.images, (motion, scale, false))?;
         println!(
             "screen {page}: {} icon layers, first build {:.2} ms, rebuild {:.2} ms",
             icons.len(),

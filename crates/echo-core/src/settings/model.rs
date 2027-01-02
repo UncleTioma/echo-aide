@@ -72,6 +72,11 @@ model!(Settings {
     update_server_url: String = String::new(),
     file_search_engine: String = "go".into(),
     enabled_home_widgets: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
+    hub_name: String = String::new(),
+    map_location: Option<crate::widgets::map::MapLocation> = None,
+    hub_rates: crate::hub::RatesChoice = crate::hub::RatesChoice::default(),
+    hub_player: crate::hub::PlayerChoice = crate::hub::PlayerChoice::default(),
+    hub_cards_8a: Vec<crate::hub::Card> = crate::hub::defaults(),
     home_widgets_order: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
     enabled_companion_tabs: Vec<String> = strings(&["filesearch", "timer", "weather", "news", "currency", "map", "hardware", "calculator", "projects", "ipcalc", "password", "sudoku"]),
     widgets_left: Vec<String> = strings(&["calculator", "map", "sudoku"]),
@@ -100,6 +105,8 @@ model!(Settings {
     clipboard_pill: String = "all".into(),
     clipboard_hotkey: String = "Win+V".into(),
     shelf_remove_after_drag: bool = false,
+    /// One-time migration: the notifications widget was inserted into a saved bar layout.
+    notifications_widget_added: bool = false,
 }, Settings::validate);
 
 impl Settings {
@@ -108,6 +115,20 @@ impl Settings {
     }
 
     pub(super) fn validate(&mut self, warnings: &mut Vec<Warning>) {
+        crate::hub::normalize(&mut self.hub_cards_8a);
+        self.hub_rates.normalize();
+        self.hub_player.normalize();
+        if let Some(migrated) = crate::music_player::take_bar_player(&mut self.bar_layout) {
+            self.hub_player = migrated;
+            self.hub_player.normalize();
+        }
+        if self
+            .map_location
+            .as_ref()
+            .is_some_and(|p| !p.lat.is_finite() || !p.lon.is_finite() || p.lat.abs() > 90.0 || p.lon.abs() > 180.0)
+        {
+            self.map_location = None;
+        }
         let defaults = Self::default();
         macro_rules! check {
             ($field:ident, $valid:expr) => {

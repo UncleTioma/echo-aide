@@ -147,7 +147,9 @@ fn ticker(ui: &mut Ui<Msg>, data: &BarData, r: Rect, compact: bool) {
     let gap = bar_faces::TICKER_GAP;
     let mut x = r.x + ((r.w - widths.iter().sum::<f32>() - 2.0 * gap) / 2.0).max(0.0);
     for ((s, style, color), w) in parts.into_iter().zip(widths) {
-        let at = Rect::new(x, r.y, w + 1.0, r.h);
+        // Keep the smaller change text on the coin/price baseline instead of centring it higher.
+        let dy = bar_faces::baseline_shift(bar_faces::TICKER_SIZE, style.size);
+        let at = Rect::new(x, r.y + dy, w + 1.0, r.h);
         ui.draw_text(s, at, &style, color, TextOpts { align: TextAlign::Start, ellipsis: false });
         x += w + gap;
     }
@@ -183,6 +185,62 @@ pub(super) fn weather(ui: &mut Ui<Msg>, line: &str, place: &str, r: Rect) {
     }
 }
 
+fn forecast_face(ui: &mut Ui<Msg>, data: &BarData, variant: &str, r: Rect, compact: bool) {
+    use super::popups::weather::{emoji, forecast_cells, WeatherMsg};
+    use echo_core::weather::{self, Forecast};
+    let forecast = Forecast::variant(variant);
+    let cells = data.weather_card.now.as_ref().map_or_else(Vec::new, |n| forecast_cells(n, forecast));
+    let summary =
+        cells.iter().map(|c| format!("{} {} {}", c.label, c.condition, c.degrees)).collect::<Vec<_>>().join(", ");
+    let city = data.weather_card.now.as_ref().map_or("", |n| n.city.as_str());
+    let stale = if data.weather_card.now.as_ref().is_some_and(|n| n.stale) { tr("Last saved data") } else { "" };
+    let name = format!(
+        "{}: {city}, {} {stale}",
+        forecast.label(),
+        if summary.is_empty() { tr("No weather data") } else { &summary }
+    );
+    button(ui, "weather", r, &name, Msg::Weather(WeatherMsg::Forecast(forecast)));
+    let t = ui.theme();
+    let columns = weather::columns(r.w, r.h, compact, forecast == Forecast::Week);
+    if columns == 0 || cells.is_empty() {
+        let small = data.weather_card.now.as_ref().map_or_else(
+            || "—".into(),
+            |n| {
+                let label = format!("{}{}", emoji(n.code, n.is_day), weather::degrees(n.temp));
+                if ui.measure(&label, &TextStyle::new(12.0, 600)).x + 2.0 <= r.w {
+                    label
+                } else {
+                    emoji(n.code, n.is_day).into()
+                }
+            },
+        );
+        ui.draw_text(
+            &small,
+            r,
+            &TextStyle::new(12.0, 600),
+            t.text,
+            TextOpts { align: TextAlign::Center, ellipsis: true },
+        );
+        return;
+    }
+    let columns = columns.min(cells.len());
+    let w = (r.w - 8.0) / columns as f32;
+    for (i, cell) in cells.iter().take(columns).enumerate() {
+        let x = r.x + 4.0 + i as f32 * w;
+        let y = r.y + (r.h - 28.0) / 2.0;
+        let opts = TextOpts { align: TextAlign::Center, ellipsis: true };
+        let ink = if stale.is_empty() { t.text } else { t.text_dim };
+        ui.draw_text(
+            &format!("{} {}", cell.label, cell.picture),
+            Rect::new(x, y, w, 14.0),
+            &TextStyle::new(11.0, 400),
+            ink,
+            opts,
+        );
+        ui.draw_text(&cell.degrees, Rect::new(x, y + 14.0, w, 14.0), &TextStyle::new(12.0, 600), ink, opts);
+    }
+}
+
 fn button(ui: &mut Ui<Msg>, key: &str, r: Rect, name: &str, action: Msg) {
     let t = ui.theme();
     let id = ui.make_id(key);
@@ -197,7 +255,7 @@ pub(super) fn battery_icon(status: &BatteryStatus) -> Icon {
     match status.tier() {
         BatteryTier::Disabled => Icon::Battery(100),
         BatteryTier::NoBattery => Icon::Plug,
-        BatteryTier::Charging => Icon::BatteryCharging,
+        BatteryTier::Charging | BatteryTier::Plugged => Icon::BatteryCharging,
         BatteryTier::Warning => Icon::BatteryWarning,
         BatteryTier::Full | BatteryTier::Medium | BatteryTier::Low => Icon::Battery(status.percent),
     }
@@ -347,6 +405,7 @@ pub fn draw(ui: &mut Ui<Msg>, data: &BarData, id: &str, variant: &str, r: Rect, 
             digital(ui, data, r, compact);
         }
         "battery" => battery_chip(ui, data, variant, r, compact),
+        "weather" if matches!(variant, "day" | "week") => forecast_face(ui, data, variant, r, compact),
         "weather" if variant == "details" && !compact && data.weather.is_some() => {
             let now = data.weather.as_deref().unwrap_or_default();
             let more = data.weather_detail.as_deref().unwrap_or_default();
@@ -376,6 +435,40 @@ pub fn draw(ui: &mut Ui<Msg>, data: &BarData, id: &str, variant: &str, r: Rect, 
 mod tests {
     use echo_core::bar_faces::{self, Crypto, TICKER_CHANGE_SIZE, TICKER_GAP, TICKER_PAD, TICKER_SIZE};
 
+    #[test]
+    fn forecast_faces_keep_their_action_and_name_in_small_placements() {
+        use crate::shell::{
+            popups::weather::{sample_now, WeatherMsg},
+            view::{BarData, Msg},
+        };
+        use echo_core::weather::Forecast;
+        use echo_ui::{Input, RecordingCanvas, Rect, Session, Theme};
+        let mut data = BarData::default();
+        data.weather_card.now = Some(sample_now());
+        for forecast in [Forecast::Day, Forecast::Week] {
+            let variant = if forecast == Forecast::Day { "day" } else { "week" };
+            for (w, h, compact) in
+                [(300.0, 40.0, false), (36.0, 36.0, true), (40.0, 240.0, false), (100.0, 24.0, false)]
+            {
+                let mut canvas = RecordingCanvas::new();
+                let mut session = Session::new();
+                let r = Rect::new(0.0, 0.0, w, h);
+                session.paint(&mut canvas, &Theme::dark(), 1.0, &Input::default(), &[], r, |ui| {
+                    assert!(super::draw(ui, &data, "weather", variant, r, compact));
+                });
+                let hit = session
+                    .frame()
+                    .hits
+                    .iter()
+                    .find(|h| h.action == Some(Msg::Weather(WeatherMsg::Forecast(forecast))))
+                    .unwrap();
+                assert!(hit.name.starts_with(forecast.label()));
+                assert!(hit.name.contains(&data.weather_card.now.as_ref().unwrap().city));
+                assert!(hit.name.contains('°'));
+            }
+        }
+    }
+
     /// The slot is sized before anything is measured: it must hold what DirectWrite draws.
     #[test]
     fn ticker_slot_holds_the_real_text() {
@@ -403,5 +496,19 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn battery_icon_maps_plugged_charging_and_discharging() {
+        use super::super::lucide::Icon;
+        use super::battery_icon;
+        use echo_core::battery::from_power_status;
+
+        assert_eq!(battery_icon(&from_power_status(1, 8, 60, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 0, 80, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 8, 100, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(1, 0, 4, 0, u32::MAX)), Icon::BatteryCharging);
+        assert_eq!(battery_icon(&from_power_status(0, 0, 80, 0, 8100)), Icon::Battery(80));
+        assert_eq!(battery_icon(&from_power_status(0, 4, 12, 0, 1200)), Icon::BatteryWarning);
     }
 }

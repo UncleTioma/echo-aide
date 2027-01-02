@@ -1,10 +1,11 @@
 //! Bar widget popups (timer, password, calendar): state, behaviour and shared drawing.
 
 mod battery;
-mod calendar;
+pub mod calendar;
+pub mod downloads;
 mod ipcalc;
-mod music;
 mod network;
+mod notifications;
 mod password;
 mod player;
 mod projects;
@@ -15,27 +16,27 @@ mod tools;
 pub mod tooltip;
 pub mod update;
 pub mod weather;
-pub use tools::panel as tools_panel;
+pub use tools::{calculator_mut, panel as tools_panel};
 
 use std::time::{Duration, Instant};
 
 pub use battery::battery_panel;
-pub use calendar::{calendar_panel, CalendarState};
+pub use calendar::{calendar_panel, calendar_panel_mut, CalendarMsg, CalendarState};
+pub use downloads::{downloads_panel, downloads_panel_mut};
 use echo_core::{
-    bar_actions::{seek_step, MediaCommand},
     i18n::tr,
     textbox::{char_to_byte, Changed, TextBox},
 };
 use echo_ui::{Color, Cursor, Key, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, ThemeKind, Ui};
 pub use ipcalc::{ipcalc_panel_mut, IpCalcUi};
-pub use music::music_panel;
 pub use network::{network_panel, sample as speed_sample, SpeedCard, SpeedMsg, SpeedNews};
+pub use notifications::{notifications_panel_mut, NotifMsg, NotificationsCard};
 pub use password::{password_panel, slider_msg, PasswordMsg};
-pub use player::{player_panel, PlayerCard, PlayerMsg};
+pub use player::{player_panel, player_panel_mut, PlayerCard, PlayerMsg};
 pub use recorder::{recorder_panel, recorder_panel_size};
 pub use sysload::system_load_panel;
-pub use timer::timer_panel;
-pub use weather::{weather_panel, WeatherMsg};
+pub use timer::{timer_panel, timer_panel_mut};
+pub use weather::{weather_panel, weather_panel_mut, WeatherMsg};
 
 use super::actions_view::ActionMsg;
 use super::lucide::{self, Icon};
@@ -56,12 +57,13 @@ pub fn is_popup(kind: PanelKind) -> bool {
             | PanelKind::Calculator
             | PanelKind::IpCalc
             | PanelKind::Projects
+            | PanelKind::Downloads
             | PanelKind::Recorder
             | PanelKind::Weather
-            | PanelKind::Music
             | PanelKind::Player
             | PanelKind::SystemLoad
             | PanelKind::Network
+            | PanelKind::Notifications
             | PanelKind::Quota(_)
             | PanelKind::Update
     )
@@ -72,16 +74,17 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
     match kind {
         PanelKind::Battery => Some(battery::size(data)),
         PanelKind::Calculator => Some((420, 560)),
-        PanelKind::Music => Some(music::SIZE),
         PanelKind::Player => Some(player::size(data)),
         PanelKind::SystemLoad => Some(sysload::size(data)),
         PanelKind::Network => Some(network::size(&data.speed)),
+        PanelKind::Notifications => Some(notifications::size(data)),
         PanelKind::IpCalc => Some(ipcalc::size(data)),
         PanelKind::Projects => {
             let l = data.tools.card.layout(data.tools.projects.len(), data.tools.projects_error.is_some());
             Some((echo_core::bar_projects::WIDTH as i32, l.height.ceil() as i32))
         }
-        PanelKind::Calendar => Some(calendar::SIZE),
+        PanelKind::Downloads => Some(downloads::size(data)),
+        PanelKind::Calendar => Some(calendar::size(&data.calendar)),
         PanelKind::Timer => Some(timer::size(data)),
         PanelKind::Password => Some(password::size(data)),
         PanelKind::Recorder => Some(recorder::recorder_panel_size(&data.actions)),
@@ -99,17 +102,6 @@ pub fn size(kind: PanelKind, data: &BarData) -> Option<(i32, i32)> {
 fn custom_secs(text: &str) -> Option<u64> {
     let minutes: f64 = text.trim().replace(',', ".").parse().ok()?;
     (minutes > 0.0 && minutes <= 24.0 * 60.0).then(|| (minutes * 60.0).round().max(1.0) as u64)
-}
-
-/// Where an arrow, Home or End takes the track.
-fn seek_key(key: Key, data: &BarData) -> Option<u64> {
-    let m = data.actions.music.as_ref().filter(|m| m.can_seek)?;
-    let at = (m.progress? * m.duration_ms as f32).round() as u64;
-    Some(match key {
-        Key::Home => 0,
-        Key::End => m.duration_ms,
-        _ => seek_step(at, m.duration_ms, key == Key::Right),
-    })
 }
 
 /// Applies one editing key; returns true when the text changed.
@@ -160,15 +152,20 @@ impl Popups {
                 data.tools.ip = Default::default();
                 data.tools.ip_ui = Default::default();
             }
-            PanelKind::Calendar => data.calendar = CalendarState::default(),
+            PanelKind::Calendar => data.calendar.open(data.system.date),
             PanelKind::Timer => data.timer_custom = TextBox::new(),
+            PanelKind::Downloads => data.tools.downloads_scroll.scroll_to(0.0),
             PanelKind::Password => {
                 data.password.reopen();
                 self.copied_until = None;
                 password::regenerate(data);
             }
             PanelKind::Weather => {
-                data.weather_card = weather::Card { now: data.weather_card.now.take(), ..Default::default() };
+                data.weather_card = weather::Card {
+                    now: data.weather_card.now.take(),
+                    forecast: echo_core::weather::Forecast::Now,
+                    ..Default::default()
+                };
             }
             PanelKind::Quota(_) => {
                 let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
@@ -198,6 +195,7 @@ impl Popups {
     /// Escape that stays inside the popup.
     pub fn escape(&mut self, kind: PanelKind, data: &mut BarData) -> bool {
         match kind {
+            PanelKind::Calendar => calendar::escape(&mut data.calendar),
             PanelKind::Weather => weather::escape(&mut data.weather_card),
             PanelKind::IpCalc => ipcalc::escape(data),
             PanelKind::Player => data.actions.player.escape(),
@@ -220,17 +218,39 @@ impl Popups {
                 }
                 None => KeyOutcome::Panel,
             },
+            PanelKind::Calendar
+                if key == Key::Enter
+                    && data.calendar.pane == calendar::Pane::Connect
+                    && !data.calendar.form_input.text().trim().is_empty() =>
+            {
+                KeyOutcome::Send(Msg::Calendar(CalendarMsg::Submit))
+            }
+            PanelKind::Calendar
+                if key == Key::Enter
+                    && data.calendar.pane == calendar::Pane::NewEvent
+                    && data.calendar.new_event.focused.is_some() =>
+            {
+                KeyOutcome::Send(Msg::Calendar(CalendarMsg::SubmitNewEvent))
+            }
             PanelKind::Weather if key == Key::Enter && data.weather_card.edit.is_some() => {
                 KeyOutcome::Send(Msg::Weather(WeatherMsg::Save))
             }
             PanelKind::IpCalc => KeyOutcome::Panel,
             PanelKind::Update => data.update.key(key),
             PanelKind::Player => data.actions.player.key((key, shift, ctrl), paste),
-            PanelKind::Music if matches!(key, Key::Left | Key::Right | Key::Home | Key::End) => seek_key(key, data)
-                .map_or(KeyOutcome::Handled, |at| {
-                    KeyOutcome::Send(Msg::Action(ActionMsg::Media(MediaCommand::Seek(at))))
-                }),
             _ if matches!(key, Key::Tab | Key::Enter) => KeyOutcome::Panel,
+            PanelKind::Calendar if data.calendar.pane == calendar::Pane::Connect => {
+                if !data.calendar.busy && edit_key(&mut data.calendar.form_input, key, shift, ctrl, paste) {
+                    data.calendar.form_error = None;
+                }
+                KeyOutcome::Handled
+            }
+            PanelKind::Calendar
+                if data.calendar.pane == calendar::Pane::NewEvent && data.calendar.new_event.focused.is_some() =>
+            {
+                data.calendar.edit_key_with(|tb| edit_key(tb, key, shift, ctrl, paste));
+                KeyOutcome::Handled
+            }
             PanelKind::Weather if data.weather_card.edit.is_some() => {
                 if let Some(city) = &mut data.weather_card.edit {
                     edit_key(city, key, shift, ctrl, paste);
@@ -256,6 +276,7 @@ impl Popups {
         }
         let text = ch.to_string();
         match kind {
+            PanelKind::Calendar => drop(calendar::typed(&mut data.calendar, &text)),
             PanelKind::Calculator => drop(data.tools.calculator.input.insert(&text)),
             PanelKind::IpCalc => {
                 data.tools.ip.input.insert(&text);
@@ -351,24 +372,31 @@ fn tool_header(ui: &mut Ui<Msg>, r: Rect, icon: Icon, title: &str, close: Msg) -
 }
 
 /// A single-line field drawn with a caret. Its keys and characters arrive through `Popups`.
-fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &TextBox, placeholder: &str, style: TextStyle) {
+fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &mut TextBox, placeholder: &str, style: TextStyle) {
     let t = ui.theme();
     let id = ui.make_id(name);
+    let takes_keys = !ui.is_disabled();
+    let prefix =
+        |ui: &mut Ui<Msg>, value: &str, chars: usize| ui.measure(&value[..char_to_byte(value, chars)], &style).x;
+    let mut shift = (prefix(ui, tb.text(), tb.caret()) - inner.w).max(0.0);
+    if takes_keys {
+        ui.place_caret(id, inner, shift, tb, &style);
+    }
     let mut spec: Spec<Msg> = Spec::focusable(Role::Edit, name);
     spec.cursor = Cursor::IBeam;
+    spec.draggable = true;
     spec.value = Some(tb.text().to_string());
     ui.widget(id, inner, spec);
     let value = tb.text();
-    let prefix = |ui: &mut Ui<Msg>, chars: usize| ui.measure(&value[..char_to_byte(value, chars)], &style).x;
-    let caret_x = prefix(ui, tb.caret());
-    let shift = (caret_x - inner.w).max(0.0);
+    let caret_x = prefix(ui, value, tb.caret());
+    shift = (caret_x - inner.w).max(0.0);
     let line = ui.measure("Ag", &style).y;
     let top = inner.y + (inner.h - line) / 2.0;
     ui.clip(Rect::new(inner.x, inner.y, inner.w + 2.0, inner.h), 0.0, |ui| {
         let origin = inner.x - shift;
         let selected = tb.selection();
-        if !selected.is_empty() {
-            let (a, b) = (prefix(ui, selected.start), prefix(ui, selected.end));
+        if takes_keys && !selected.is_empty() {
+            let (a, b) = (prefix(ui, value, selected.start), prefix(ui, value, selected.end));
             ui.fill(Rect::new(origin + a, top, b - a, line), 2.0, t.selection);
         }
         let opts = TextOpts { align: TextAlign::Start, ellipsis: value.is_empty() };
@@ -377,6 +405,8 @@ fn field(ui: &mut Ui<Msg>, inner: Rect, name: &str, tb: &TextBox, placeholder: &
         } else {
             let width = ui.measure(value, &style).x.max(inner.w);
             ui.draw_text(value, Rect::new(origin, inner.y, width + 2.0, inner.h), &style, t.text, opts);
+        }
+        if takes_keys {
             ui.fill(Rect::new(origin + caret_x, top, 1.5, line), 0.0, t.text);
         }
     });

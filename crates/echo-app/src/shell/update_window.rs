@@ -12,6 +12,7 @@ pub struct UpdatePage {
     card: UpdateCard,
     status: echo_core::update::desk::Status,
     recording: bool,
+    language: echo_core::i18n::Language,
     max_height: f32,
     done: bool,
 }
@@ -21,7 +22,8 @@ impl UpdatePage {
         let mut card = UpdateCard::default();
         card.open(shown);
         let (status, recording) = (updater::status(), updater::recording());
-        Self { settings, card, status, recording, max_height: f32::MAX, done: false }
+        let language = echo_core::i18n::language();
+        Self { settings, card, status, recording, language, max_height: f32::MAX, done: false }
     }
 
     /// The window opens in the size of the card.
@@ -62,9 +64,9 @@ impl Page for UpdatePage {
     }
 
     fn poll(&mut self) -> bool {
-        let (status, recording) = (updater::status(), updater::recording());
-        let changed = status != self.status || recording != self.recording;
-        (self.status, self.recording) = (status, recording);
+        let (status, recording, language) = (updater::status(), updater::recording(), echo_core::i18n::language());
+        let changed = status != self.status || recording != self.recording || language != self.language;
+        (self.status, self.recording, self.language) = (status, recording, language);
         changed
     }
 

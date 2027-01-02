@@ -38,14 +38,24 @@ Right-click an empty place on the bar and choose **Widgets…**. Most widgets ha
 
 | Group | Widgets |
 |---|---|
-| Time | Clock with a calendar · Timer with Pomodoro |
+| Time | Clock with a calendar · Timer with Pomodoro · Notifications |
 | Echo & AI | Echo pill · Aliases · Recorder · Claude and ChatGPT quotas |
-| Apps & Files | Start · Apps · Search · Projects · Terminal · Recycle Bin |
+| Apps & Files | Start · Apps · Search · Projects · Terminal · Recycle Bin · Downloads |
 | System | Echo Quick Settings · Quick Settings · Quick toggles · System Tray · Keyboard Layout · System Load · CPU, RAM and GPU usage (GPU: NVIDIA only) · Battery · Windows Theme |
 | Network | Network throughput · Ping · Speed test · Wi-Fi · Bluetooth · Hotspot · Airplane mode |
 | Audio & Media | Music, for any player · Volume |
 | Tools | Calculator · Password · Clipboard · Shelf · IP calculator |
 | Weather & News | Weather · Currency · Crypto · News |
+
+### Calendar
+
+Click the clock on the bar and choose **Connect a calendar**. In Google Calendar, open **Settings**, choose your calendar on the left, copy **Secret address in iCal format**, and paste it into Echo. Outlook, Proton and other calendars with an iCal link work too. The link stays in Windows Credential Manager. Press **+** to fill in a new event and open it in Google Calendar, Outlook, or as an `.ics` file to save; until the calendar feed brings it back, Echo shows it as pending. Closing the popup keeps an unfinished event as a draft until you add or cancel it.
+
+Google can take a while (sometimes hours) to pass new or changed events on to its iCal feed.
+
+### Notifications
+
+The bell widget collects Windows notifications: a new one grows out of the pill and stays in the bell's list to read, open or clear. While the widget is on the bar, Windows' own banners are hidden. They come back when you remove the widget or close Echo; `echo-aide.exe --restore` brings them back too.
 
 ### Quick settings
 
@@ -96,6 +106,10 @@ Type `/` to see all commands. They are all here:
 | `/settings` | Settings |
 
 The names of installed programs work as commands too: `/steam`.
+
+## Start screen
+
+A chat with no messages shows a greeting, a sky that follows the season, daylight and weather of your city, and cards. **Customize** adds, removes, resizes and reorders them; you can also drag a card. The music card opens the player you choose, the same one as the bar widget (**Settings > General > Hub**).
 
 ## Search
 
@@ -173,7 +187,7 @@ You can check by hand in **Settings > About**.
 |---|---|
 | Program | `%LOCALAPPDATA%\Programs\EchoAide` |
 | Settings, chats, recordings, log | `%LOCALAPPDATA%\EchoAide` |
-| AI keys | Windows Credential Manager |
+| AI keys and calendar link | Windows Credential Manager |
 
 ## When something does not work
 

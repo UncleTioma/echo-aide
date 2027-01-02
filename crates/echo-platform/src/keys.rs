@@ -1,5 +1,5 @@
 //! Thin hook adapter; all key ownership decisions belong to the core state machine.
-use echo_core::keys::{Action, Binding, Decision, KeyEvent, KeyMachine};
+use echo_core::keys::{Action, Binding, Decision, KeyEvent, KeyMachine, LayoutSwitch};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::{cell::RefCell, sync::mpsc, thread::JoinHandle};
 use windows::core::Result;
@@ -48,7 +48,10 @@ pub fn epoch() -> u64 {
     KEY_EPOCH.load(Ordering::Relaxed)
 }
 
-thread_local! { static MACHINE: RefCell<Option<KeyMachine>> = const { RefCell::new(None) }; }
+thread_local! {
+    static MACHINE: RefCell<Option<KeyMachine>> = const { RefCell::new(None) };
+    static LAYOUT_SWITCH: RefCell<LayoutSwitch> = const { RefCell::new(LayoutSwitch::new()) };
+}
 
 unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 && !SUSPENDED.load(Ordering::Relaxed) {
@@ -64,26 +67,38 @@ unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         if crate::volume_keys::filter(k.vkCode, down, k.time) {
             return LRESULT(1);
         }
+        let ev = KeyEvent { vk: k.vkCode as u16, down, injected: k.flags.contains(LLKHF_INJECTED), time_ms: k.time };
+        if !ev.injected {
+            // SAFETY: queries key state; the current event has not updated it yet.
+            let real_down = |vk: u16| {
+                vk == ev.vk
+                    || !matches!(vk, 0x10..=0x12 | 0x5b..=0x5c | 0xa0..=0xa5)
+                    || unsafe { GetAsyncKeyState(i32::from(vk)) } < 0
+            };
+            LAYOUT_SWITCH.with(|l| l.borrow_mut().resync(&real_down));
+        }
+        let layout_hint = LAYOUT_SWITCH.with(|l| l.borrow_mut().handle(ev));
         let outcome = MACHINE.with(|m| {
             let mut m = m.borrow_mut();
             let m = m.as_mut()?;
             m.set_escape(ESCAPE.load(Ordering::Relaxed).then_some(Action::CancelVoice));
-            if !k.flags.contains(LLKHF_INJECTED) {
+            if !ev.injected {
                 // Suppressed character presses never reach the OS async state. Only reconcile modifiers.
                 // SAFETY: queries key state; the current event has not updated it yet.
                 m.resync(&|vk| {
-                    vk == k.vkCode as u16
+                    vk == ev.vk
                         || !matches!(vk, 0x10..=0x12 | 0x5b..=0x5c | 0xa0..=0xa5)
                         || unsafe { GetAsyncKeyState(i32::from(vk)) } < 0
                 });
             }
-            Some(m.handle(KeyEvent {
-                vk: k.vkCode as u16,
-                down: wp.0 == WM_KEYDOWN as usize || wp.0 == WM_SYSKEYDOWN as usize,
-                injected: k.flags.contains(LLKHF_INJECTED),
-                time_ms: k.time,
-            }))
+            Some(m.handle(ev))
         });
+        let swallowed = outcome
+            .as_ref()
+            .is_some_and(|out| matches!(out.decision, Decision::Swallow | Decision::SwallowAndInject(_)));
+        if layout_hint && !swallowed {
+            crate::uiloop::post(crate::uiloop::Event::LayoutSwitchHint);
+        }
         if let Some(out) = outcome {
             if let Decision::PassAndInject(keys) | Decision::SwallowAndInject(keys) = &out.decision {
                 let input: Vec<_> = keys
@@ -116,7 +131,7 @@ unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     _ => {}
                 }
             }
-            if matches!(out.decision, Decision::Swallow | Decision::SwallowAndInject(_)) {
+            if swallowed {
                 return LRESULT(1);
             }
         }

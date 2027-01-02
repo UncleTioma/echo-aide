@@ -56,7 +56,8 @@ mod model;
 pub mod secrets;
 pub mod theme;
 pub use bar::{
-    groupable, known_widget, normalize_bar_layout, variants, BarBlock, BarEntry, BarLayout, BarZones, MAX_PAGE_BREAKS,
+    ensure_notifications_widget, groupable, known_widget, normalize_bar_layout, variants, BarBlock, BarEntry,
+    BarLayout, BarZones, MAX_PAGE_BREAKS,
 };
 pub use model::Settings;
 pub use secrets::SecretStore;

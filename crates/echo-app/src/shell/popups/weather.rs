@@ -1,6 +1,7 @@
 //! The weather card of the bar, as the old WeatherPopup.tsx: city with a pencil, the current
 //! reading, humidity and wind.
 
+use echo_core::weather::{self, Forecast};
 use std::sync::mpsc;
 
 use echo_core::{
@@ -22,17 +23,23 @@ pub struct Now {
     pub city: String,
     pub condition: String,
     pub temp: f64,
+    pub temp_min: f64,
+    pub temp_max: f64,
     pub code: i32,
     pub is_day: bool,
     pub humidity: i32,
     pub wind: f64,
     pub stale: bool,
+    pub hourly: Vec<echo_brain::feeds::weather::HourlyWeather>,
+    pub daily: Vec<echo_brain::feeds::weather::DailyWeather>,
+    pub utc_offset_seconds: i32,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Card {
     /// `None` until the first forecast, or when the city cannot be loaded.
     pub now: Option<Now>,
+    pub forecast: Forecast,
     /// The city field, while the city is being changed.
     pub edit: Option<TextBox>,
     pub busy: bool,
@@ -41,6 +48,7 @@ pub struct Card {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeatherMsg {
+    Forecast(Forecast),
     Edit,
     Save,
 }
@@ -117,6 +125,11 @@ fn find_city(city: &str, language: &str) -> bool {
 /// A click in the card.
 pub(super) fn apply(msg: WeatherMsg, card: &mut Card, check: &mut CityCheck) {
     match msg {
+        WeatherMsg::Forecast(forecast) => {
+            card.forecast = forecast;
+            card.edit = None;
+            card.error = None;
+        }
         WeatherMsg::Edit => {
             let city = card.now.as_ref().map_or("", |n| n.city.as_str());
             card.edit = Some(TextBox::from_text(city));
@@ -157,22 +170,58 @@ pub fn size(card: &Card) -> (i32, i32) {
         Some(n) => 62 + 38 + 41 + if n.stale { 27 } else { 0 },
         None => 38,
     };
+    if card.forecast != Forecast::Now {
+        let count = card.now.as_ref().map_or(0, |n| forecast_cells(n, card.forecast).len());
+        let rows = if card.forecast == Forecast::Day { count.div_ceil(4) } else { count };
+        let body = if rows == 0 { 60 } else { rows as i32 * if card.forecast == Forecast::Day { 66 } else { 44 } + 32 };
+        let stale = if card.now.as_ref().is_some_and(|n| n.stale) { 27 } else { 0 };
+        return (400, 2 * INSET as i32 + head + body + stale);
+    }
     (WIDTH, 2 * INSET as i32 + head + body)
 }
 
 pub fn weather_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut edit = data.weather_card.edit.clone();
+    paint_weather(
+        ui,
+        data.weather_card.now.as_ref(),
+        data.weather_card.busy,
+        data.weather_card.error,
+        edit.as_mut(),
+        data.weather_card.forecast,
+        r,
+    );
+}
+
+pub fn weather_panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    let card = &mut data.weather_card;
+    paint_weather(ui, card.now.as_ref(), card.busy, card.error, card.edit.as_mut(), card.forecast, r);
+}
+
+fn paint_weather(
+    ui: &mut Ui<Msg>,
+    now: Option<&Now>,
+    busy: bool,
+    error: Option<&'static str>,
+    edit: Option<&mut TextBox>,
+    forecast: Forecast,
+    r: Rect,
+) {
     let t = ui.theme();
-    let card = &data.weather_card;
     let inner = Rect::new(r.x + INSET, r.y + INSET, r.w - 2.0 * INSET, r.h - 2.0 * INSET);
-    let mut y = match &card.edit {
-        Some(field) => city_form(ui, card, field, inner),
-        None => city_row(ui, card, inner),
+    let mut y = match edit {
+        Some(value) => city_form(ui, busy, error, value, inner),
+        None => city_row(ui, now, inner),
     };
     let line = |y: f32, h: f32| Rect::new(inner.x, y, inner.w, h);
-    let Some(now) = &card.now else {
+    let Some(now) = now else {
         text(ui, tr("No weather data"), line(y + 6.0, 20.0), 13.0, 400, t.text, TextAlign::Start);
         return;
     };
+    if forecast != Forecast::Now {
+        paint_forecast(ui, now, forecast, Rect::new(inner.x, y, inner.w, inner.bottom() - y));
+        return;
+    }
     let icon = emoji(now.code, now.is_day);
     let opts = TextOpts { align: TextAlign::Start, ellipsis: false };
     y += 8.0;
@@ -202,10 +251,147 @@ pub fn weather_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     }
 }
 
-/// The city and its pencil. Returns where the next block starts.
-fn city_row(ui: &mut Ui<Msg>, card: &Card, inner: Rect) -> f32 {
+/// Fictional readings for gallery and windowless previews; never load user data.
+pub(crate) fn sample_now() -> Now {
+    use echo_brain::feeds::weather::{DailyWeather, HourlyWeather};
+    let utc = utc_now();
+    let local = weather::local_time(utc, 7200);
+    let lang = if echo_core::i18n::language() == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+    let mut now = Now {
+        city: if lang == "uk" { "Київ" } else { "Kyiv" }.into(),
+        temp: -1.0,
+        code: 3,
+        condition: echo_brain::feeds::weather::condition(3, lang).into(),
+        humidity: 92,
+        wind: 6.3,
+        utc_offset_seconds: 7200,
+        ..Now::default()
+    };
+    now.hourly = (1..=24)
+        .map(|h| {
+            let time = weather::local_time((utc / 3600 + h) * 3600, 7200);
+            let hour = time[11..13].parse::<u32>().unwrap_or(0);
+            HourlyWeather {
+                time,
+                temp: -3.0 + (h % 8) as f64,
+                code: [3, 0, 61, 71][h as usize % 4],
+                is_day: (8..17).contains(&hour),
+            }
+        })
+        .collect();
+    now.daily = (0..7)
+        .map(|d| DailyWeather {
+            time: weather::local_time(utc + d * 86400, 7200)[..10].into(),
+            min: -6.0 + d as f64,
+            max: 1.0 + d as f64,
+            code: [3, 0, 61, 71][d as usize % 4],
+        })
+        .collect();
+    debug_assert_eq!(now.daily[0].time, local[..10]);
+    now
+}
+
+pub(crate) struct ForecastCell {
+    pub label: String,
+    pub picture: &'static str,
+    pub degrees: String,
+    pub condition: String,
+}
+
+pub(crate) fn utc_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+pub(crate) fn forecast_cells(now: &Now, forecast: Forecast) -> Vec<ForecastCell> {
+    let utc = utc_now();
+    let local = weather::local_time(utc, now.utc_offset_seconds);
+    let end = weather::local_time(utc + 86400, now.utc_offset_seconds);
+    let lang = if echo_core::i18n::language() == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+    match forecast {
+        Forecast::Day => now
+            .hourly
+            .iter()
+            .filter(|h| weather::in_window(&h.time, &local, &end))
+            .take(24)
+            .map(|h| ForecastCell {
+                label: h.time[11..].into(),
+                picture: emoji(h.code, h.is_day),
+                degrees: weather::degrees(h.temp),
+                condition: echo_brain::feeds::weather::condition(h.code, lang).into(),
+            })
+            .collect(),
+        Forecast::Week => {
+            let end = weather::local_time(utc + 7 * 86400, now.utc_offset_seconds);
+            now.daily
+                .iter()
+                .filter(|d| weather::day_in_window(&d.time, &local[..10], &end[..10]))
+                .take(7)
+                .map(|d| ForecastCell {
+                    label: weather::weekday(&d.time).unwrap_or_default().into(),
+                    picture: emoji(d.code, true),
+                    degrees: format!("{} / {}", weather::degrees(d.max), weather::degrees(d.min)),
+                    condition: echo_brain::feeds::weather::condition(d.code, lang).into(),
+                })
+                .collect()
+        }
+        Forecast::Now => Vec::new(),
+    }
+}
+
+fn paint_forecast(ui: &mut Ui<Msg>, now: &Now, forecast: Forecast, r: Rect) {
     let t = ui.theme();
-    let city = card.now.as_ref().map(|n| n.city.as_str()).filter(|c| !c.is_empty());
+    let cells = forecast_cells(now, forecast);
+    text(ui, forecast.label(), Rect::new(r.x, r.y + 4.0, r.w, 24.0), 13.0, 600, t.text, TextAlign::Start);
+    if forecast == Forecast::Week {
+        text(
+            ui,
+            tr("Max / Min"),
+            Rect::new(r.right() - 104.0, r.y + 4.0, 104.0, 24.0),
+            11.0,
+            400,
+            t.text_dim,
+            TextAlign::End,
+        );
+    }
+    if cells.is_empty() {
+        text(ui, tr("No weather data"), Rect::new(r.x, r.y + 30.0, r.w, 20.0), 13.0, 400, t.text_dim, TextAlign::Start);
+    }
+    for (i, cell) in cells.iter().enumerate() {
+        if forecast == Forecast::Day {
+            let w = r.w / 4.0;
+            let x = r.x + (i % 4) as f32 * w;
+            let y = r.y + 30.0 + (i / 4) as f32 * 66.0;
+            text(ui, &cell.label, Rect::new(x, y, w, 17.0), 11.0, 400, t.text_dim, TextAlign::Center);
+            text(ui, cell.picture, Rect::new(x, y + 17.0, w, 25.0), 20.0, 400, t.text, TextAlign::Center);
+            text(ui, &cell.degrees, Rect::new(x, y + 42.0, w, 20.0), 13.0, 600, t.text, TextAlign::Center);
+        } else {
+            let y = r.y + 30.0 + i as f32 * 44.0;
+            text(ui, &cell.label, Rect::new(r.x, y, 36.0, 40.0), 12.0, 600, t.text, TextAlign::Start);
+            text(ui, cell.picture, Rect::new(r.x + 36.0, y, 34.0, 40.0), 22.0, 400, t.text, TextAlign::Center);
+            text(
+                ui,
+                &cell.condition,
+                Rect::new(r.x + 76.0, y, r.w - 184.0, 40.0),
+                12.0,
+                400,
+                t.text_dim,
+                TextAlign::Start,
+            );
+            text(ui, &cell.degrees, Rect::new(r.right() - 104.0, y, 104.0, 40.0), 12.0, 600, t.text, TextAlign::End);
+        }
+    }
+    if now.stale {
+        let rows = if forecast == Forecast::Day { cells.len().div_ceil(4) } else { cells.len() };
+        let y = r.y
+            + if rows == 0 { 60.0 } else { 32.0 + rows as f32 * if forecast == Forecast::Day { 66.0 } else { 44.0 } };
+        text(ui, tr("Last saved data"), Rect::new(r.x, y, r.w, 20.0), 11.0, 400, t.text_dim, TextAlign::Start);
+    }
+}
+
+/// The city and its pencil. Returns where the next block starts.
+fn city_row(ui: &mut Ui<Msg>, now: Option<&Now>, inner: Rect) -> f32 {
+    let t = ui.theme();
+    let city = now.map(|n| n.city.as_str()).filter(|c| !c.is_empty());
     let name = Rect::new(inner.x, inner.y, inner.w - 32.0, 24.0);
     text(ui, city.unwrap_or(tr("City not specified")), name, 15.0, 600, t.text, TextAlign::Start);
     let pencil = Rect::new(inner.right() - 24.0, inner.y, 24.0, 24.0);
@@ -215,7 +401,7 @@ fn city_row(ui: &mut Ui<Msg>, card: &Card, inner: Rect) -> f32 {
 }
 
 /// The city field with Save, and why it was refused.
-fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32 {
+fn city_form(ui: &mut Ui<Msg>, busy: bool, error: Option<&'static str>, value: &mut TextBox, inner: Rect) -> f32 {
     let t = ui.theme();
     let width = (ui.measure(tr("Save"), &TextStyle::new(12.0, 400)).x + 22.0).max(44.0);
     let input = Rect::new(inner.x, inner.y, inner.w - width - 6.0, 31.0);
@@ -225,7 +411,7 @@ fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32
     let text_r = Rect::new(input.x + 10.0, input.y, input.w - 20.0, input.h);
     field(ui, text_r, tr("City"), value, tr("City"), TextStyle::new(13.0, 400));
     let save = Rect::new(input.right() + 6.0, inner.y, width, 31.0);
-    let off = card.busy || value.text().trim().is_empty();
+    let off = busy || value.text().trim().is_empty();
     ui.disabled(off, |ui| {
         let id = ui.make_id("save");
         // Busy keeps the name: the dots are only the picture.
@@ -235,10 +421,10 @@ fn city_form(ui: &mut Ui<Msg>, card: &Card, value: &TextBox, inner: Rect) -> f32
             ui.stroke(save, 8.0, 2.0, t.accent);
         }
         ui.fill(save, 8.0, if off { t.fill } else { t.accent_bg });
-        let label = if card.busy { "…" } else { tr("Save") };
+        let label = if busy { "…" } else { tr("Save") };
         text(ui, label, save, 12.0, 400, if off { t.text_faint } else { t.text }, TextAlign::Center);
     });
-    let Some(error) = card.error else { return inner.y + 31.0 };
+    let Some(error) = error else { return inner.y + 31.0 };
     let at = Rect::new(inner.x, inner.y + 37.0, inner.w, 17.0);
     text(ui, tr(error), at, 11.0, 400, t.danger, TextAlign::Start);
     inner.y + 54.0
@@ -291,6 +477,26 @@ mod tests {
         assert!(escape(&mut card));
         assert!(!escape(&mut card));
         assert_eq!(size(&card), closed);
+    }
+
+    #[test]
+    fn forecast_cards_keep_selection_city_and_cached_current_reading() {
+        let now = sample_now();
+        assert_eq!(forecast_cells(&now, Forecast::Day).len(), 24);
+        assert_eq!(forecast_cells(&now, Forecast::Week).len(), 7);
+        let mut card = Card { now: Some(now), ..Card::default() };
+        let mut check = CityCheck::default();
+        for forecast in [Forecast::Day, Forecast::Week, Forecast::Now] {
+            apply(WeatherMsg::Forecast(forecast), &mut card, &mut check);
+            apply(WeatherMsg::Edit, &mut card, &mut check);
+            assert!(!card.edit.as_ref().unwrap().text().is_empty());
+            assert!(escape(&mut card));
+            assert_eq!(card.forecast, forecast);
+            assert!(size(&card).1 > 100);
+        }
+        card.now.as_mut().unwrap().hourly.clear();
+        assert!(forecast_cells(card.now.as_ref().unwrap(), Forecast::Day).is_empty());
+        assert_eq!(card.now.as_ref().unwrap().temp, -1.0);
     }
 
     #[test]

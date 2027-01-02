@@ -140,44 +140,62 @@ impl WeatherWorker {
             let _ = tx.send(());
         }
     }
+
+    pub fn abandon(mut self) {
+        self.cancel.cancel();
+        self.tx.take();
+        self.join.take();
+    }
 }
-fn format_weather(data: &WeatherData, stale: bool) -> Reading {
+
+fn format_parts(now: &Now, ui_lang: echo_core::i18n::Language) -> (String, String, String) {
     // As the old chip: a bare degree sign in both units, and never "-0".
     let degrees = |v: f64| format!("{:.0}°", v.round() + 0.0);
-    let tooltip = if stale {
-        echo_core::i18n::tr("Last known weather (offline)").to_owned()
+    let tooltip = if now.stale {
+        echo_core::i18n::tr_for(ui_lang, "Last known weather (offline)").to_owned()
     } else {
-        [data.city.as_str(), data.condition.as_str()]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(", ")
+        [now.city.as_str(), now.condition.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
     };
-    Reading {
-        chip: format!(
-            "{} {} · {}{}",
-            emoji(data.weather_code, data.is_day),
-            degrees(data.temp),
-            data.city,
-            if stale { echo_core::i18n::tr(" · offline") } else { "" }
-        ),
-        detail: format!("↓{} ↑{} · {}", degrees(data.temp_min), degrees(data.temp_max), data.condition),
-        tooltip,
-        now: Now {
-            city: data.city.clone(),
-            condition: data.condition.clone(),
-            temp: data.temp,
-            code: data.weather_code,
-            is_day: data.is_day,
-            humidity: data.humidity,
-            wind: data.wind_speed,
-            stale,
-        },
-    }
+    let chip = format!(
+        "{} {} · {}{}",
+        emoji(now.code, now.is_day),
+        degrees(now.temp),
+        now.city,
+        if now.stale { echo_core::i18n::tr_for(ui_lang, " · offline") } else { "" }
+    );
+    let detail = format!("↓{} ↑{} · {}", degrees(now.temp_min), degrees(now.temp_max), now.condition);
+    (chip, detail, tooltip)
+}
+
+pub(crate) fn retranslate(now: &mut Now, lang: &str) -> (String, String, String) {
+    let ui_lang = if lang == "uk" { echo_core::i18n::Language::Uk } else { echo_core::i18n::Language::En };
+    let code_lang = if ui_lang == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+    now.condition = echo_brain::feeds::weather::condition(now.code, code_lang).to_string();
+    format_parts(now, ui_lang)
+}
+
+fn format_weather(data: &WeatherData, stale: bool) -> Reading {
+    let now = Now {
+        city: data.city.clone(),
+        condition: data.condition.clone(),
+        temp: data.temp,
+        temp_min: data.temp_min,
+        temp_max: data.temp_max,
+        code: data.weather_code,
+        is_day: data.is_day,
+        humidity: data.humidity,
+        wind: data.wind_speed,
+        stale,
+        hourly: data.hourly.clone(),
+        daily: data.daily.clone(),
+        utc_offset_seconds: data.utc_offset_seconds,
+    };
+    let (chip, detail, tooltip) = format_parts(&now, echo_core::i18n::language());
+    Reading { chip, detail, tooltip, now }
 }
 /// Where one city's forecast is cached, for the bar and the chat alike.
 pub(crate) fn forecast_key(city: &str, units: &str, language: &str) -> String {
-    format!("weather-{:016x}", echo_platform::icons::cache::hash(&format!("{city}|{units}|{language}")))
+    format!("weather-v2-{:016x}", echo_platform::icons::cache::hash(&format!("{city}|{units}|{language}")))
 }
 impl Drop for WeatherWorker {
     fn drop(&mut self) {
@@ -212,6 +230,7 @@ mod tests {
             }
             self.seen.lock().unwrap().push((city.into(), units.into(), language.into()));
             Ok(WeatherData {
+                sky: Default::default(),
                 city: city.into(),
                 country: "Ukraine".into(),
                 date: "2026-12-26".into(),
@@ -220,6 +239,9 @@ mod tests {
                 temp_min: self.temp - 3.0,
                 temp_max: self.temp + 2.0,
                 condition: "Clear sky".into(),
+                hourly: Vec::new(),
+                daily: Vec::new(),
+                utc_offset_seconds: 0,
                 weather_code: 0,
                 icon_id: "sun".into(),
                 wind_speed: 5.0,
@@ -299,5 +321,143 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 2);
         drop(worker);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_cache_without_sky_is_ignored_and_untouched() {
+        let dir = std::env::temp_dir().join(format!("echo-weather-v2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let legacy_key = format!("weather-{:016x}", echo_platform::icons::cache::hash("Kyiv|celsius|en"));
+        assert_ne!(forecast_key("Kyiv", "celsius", "en"), legacy_key);
+
+        let legacy_json = serde_json::json!({
+            "city": "Kyiv",
+            "country": "Ukraine",
+            "date": "2026-12-30",
+            "day_label": "Today",
+            "temp": 2.0,
+            "temp_min": 0.0,
+            "temp_max": 4.0,
+            "condition": "Clear",
+            "weather_code": 0,
+            "icon_id": "sun",
+            "wind_speed": 3.0,
+            "humidity": 70,
+            "is_day": true
+        });
+        shared::in_dir(&dir)
+            .get(&legacy_key, Policy { ttl: 900, keep: 3600 }, &[], false, &CancelToken::new(), |_| Ok(legacy_json))
+            .unwrap();
+        let legacy_file = dir.join(format!("feed-{legacy_key}.json"));
+        let legacy_before = std::fs::read(&legacy_file).unwrap();
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let source = FakeWeather { calls: calls.clone(), seen: Default::default(), temp: 5.0, lost: 0 };
+        let worker = WeatherWorker::start_with(
+            &dir,
+            "Kyiv".into(),
+            "celsius".into(),
+            "en".into(),
+            CancelToken::new(),
+            || {},
+            source,
+        )
+        .unwrap();
+
+        worker.refresh();
+        let reading = worker.rx.recv_timeout(Duration::from_secs(5)).unwrap().reading.unwrap();
+        assert_eq!(reading.now.temp, 5.0);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(std::fs::read(&legacy_file).unwrap(), legacy_before);
+
+        drop(worker);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replacing_blocked_weather_worker_returns_at_once() {
+        let dir = std::env::temp_dir().join(format!("echo-weather-abandon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        struct BlockedWeather {
+            cancel: CancelToken,
+            entered: Arc<mpsc::Sender<()>>,
+            gate: Arc<(Mutex<bool>, std::sync::Condvar)>,
+        }
+        impl WeatherSource for BlockedWeather {
+            fn fetch(&mut self, _city: &str, _units: &str, _language: &str) -> echo_brain::feeds::Result<WeatherData> {
+                let _ = self.entered.send(());
+                let (lock, cvar) = &*self.gate;
+                let mut open = lock.lock().unwrap();
+                while !*open {
+                    open = cvar.wait(open).unwrap();
+                }
+                assert!(self.cancel.is_cancelled());
+                Err(echo_brain::http::HttpError::Cancelled)
+            }
+        }
+
+        let cancel = CancelToken::new();
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let worker = WeatherWorker::start_with(
+            &dir,
+            "Kyiv".into(),
+            "celsius".into(),
+            "en".into(),
+            cancel.clone(),
+            || {},
+            BlockedWeather { cancel: cancel.clone(), entered: Arc::new(entered_tx), gate: gate.clone() },
+        )
+        .unwrap();
+
+        worker.refresh();
+        entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        let started = std::time::Instant::now();
+        worker.abandon();
+        assert!(started.elapsed() < Duration::from_millis(200));
+        assert!(cancel.is_cancelled());
+
+        {
+            let (lock, cvar) = &*gate;
+            *lock.lock().unwrap() = true;
+            cvar.notify_all();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retranslate_updates_condition_and_offline_labels_immediately() {
+        use echo_core::i18n::{tr_for, Language};
+
+        let data = WeatherData {
+            sky: Default::default(),
+            city: "Kyiv".into(),
+            country: "Ukraine".into(),
+            date: "2026-12-30".into(),
+            day_label: "Today".into(),
+            temp: 5.0,
+            temp_min: 1.0,
+            temp_max: 7.0,
+            condition: echo_brain::feeds::weather::condition(3, "en").into(),
+            hourly: Vec::new(),
+            daily: Vec::new(),
+            utc_offset_seconds: 0,
+            weather_code: 3,
+            icon_id: "cloud".into(),
+            wind_speed: 4.0,
+            humidity: 80,
+            is_day: true,
+        };
+        let mut reading = format_weather(&data, true);
+        let (chip, detail, tooltip) = retranslate(&mut reading.now, "uk");
+        assert_eq!(reading.now.condition, echo_brain::feeds::weather::condition(3, "uk"));
+        assert!(chip.contains("5°") && chip.contains("Kyiv") && chip.ends_with(tr_for(Language::Uk, " · offline")));
+        assert_eq!(detail, format!("↓1° ↑7° · {}", echo_brain::feeds::weather::condition(3, "uk")));
+        assert_eq!(tooltip, tr_for(Language::Uk, "Last known weather (offline)"));
     }
 }

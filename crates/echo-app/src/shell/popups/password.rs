@@ -324,7 +324,14 @@ fn history(ui: &mut Ui<Msg>, data: &BarData, ink: &Ink, r: Rect) {
     let t = ui.theme();
     card(ui, r, 12.0, ink.sunken);
     let title = Rect::new(r.x + 12.0, r.y + 7.0, r.w - 24.0, 16.0);
-    text(ui, tr("Recently generated:"), title, 10.0, 600, t.text_dim, TextAlign::Start);
+    let label = tr("Recently generated:");
+    text(ui, label, title, 10.0, 600, t.text_dim, TextAlign::Start);
+    if ui.input().pointer.is_some_and(|p| r.contains(p)) {
+        crate::shell::feature_marks::mark(&["popup:password.history"]);
+    } else if let Some(tone) = crate::shell::feature_marks::tone("popup:password.history") {
+        let tw = ui.measure(label, &TextStyle::new(10.0, 600)).x.ceil();
+        crate::shell::feature_marks::dot(ui, (title.x + tw + 8.0).min(title.right() - 6.0), title.center().y, tone);
+    }
     let style = TextStyle { size: 11.0, weight: 400, mono: true };
     for i in 1..=HISTORY_ROWS {
         let row = Rect::new(r.x + 12.0, r.y + 26.0 + (i - 1) as f32 * 26.0, r.w - 24.0, 22.0);

@@ -8,6 +8,7 @@ What changed for the people who use **Echo Aide**, newest first. For a short ver
 
 | Versions | When | What Echo became |
 |---|---|---|
+| 0.52 – 0.53 | December 2026 – January 2027 | A start screen, calendar and Windows notifications in Echo |
 | 0.51 | December 2026 | A native Windows program in Rust, with clipboard history, a shelf and a speed test |
 | 0.47 – 0.50 | November – December 2026 | Themes, more widgets, a bar at any edge of the screen |
 | 0.46 | November 2026 | English and Ukrainian |
@@ -20,6 +21,55 @@ What changed for the people who use **Echo Aide**, newest first. For a short ver
 Versions before 0.51 were a different program inside, written in Go with a browser window. Their code is not in this repository; their history is here so that you can see where things came from.
 
 ---
+
+## [0.53.0] - 2027-01-02
+
+### Security
+
+- Echo now checks a signature on updates before offering or installing them.
+- AI-selected web addresses now show the full address and wait for Open; only HTTP and HTTPS are accepted.
+- Remote Desktop checks host and user names and asks before connecting to an AI-selected destination.
+- AI-selected network checks wait for Run in chat and the pill.
+- Windows loads the app's imported DLLs from the system directory.
+- New Piper and voice downloads are checked against pinned sizes and SHA-256 checksums.
+- Claude Code chat starts without configured MCP servers.
+- `/browser github.com` now opens bare domains with HTTPS from Spotlight, chat, the pill, and workflows; explicit schemes and local paths are preserved.
+
+### Added
+
+- **A start screen instead of an empty chat.** A greeting, a short summary of the day and a sky that follows the season, the daylight in your city and the weather. Under it are cards: Today, the next five days, rates, this PC, news and what is playing. With **Customize** you add, remove, resize and reorder them; more cards are available, among them timer, projects, AI limits, Sudoku, clipboard, recorder, map, speed test and downloads. Cards can also be dragged.
+- **Your calendar under the clock.** The clock's calendar shows your events from Google Calendar or any calendar with an iCal link, read-only. The link is kept in Windows Credential Manager.
+- **Adding events from the clock.** Press `+` in the calendar to fill in an event and open it in Google Calendar, Outlook, or as an `.ics` file to save.
+- **Notifications on the bar.** A bell widget, placed right after the Echo pill (also added once to your existing bar). New Windows notifications grow out of the pill and stay in the bell's list to read, open or clear. Echo's own notices, such as a finished timer, are listed there too. **While the widget is on the bar, Windows' own banners are hidden.** They come back when you remove the widget or close Echo, also after a crash or with `--restore`.
+- **Downloads.** An optional bar icon and start screen card with your latest downloads: open a file, show it in Explorer or open the folder.
+- **Drag widgets onto the bar.** Drag a preview from the Widgets page straight to the place you want. A click still works, and Undo takes a drag back in one step.
+- **More ways to pin apps.** Pin or unpin apps, Store apps and `.exe` or `.lnk` files from a search result, or drag a file from Explorer or the desktop to any place among your pinned apps. Pins you change on the Windows taskbar show without a restart.
+- **Forecasts.** The weather widget has new **Day** (next 24 hours) and **Week** looks, and `/weather` shows up to seven days under the current weather.
+- **Install with Scoop.** This repository is now a Scoop bucket.
+- **New and updated dots.** Features added or updated since 0.51 carry a dot on their button, menu item, card, or settings row until seen.
+
+### Changed
+
+- **One music player everywhere.** The bar widget, the start screen and **Settings > General > Hub** share one choice. It can be an installed player, any other app, or nothing. A click opens it even when another program is playing. The choice you made on the bar in 0.52 is kept.
+- The idle music widget always shows the plain note.
+- Rates on the start screen take up to three pairs of currencies or crypto of your choice.
+- The properties of the program file show its name and version.
+
+### Removed
+
+- **Echo Radio** and its music panel.
+
+### Fixed
+
+- A spoken answer that opens in the chat no longer appears above the pill as well.
+- A weather, rates or other card in the chat no longer stays blank until you reopen the chat.
+- Clipboard: long links with `|` in them are no longer cut off in the middle.
+- The text cursor no longer drifts from the typed text, and popup fields show it when empty.
+- The keyboard layout on the bar follows Alt+Shift, Ctrl+Shift and Win+Space.
+- A new interface language applies to the bar, menus, dialogs and weather at once, without a freeze.
+- The battery shows the lightning bolt whenever the laptop is on AC power, also at a charge limit.
+- Projects: linked git worktrees are no longer listed as separate projects.
+- The crypto ticker's percentage sits on the same line as the price.
 
 ## [0.52.0] - 2026-12-30
 

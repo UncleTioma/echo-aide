@@ -66,7 +66,7 @@ impl ClaudeCodeProvider {
             .map(String::from)
             .collect();
         // No built-in tools and no saved session: a plain answer.
-        args.extend(["--no-session-persistence", "--tools", ""].map(String::from));
+        args.extend(["--no-session-persistence", "--tools", "", "--strict-mcp-config"].map(String::from));
         let model = req.model.trim();
         if !model.is_empty() {
             if !model.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']')) {
@@ -471,6 +471,16 @@ impl Provider for ClaudeCodeProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_chat_loads_no_mcp_configuration() {
+        let args = ClaudeCodeProvider::new()
+            .build_args(&ChatRequest { messages: vec![crate::providers::Message::user("Hello")], ..Default::default() })
+            .unwrap();
+        assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(!args.iter().any(|a| a == "--mcp-config"));
+        assert!(args.windows(2).any(|pair| pair == ["--tools", ""]));
+    }
 
     /// A CLI that ended on its own may leave something running (an updater): not ours to kill.
     #[cfg(windows)]

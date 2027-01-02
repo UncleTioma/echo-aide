@@ -72,6 +72,18 @@ pub struct Row {
     pub icon: Option<RowIcon>,
 }
 
+/// Whether a Spotlight row can be pinned to the bar (apps, Store apps, `.exe`, `.lnk`).
+pub fn is_pinnable_row(row: &Row) -> bool {
+    if row.icon == Some(RowIcon::Folder) {
+        return false;
+    }
+    let Intent::Target(target) = &row.intent else {
+        return false;
+    };
+    matches!(ext_lower(target).as_str(), ".exe" | ".lnk")
+        || (row.group == "Apps" && target.trim().to_ascii_lowercase().starts_with(r"shell:appsfolder\"))
+}
+
 pub fn target(launch: &Launch) -> String {
     match launch {
         Launch::Exe { path } | Launch::Shortcut { path, .. } | Launch::Project { path, .. } => path.clone(),
@@ -341,6 +353,40 @@ mod tests {
         };
         let prows = search("/code echo", &[proj], &[], "en");
         assert!(prows.iter().any(|r| r.intent == Intent::Slash("/code echo_site".into())));
+    }
+
+    #[test]
+    fn pinnable_rows_cover_apps_store_apps_exe_and_lnk_only() {
+        let app = |launch| CatalogEntry {
+            id: "a".into(),
+            name: "A".into(),
+            kind: crate::catalog::CatalogKind::Programs,
+            launch,
+            icon_source: None,
+            keywords: vec![],
+            aliases: vec![],
+        };
+        assert!(is_pinnable_row(&row_for_entry(&app(Launch::Exe { path: r"C:\a.exe".into() }))));
+        assert!(is_pinnable_row(&row_for_entry(&app(Launch::Shortcut { path: r"C:\a.lnk".into(), target: None }))));
+        assert!(!is_pinnable_row(&row_for_entry(&app(Launch::Shortcut { path: r"C:\a.url".into(), target: None }))));
+        assert!(is_pinnable_row(&row_for_entry(&app(Launch::AppsFolder { app_id: "Calc_8wekyb3d8bbwe!App".into() }))));
+        assert!(!is_pinnable_row(&row_for_entry(&app(Launch::Url { url: "steam://rungameid/1".into() }))));
+        assert!(!is_pinnable_row(&row_for_entry(&app(Launch::Project {
+            path: r"D:\proj".into(),
+            project_type: String::new(),
+        }))));
+        let file = |path: &str, is_dir| Row {
+            title: "f".into(),
+            detail: path.into(),
+            group: "Files",
+            intent: Intent::Target(path.into()),
+            path: Some(path.into()),
+            icon: Some(file_icon(path, is_dir)),
+        };
+        assert!(is_pinnable_row(&file(r"D:\tool.EXE", false)));
+        assert!(is_pinnable_row(&file(r"D:\tool.lnk", false)));
+        assert!(!is_pinnable_row(&file(r"D:\tool.exe", true)));
+        assert!(!is_pinnable_row(&file(r"D:\notes.txt", false)));
     }
 }
 

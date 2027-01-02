@@ -358,7 +358,10 @@ fn about_tells_the_state_of_the_updates_and_opens_the_card() {
     d.click("About");
     let has = |d: &Driver<SettingsPage>, name: &str| d.session.frame().hits.iter().any(|h| h.name == name);
     assert!(d.shown().contains("Not checked yet") && d.shown().contains("once an hour"), "{}", d.shown());
-    assert!(!has(&d, "What's new") && has(&d, "Check for updates"));
+    assert!(has(&d, "What's new") && has(&d, "Check for updates"));
+    d.click("What's new");
+    assert_eq!(d.page.effects.last(), Some(&super::Effect::UpdateCard));
+    d.page.effects.clear();
     for (state, line) in [
         ("newest", "Newest version · checked at"),
         ("checking", "Checking…"),
@@ -377,7 +380,7 @@ fn about_tells_the_state_of_the_updates_and_opens_the_card() {
     assert_eq!(d.page.effects.last(), Some(&super::Effect::UpdateCard));
     updater::with(|u| *u = Default::default());
     d.settle();
-    assert!(!has(&d, "What's new"));
+    assert!(has(&d, "What's new"));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -902,4 +905,66 @@ fn vc_runtime_notice_is_shown_in_voice_only_when_forced_or_missing() {
     assert!(shown.contains("Microsoft Visual C++ library"), "{shown}");
     assert!(shown.contains("nothing has to be restarted"), "{shown}");
     assert!(d.session.frame().hits.iter().any(|h| h.name == "Get it from Microsoft"));
+}
+
+#[test]
+fn hub_player_row_in_settings_shows_choice_and_picks_app_nothing_other_or_unset() {
+    use echo_core::hub::PlayerChoice;
+    let dir = temp("hub-player");
+    let mut d = settings_page(&dir, &Keys::default());
+    assert!(d.shown().contains("Player"));
+    assert!(d.shown().contains("Ask on first click"));
+
+    d.click("Player");
+    assert!(d.page.player_picker.open);
+    assert_eq!(d.page.player_picker.found.as_deref(), Some(&[][..]));
+
+    d.page.sample_player_picker(true, false);
+    d.settle();
+    assert!(!d.shown().contains("Echo radio"));
+    assert!(d.shown().contains("Don't open anything"));
+    assert!(d.shown().contains("Ask on first click"));
+    assert!(d.shown().contains("Other app…"));
+
+    d.click("Spotify");
+    assert!(!d.page.player_picker.open);
+    assert!(matches!(&settings_store::load(&dir).0.hub_player, PlayerChoice::App(p) if p.name == "Spotify"));
+    assert!(d.page.effects.contains(&Effect::Changed));
+    assert!(d.shown().contains("Spotify"));
+
+    d.click("Player");
+    d.page.sample_player_picker(true, false);
+    d.settle();
+    d.click("Don't open anything");
+    assert!(!d.page.player_picker.open);
+    assert_eq!(settings_store::load(&dir).0.hub_player, PlayerChoice::Nothing);
+    assert!(d.shown().contains("Don't open anything"));
+
+    d.click("Player");
+    d.page.sample_player_picker(true, false);
+    d.settle();
+    d.click("Other app…");
+    assert!(d.page.player_picker.other);
+    d.type_text("note");
+    d.click("Notepad");
+    assert!(!d.page.player_picker.open);
+    assert!(matches!(&settings_store::load(&dir).0.hub_player, PlayerChoice::App(p) if p.name == "Notepad"));
+    assert!(d.shown().contains("Notepad"));
+
+    d.click("Player");
+    d.page.sample_player_picker(true, true);
+    d.settle();
+    assert!(d.page.escape());
+    d.settle();
+    assert!(d.page.player_picker.open && !d.page.player_picker.other);
+    d.click("Ask on first click");
+    assert!(!d.page.player_picker.open);
+    assert_eq!(settings_store::load(&dir).0.hub_player, PlayerChoice::Unset);
+    assert!(d.shown().contains("Ask on first click"));
+
+    d.click("Player");
+    assert!(d.page.player_picker.open);
+    assert!(d.page.escape());
+    assert!(!d.page.player_picker.open);
+    let _ = std::fs::remove_dir_all(dir);
 }

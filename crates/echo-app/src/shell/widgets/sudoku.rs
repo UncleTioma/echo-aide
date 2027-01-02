@@ -33,14 +33,17 @@ pub fn random_seed() -> u64 {
     seed.max(1)
 }
 
-pub fn load(dir: &Path) -> SudokuState {
+pub fn load(dir: &Path, date: echo_core::ics::Date) -> SudokuState {
     let path = sudoku_path(dir);
     if let Ok(raw) = std::fs::read_to_string(&path) {
-        if let Some(state) = SudokuState::from_json(&raw) {
-            return state;
+        if let Some(mut state) = SudokuState::from_json(&raw) {
+            if !state.won {
+                state.resumed = true;
+                return state;
+            }
         }
     }
-    SudokuState::new(Difficulty::Medium, random_seed())
+    SudokuState::daily(date)
 }
 
 pub fn save(dir: &Path, state: &SudokuState) {

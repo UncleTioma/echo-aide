@@ -377,6 +377,20 @@ impl Sources {
         self.refreshing.contains(&true)
     }
 
+    pub fn refresh_quotas(&mut self) {
+        self.schedule.reset_quotas();
+    }
+
+    pub fn abandon(mut self) {
+        self.cancel.cancel();
+        for slot in &mut self.workers {
+            if let Some(mut worker) = slot.take() {
+                worker.tx.take();
+                worker.join.take();
+            }
+        }
+    }
+
     /// Asks for whatever is due. Returns when to call again; `None` when nothing is wanted
     /// (hidden bar, no such widgets) or a reply will wake the loop anyway.
     pub fn tick(&mut self, needs: Needs, now: Duration) -> Option<Duration> {

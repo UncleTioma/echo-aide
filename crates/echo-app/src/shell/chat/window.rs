@@ -20,6 +20,8 @@ use crate::shell::widgets::{self, Runner, SideTab, TimerRequest};
 
 #[path = "blur.rs"]
 mod blur;
+#[path = "hub_runtime.rs"]
+mod hub_runtime;
 #[path = "panel_actions.rs"]
 mod panel_actions;
 #[path = "screen_actions.rs"]
@@ -35,14 +37,14 @@ use echo_core::{
     alias_form::FormMode,
     blur_hide::BlurHide,
     chat::{
-        attach::{is_image_attachment, PlaceholderRotator, EXAMPLE_PROMPTS, PLACEHOLDER_ROTATE_MS},
+        attach::{is_image_attachment, PlaceholderRotator, PLACEHOLDER_ROTATE_MS},
         export::Request,
         prompts::PromptHistory,
         suggest::{sections, Suggestions},
         window::{accept_attachment, grow_origin, mime_for, open_size, placement, Reject, MAX_ATTACHMENT_BYTES},
         FileAttachment,
     },
-    i18n::tr,
+    i18n::{language, tr, Language},
     keys::{MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN},
     projects::AliasStore,
     screen_side,
@@ -50,7 +52,7 @@ use echo_core::{
     settings_store,
     slash::{RecordAction, ScreenMode, Surface as SlashSurface},
     spotlight::{Intent, Row},
-    widgets::{Cmd, Widget},
+    widgets::{Cmd, Load, Widget},
 };
 use echo_gfx::{
     windows::{
@@ -579,6 +581,7 @@ pub struct Chat {
     tip_at: Option<Instant>,
     map_host: crate::shell::widgets::map::MapHost,
     map_images: HashMap<ImageId, echo_gfx::Image>,
+    hub_player_worker: crate::shell::player_picker::PlayerWorker,
     sudoku_next_tick: Option<Instant>,
     /// A running `/screen` or `/ocr`, and the words that came with it.
     capturing: Option<(Receiver<std::result::Result<FileAttachment, String>>, String)>,
@@ -607,6 +610,7 @@ pub struct Chat {
     drawn: Drawn,
     /// The settings body, while it is open.
     scroller: Option<ScrollLayer>,
+    hub_layers: Option<super::hub_layers::Cards>,
     /// When the last frame was drawn: pointer messages queued since may wait for the next one.
     drawn_at: Instant,
     editor_id: Option<WidgetId>,
@@ -614,6 +618,7 @@ pub struct Chat {
     caret_edges: (bool, bool),
     pointer: Option<Point>,
     scale: f32,
+    language: Language,
     visible: bool,
     blur: BlurHide,
     dirty: bool,
@@ -662,11 +667,17 @@ impl Chat {
             .map_err(|e| warn!("chat: drag and drop: {e}"))
             .ok();
         let mut view = ChatView::default();
-        view.sudoku = crate::shell::widgets::sudoku::load(dir);
+        let (now, zone) = clock();
+        view.sudoku =
+            crate::shell::widgets::sudoku::load(dir, echo_core::hub::local_date((now / 1_000_000_000) as i64 + zone).0);
+        if let Some(location) = &settings.map_location {
+            view.map.core.apply_location(location.clone());
+            view.map.core.query = location.display_name.clone();
+            view.map.search = echo_core::textbox::TextBox::from_text(&location.display_name);
+        }
         view.editor = echo_ui::EditorState::from_text(draft);
         view.panel.configure(&settings);
-        view.home = settings.enabled_home_widgets.clone();
-        view.home.sort_by_key(|id| settings.home_widgets_order.iter().position(|o| o == id));
+        view.hub.configure(&settings);
         Ok(Chat {
             search: None,
             look: Look { px: 24, dark: true },
@@ -695,6 +706,7 @@ impl Chat {
             tip_at: None,
             map_host: crate::shell::widgets::map::MapHost::new(dir),
             map_images: HashMap::new(),
+            hub_player_worker: crate::shell::player_picker::PlayerWorker::new(0x8400_0000),
             sudoku_next_tick: None,
             capturing: None,
             screen_job: None,
@@ -709,11 +721,13 @@ impl Chat {
             widths: Widths::new(),
             drawn: Drawn::default(),
             scroller: None,
+            hub_layers: None,
             drawn_at: Instant::now(),
             editor_id: None,
             caret_edges: (true, true),
             pointer: None,
             scale: 1.0,
+            language: language(),
             visible: false,
             blur: BlurHide::default(),
             dirty: true,
@@ -839,7 +853,91 @@ impl Chat {
         self.dirty = true;
     }
 
+    fn refresh_language_widgets(&mut self, settings: &Settings, ui_lang: Language) {
+        let lang = if ui_lang == Language::Uk { "uk" } else { "en" };
+        if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "weather", ui_lang) {
+            self.widgets.live.insert("hub:weather".into(), w);
+        } else if let Some(Widget::Weather { state: Load::Ready(w), .. }) = self.widgets.live.get_mut("hub:weather") {
+            if let Some(code) = w.sky.code {
+                w.condition = echo_brain::feeds::weather::condition(code, lang).to_string();
+            }
+        }
+        if let Some(Widget::Weather { state: Load::Ready(w), .. }) = self.widgets.live.get_mut("side:weather") {
+            if let Some(code) = w.sky.code {
+                w.condition = echo_brain::feeds::weather::condition(code, lang).to_string();
+            }
+        }
+        if self.widgets.live.contains_key("hub:rates") {
+            if let Ok(rates) = widgets::hub_rates_for(&self.dir, settings, true, ui_lang) {
+                self.widgets.live.insert(
+                    "hub:rates".into(),
+                    Widget::Currency {
+                        crypto: false,
+                        query: (1.0, rates.from.clone(), rates.to.clone()),
+                        state: Load::Ready(rates),
+                    },
+                );
+            }
+        }
+        if !matches!(settings.news_language.as_str(), "uk" | "en") {
+            if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "news", ui_lang) {
+                self.widgets.live.insert("hub:news".into(), w);
+            }
+        }
+        if self.widgets.live.contains_key("side:calculator") {
+            self.widgets.live.insert("side:calculator".into(), SideTab::Calculator.open(widgets::now_ms()).0);
+        }
+        if matches!(self.widgets.live.get("side:files"), Some(Widget::Files { query, state: Load::Failed(_) }) if query.is_empty())
+        {
+            self.widgets.live.insert("side:files".into(), SideTab::Files.open(widgets::now_ms()).0);
+        }
+        self.view.hub.due = None;
+        self.dirty = true;
+    }
+
+    pub fn refresh_language(&mut self) {
+        let cur = language();
+        if cur == self.language {
+            return;
+        }
+        self.language = cur;
+        let settings = self.conversation.settings.clone();
+        self.refresh_language_widgets(&settings, cur);
+    }
+
     pub fn set_settings(&mut self, settings: &Settings) {
+        let old = &self.conversation.settings;
+        let lang_changed = old.language != settings.language;
+        let ui_lang = if settings.language == "uk" { Language::Uk } else { Language::En };
+        let weather_target_changed =
+            old.default_city != settings.default_city || old.weather_units != settings.weather_units;
+        let rates_target_changed = old.hub_rates != settings.hub_rates
+            || old.currency_provider != settings.currency_provider
+            || old.currency_base != settings.currency_base
+            || old.currency_quote != settings.currency_quote;
+        let news_target_changed = old.news_language != settings.news_language;
+
+        if weather_target_changed {
+            self.widgets.live.remove("hub:weather");
+            self.view.hub.due = None;
+        }
+        if rates_target_changed {
+            self.widgets.live.remove("hub:rates");
+            self.view.hub.due = None;
+            self.view.hub.rates_rx = None;
+        }
+        if news_target_changed {
+            if let Some(w) = widgets::hub_cached_for(&self.dir, settings, "news", ui_lang) {
+                self.widgets.live.insert("hub:news".into(), w);
+            } else {
+                self.widgets.live.remove("hub:news");
+            }
+            self.view.hub.due = None;
+        }
+        if lang_changed {
+            self.refresh_language_widgets(settings, ui_lang);
+            self.language = ui_lang;
+        }
         // Another window (the wizard) may have changed what the panel shows.
         if let Some(page) = self.view.settings.as_mut().filter(|p| p.settings != *settings) {
             page.reload();
@@ -848,6 +946,7 @@ impl Chat {
             page.set_settings(settings);
         }
         self.view.panel.configure(settings);
+        self.view.hub.configure(settings);
         self.conversation.set_settings(settings);
         self.dirty = true;
     }
@@ -872,7 +971,14 @@ impl Chat {
     }
 
     /// Opens next to `anchor` (screen px of the pill) or centred, or brings the window forward.
-    pub fn show(&mut self, gfx: &Gfx, theme: &Theme, monitor: Monitor, anchor: Option<(i32, i32)>) {
+    pub fn show(
+        &mut self,
+        gfx: &Gfx,
+        theme: &Theme,
+        monitor: Monitor,
+        anchor: Option<(i32, i32)>,
+        data: &crate::shell::view::BarData,
+    ) {
         let test = std::env::var_os("ECHO_TEST").is_some();
         // A wait to hide from before ends here; Windows may refuse the focus below.
         self.blur = BlurHide::default();
@@ -887,6 +993,8 @@ impl Chat {
             let rect = placement(work, anchor, px(w), px(h), px(8.0));
             DRAG_ZONE.with(|z| z.set((RECT::default(), self.scale)));
             self.visible = true;
+            self.prime_hub();
+            self.hub_snapshot(data);
             self.dirty = true;
             self.sync_placeholder_timer(true);
             // SAFETY: positions our own window without showing or activating it.
@@ -971,12 +1079,18 @@ impl Chat {
         }
         crate::shell::widgets::sudoku::save(&self.dir, &self.view.sudoku);
         self.sudoku_next_tick = None;
+        self.view.hub.cancel_drag();
         self.view.dragging_files = false;
         self.map_host.release(&mut self.map_images);
         self.view.tile_ids.clear();
         self.close_panels();
         self.view.side = None;
         self.visible = false;
+        if let Some(layers) = self.hub_layers.take() {
+            if let Err(e) = layers.remove(&self.visual) {
+                warn!("chat: {e}");
+            }
+        }
         self.placeholder_at = None;
         self.session.tooltip.dismiss();
         self.tip = (None, false);
@@ -998,22 +1112,41 @@ impl Chat {
 
     /// True when something was open.
     fn close_popups(&mut self) -> bool {
+        let player = self.view.hub.player_picker.open;
+        if player {
+            self.close_hub_player_chooser();
+        }
+        let rate_select = self.view.hub.rate_select.iter_mut().fold(false, |any, s| {
+            let was = s.open;
+            s.close();
+            any | was
+        });
+        let rates_choosing = std::mem::take(&mut self.view.hub.rates_choosing);
         let open = std::mem::take(&mut self.view.models_open)
             | std::mem::take(&mut self.view.history_open)
             | self.view.quick.take().is_some();
         let editing = self.view.rename.take().is_some();
-        self.view.confirm_delete.take().is_some() | editing | open
+        self.view.confirm_delete.take().is_some() | editing | open | player | rate_select | rates_choosing
     }
 
     /// The timer the loop needs: only while the feed is easing towards a wheel target.
+    pub(super) fn minimized(&self) -> bool {
+        // SAFETY: reading our own window's minimized state.
+        unsafe { IsIconic(self.hwnd).as_bool() }
+    }
+
     pub fn next_wake(&self) -> Option<Duration> {
         if !self.visible {
             return None;
+        }
+        if self.view.hub.edge_tick && self.hub_visible() {
+            return Some(FRAME);
         }
         if self.view.feed.is_moving()
             || self.view.news_scrolling()
             || (self.view.side.is_some() && self.view.panel.scroll.is_moving())
             || self.view.quick.as_ref().is_some_and(AliasesPanel::is_scrolling)
+            || self.view.hub.rate_select.iter().any(echo_ui::SelectState::is_scrolling)
         {
             return Some(FRAME);
         }
@@ -1021,6 +1154,12 @@ impl Chat {
             return Some(FRAME);
         }
         let mut wake = self.tick_at.map(|at| at.saturating_duration_since(Instant::now()));
+        if self.hub_visible() {
+            if let Some(at) = self.view.hub.due {
+                let d = at.saturating_duration_since(Instant::now());
+                wake = Some(wake.map_or(d, |w| w.min(d)));
+            }
+        }
         if let Some(d) = self.blur.wait(self.started.elapsed()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));
         }
@@ -1033,6 +1172,12 @@ impl Chat {
         }
         if let Some(d) = self.view.settings.as_ref().and_then(|p| p.runtime_wake()) {
             wake = Some(wake.map_or(d, |w| w.min(d)));
+        }
+        if self.hub_has("system") {
+            if let Some(at) = self.view.hub.system_due {
+                let d = at.saturating_duration_since(Instant::now());
+                wake = Some(wake.map_or(d, |w| w.min(d)));
+            }
         }
         // The player position, only while something plays.
         if let Some(d) = self.view.recordings_page.as_ref().and_then(|p| p.wake()) {
@@ -1089,6 +1234,7 @@ impl Chat {
                 self.widgets.live.get(&id)
             {
                 self.view.map.core.apply_location(loc.clone());
+                self.view.map.core.query = loc.display_name.clone();
                 self.view.map.search = echo_core::textbox::TextBox::from_text(&loc.display_name);
             }
             self.open_widget(tab_id);
@@ -1398,7 +1544,20 @@ impl Chat {
         }
         self.run_todo();
         self.widget_updates();
+        self.sync_hub();
         if self.map_host.poll(&mut self.view.map.core, &mut self.map_images) {
+            let map = &self.view.map.core;
+            if !map.query.is_empty() && !map.loading && map.error.is_none() {
+                if let Some((lat, lon)) = map.pin {
+                    let location =
+                        echo_core::widgets::map::MapLocation { lat, lon, display_name: map.location_name.clone() };
+                    if self.conversation.settings.map_location.as_ref() != Some(&location) {
+                        if let Err(e) = self.save_map_location(location) {
+                            self.view.notice = e.to_string();
+                        }
+                    }
+                }
+            }
             self.view.tile_ids = self.map_host.tile_ids().clone();
             self.dirty = true;
         }
@@ -1421,8 +1580,10 @@ impl Chat {
         self.models_listed();
         self.dirty |= self.drawn_at.elapsed() >= SPIN_FRAME && self.spinner_turns();
         self.search_replies();
+        self.dirty |= self.view.hub.edge_tick && self.hub_visible() && self.drawn_at.elapsed() >= FRAME;
         self.dirty |= self.view.news_scrolling();
         self.dirty |= self.view.side.is_some() && self.view.panel.scroll.is_moving();
+        self.dirty |= self.view.hub.rate_select.iter().any(echo_ui::SelectState::is_scrolling);
         if let Some(panel) = &mut self.view.quick {
             if self.alias_host.poll(panel) {
                 self.dirty = true;
@@ -1687,12 +1848,34 @@ impl Chat {
                 self.render(gfx, theme, Input::default());
                 return;
             }
+            if self.hub_visible() && matches!(k.key, Key::PageUp | Key::PageDown) {
+                let delta = self.view.hub.viewport.h * if k.key == Key::PageDown { 0.8 } else { -0.8 };
+                self.view.hub.offset = (self.view.hub.offset + delta).clamp(0.0, self.view.hub.max_scroll);
+                self.dirty = true;
+                self.render(gfx, theme, Input::default());
+                return;
+            }
             if k.key == Key::Escape {
+                if self.view.hub.drag.is_some() {
+                    self.render(gfx, theme, input);
+                    return;
+                }
                 if let Some(panel) = &mut self.view.quick {
                     if panel.escape() {
                         self.dirty = true;
                         return;
                     }
+                }
+                if self.view.hub.player_picker.open && self.view.hub.player_picker.escape() {
+                    self.dirty = true;
+                    return;
+                }
+                if self.view.hub.rate_select.iter().any(|s| s.open) {
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                    self.dirty = true;
+                    return;
                 }
                 if self.close_popups() {
                     self.dirty = true;
@@ -1901,6 +2084,115 @@ impl Chat {
                 self.run_suggestion(i);
                 Ok(())
             }
+            Msg::HubChooseRates => {
+                crate::shell::feature_marks::mark(&["hub:rates"]);
+                self.view.hub.rates_choosing = !self.view.hub.rates_choosing;
+                if !self.view.hub.rates_choosing {
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                }
+                Ok(())
+            }
+            Msg::HubChoosePlayer => {
+                if self.view.hub.player_picker.open {
+                    self.close_hub_player_chooser();
+                } else {
+                    self.open_hub_player_chooser(String::new());
+                }
+                Ok(())
+            }
+            Msg::HubPlayerPick(index) => {
+                if let Some(player) = self.view.hub.player_picker.picked_app(index) {
+                    if let Some(id) = self.view.hub.player_picker.icons.get(&player.target).copied() {
+                        self.view.hub.player_icon = Some(id);
+                        self.hub_player_worker.set_chosen_asked(Some(player.target.clone()));
+                    } else {
+                        self.view.hub.player_icon = None;
+                        self.hub_player_worker.set_chosen_asked(None);
+                    }
+                    self.close_hub_player_chooser();
+                    if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::App(player)) {
+                        self.view.notice = e.to_string();
+                    }
+                }
+                Ok(())
+            }
+            Msg::HubPlayerNothing => {
+                self.close_hub_player_chooser();
+                if let Err(e) = self.save_hub_player(echo_core::hub::PlayerChoice::Nothing) {
+                    self.view.notice = e.to_string();
+                }
+                Ok(())
+            }
+            Msg::HubPlayerOther => {
+                self.view.hub.player_picker.enter_other();
+                Ok(())
+            }
+            Msg::HubPlayerBack => {
+                self.view.hub.player_picker.back();
+                Ok(())
+            }
+            Msg::HubPlayerClose => {
+                self.close_hub_player_chooser();
+                Ok(())
+            }
+            Msg::HubCustomize => {
+                crate::shell::feature_marks::mark(&["hub:customize"]);
+                self.view.hub.cancel_drag();
+                self.view.hub.editing = !self.view.hub.editing;
+                if !self.view.hub.editing {
+                    self.view.hub.rates_choosing = false;
+                    for s in &mut self.view.hub.rate_select {
+                        s.close();
+                    }
+                }
+                Ok(())
+            }
+            Msg::HubEdit(edit) => {
+                if matches!(&edit, echo_core::hub::Edit::Add(id) if id == "downloads") {
+                    crate::shell::feature_marks::mark(&["hub:downloads"]);
+                }
+                self.view.hub.cancel_drag();
+                let mut cards = self.view.hub.cards.clone();
+                echo_core::hub::edit(&mut cards, edit);
+                if let Err(e) = self.save_hub_cards(cards) {
+                    self.view.notice = e.to_string();
+                }
+                Ok(())
+            }
+            Msg::HubMedia(command) => {
+                self.view.hub.media = Some(command);
+                Ok(())
+            }
+            Msg::HubOpen(id) => {
+                if id == "downloads" {
+                    crate::shell::feature_marks::mark(&["hub:downloads"]);
+                }
+                if id == "music" {
+                    if self.view.hub.music.is_none() {
+                        match &self.view.hub.player {
+                            echo_core::hub::PlayerChoice::Unset => self.open_hub_player_chooser(String::new()),
+                            echo_core::hub::PlayerChoice::Nothing => {}
+                            echo_core::hub::PlayerChoice::App(_) => self.view.hub.open = Some("music-launch"),
+                        }
+                    } else {
+                        self.view.hub.open = Some("music-launch");
+                    }
+                } else {
+                    self.view.hub.open = Some(id);
+                }
+                Ok(())
+            }
+            Msg::HubOpenDownload(index) => {
+                crate::shell::feature_marks::mark(&["hub:downloads"]);
+                if let Some(path) = self.view.hub.downloads.files.get(index).map(|f| f.path.clone()) {
+                    let _ = std::thread::Builder::new().name("echo-hub-open-download".into()).spawn(move || {
+                        let _ = echo_platform::downloads::open_file(&path);
+                    });
+                }
+                Ok(())
+            }
             Msg::OpenWidget(id) => {
                 self.open_widget(id);
                 Ok(())
@@ -1908,12 +2200,6 @@ impl Chat {
             Msg::Prompt(text) => {
                 self.view.editor = echo_ui::EditorState::from_text(&text);
                 self.submit();
-                Ok(())
-            }
-            Msg::MoreIdeas => {
-                self.view.ideas = (self.view.ideas + 4) % EXAMPLE_PROMPTS.len();
-                self.view.placeholder.advance();
-                self.sync_placeholder_timer(true);
                 Ok(())
             }
             Msg::RemoveAttachment(i) => {
@@ -2172,6 +2458,9 @@ impl Chat {
 
     fn try_render(&mut self, gfx: &Gfx, theme: &Theme, mut input: Input) -> Result<()> {
         let theme = &style::chat_theme(theme);
+        if !self.hub_visible() || self.view.quick.is_some() || self.view.history_open || self.view.models_open {
+            self.view.hub.cancel_drag();
+        }
         // A click or a change can require one more pass; never loop further than that.
         for _ in 0..3 {
             self.dirty = false;
@@ -2311,6 +2600,25 @@ impl Chat {
                     self.dirty |= page.scroll_into_view(rect);
                 }
             }
+            if self.hub_visible() && input.keys.iter().any(|k| k.key == Key::Tab) {
+                let focus = self.session.interaction.focus();
+                if let Some(hit) = self.session.frame().hits.iter().find(|h| Some(h.id) == focus) {
+                    let viewport = self.view.hub.viewport;
+                    if hit.clip == Some(viewport) {
+                        let delta = if hit.rect.y < viewport.y {
+                            hit.rect.y - viewport.y
+                        } else if hit.rect.bottom() > viewport.bottom() {
+                            hit.rect.bottom() - viewport.bottom()
+                        } else {
+                            0.0
+                        };
+                        if delta != 0.0 {
+                            self.view.hub.offset = (self.view.hub.offset + delta).clamp(0.0, self.view.hub.max_scroll);
+                            self.dirty = true;
+                        }
+                    }
+                }
+            }
             // Tab moves focus inside the settings: scroll it into view.
             if settings_open && input.keys.iter().any(|k| k.key == Key::Tab) {
                 let focus = self.session.interaction.focus();
@@ -2338,6 +2646,18 @@ impl Chat {
             if painted.editor.submitted {
                 self.submit();
             }
+            if let Some(choice) = self.view.hub.pending_rates.take() {
+                if let Err(e) = self.save_hub_rates(choice) {
+                    self.view.notice = e.to_string();
+                }
+            }
+            if let Some(cards) = self.view.hub.pending_order.take() {
+                if let Err(e) = self.save_hub_cards(cards) {
+                    self.view.hub.configure(&self.conversation.settings);
+                    self.view.notice = e.to_string();
+                }
+                self.dirty = true;
+            }
             let mut clicked = false;
             for event in events {
                 if let echo_ui::Event::Click { action: Some(action), keyboard, .. } = event {
@@ -2350,7 +2670,12 @@ impl Chat {
                 .editor_id
                 // The recordings keep the focus where it was clicked, for their arrow keys.
                 .filter(|_| clicked && self.view.settings.is_none() && self.view.recordings_page.is_none())
-                .filter(|_| self.view.side.is_none() && self.view.quick.is_none())
+                .filter(|_| {
+                    self.view.side.is_none()
+                        && self.view.quick.is_none()
+                        && !self.view.hub.player_picker.open
+                        && !self.view.hub.rates_choosing
+                })
             {
                 self.session.focus(id);
             }
@@ -2438,6 +2763,18 @@ impl Chat {
         size: (f32, f32),
         mut ops: Vec<echo_ui::DrawOp>,
     ) -> Result<(Repaint, bool)> {
+        let hub_parts = if self.hub_visible() && !ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Blur { .. })) {
+            let (base, cards, over) = super::hub_layers::split(&ops, &self.view.hub.layers, self.view.hub.viewport);
+            ops = base;
+            Some((cards, over))
+        } else {
+            None
+        };
+        if hub_parts.is_none() {
+            if let Some(layers) = self.hub_layers.take() {
+                layers.remove(&self.visual)?;
+            }
+        }
         // The settings body moves as layers of its own.
         let spec = self.view.settings.as_ref().and_then(|page| page.scroll_spec(theme));
         let list = spec.and_then(|spec| scroll_layer::split(&ops, &spec).map(|s| (spec, s)));
@@ -2458,7 +2795,7 @@ impl Chat {
             self.drop_scroller()?;
         }
         let unchanged = !fresh && ops == self.drawn.ops;
-        if unchanged && list.is_none() {
+        if unchanged && list.is_none() && hub_parts.is_none() {
             return Ok((painted, false));
         }
         if let Some(surface) = &mut self.surface {
@@ -2469,10 +2806,32 @@ impl Chat {
             for (k, v) in &self.map_images {
                 images.insert(*k, v.clone());
             }
+            for (k, v) in self.hub_player_worker.images() {
+                images.insert(*k, v.clone());
+            }
+            if let Some(page) = &self.view.settings {
+                images.extend(page.player_images());
+            }
             painted = self.drawn.paint(gfx, surface, size, ops, &images, fresh)?;
             if fresh {
                 self.visual.SetBrush(&surface.brush(gfx)?)?;
                 self.visual.cast::<Visual>()?.SetSize(Vector2 { X: px.0 as f32, Y: px.1 as f32 })?;
+            }
+            if let Some(parts) = hub_parts {
+                let layer = match self.hub_layers.take() {
+                    Some(layer) => layer,
+                    None => super::hub_layers::Cards::new(gfx, &self.visual)?,
+                };
+                self.hub_layers.insert(layer).sync(
+                    gfx,
+                    self.view.hub.viewport,
+                    self.view.hub.offset,
+                    self.scale,
+                    self.view.hub.spring,
+                    parts,
+                    size,
+                    &images,
+                )?;
             }
             if let Some((spec, parts)) = list {
                 let layer = match self.scroller.take() {
@@ -2488,6 +2847,7 @@ impl Chat {
     fn drop_scroller(&mut self) -> Result<()> {
         if self.scroller.take().is_some() {
             self.visual.Children()?.RemoveAll()?;
+            self.hub_layers = None;
         }
         Ok(())
     }

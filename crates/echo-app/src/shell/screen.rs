@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use echo_core::bar_edit::{
     edit::{self, Drop, EditMsg},
+    place::{self, AppSlot, Part},
     release::{self, Release},
     wheel::{self, WheelGesture},
 };
@@ -23,7 +24,7 @@ use echo_platform::monitors::Monitor;
 use echo_platform::overlay::Overlay;
 use echo_platform::uiloop::{MouseButton, MouseKind};
 use echo_platform::{info, warn};
-use echo_ui::{Button, Event, Hit, Input, Key, KeyPress, Mods, Point, Session, Theme, Topics, Ui};
+use echo_ui::{Button, Event, Hit, ImageId, Input, Key, KeyPress, Mods, Point, Session, Theme, Topics, Ui};
 use windows_numerics::{Vector2, Vector3};
 
 use super::actions_view::ActionMsg;
@@ -52,8 +53,10 @@ pub const CLOCK: Topics = Topics::bit(0);
 pub const PANEL: Topics = Topics::bit(1);
 pub const LAYOUT: Topics = Topics::bit(2);
 pub const DATA: Topics = Topics::bit(5);
+pub const NOTIF: Topics = Topics::bit(6);
 pub(crate) const BAR_INPUT: Topics = Topics::bit(3);
 pub(crate) const PANEL_INPUT: Topics = Topics::bit(4);
+pub(crate) const NOTIF_INPUT: Topics = Topics::bit(7);
 
 const THICKNESS_DIP: i32 = 64;
 const CARD_INSET_DIP: i32 = 0;
@@ -71,6 +74,7 @@ const LEAVE_POLL: Duration = Duration::from_millis(100);
 pub enum IslandKind {
     Bar,
     Panel,
+    Notif,
 }
 
 impl IslandKind {
@@ -78,6 +82,7 @@ impl IslandKind {
         match self {
             IslandKind::Bar => CLOCK | PANEL | LAYOUT | DATA | BAR_INPUT,
             IslandKind::Panel => PANEL | LAYOUT | DATA | CLOCK | PANEL_INPUT,
+            IslandKind::Notif => DATA | LAYOUT | NOTIF | NOTIF_INPUT,
         }
     }
 
@@ -85,6 +90,7 @@ impl IslandKind {
         match self {
             IslandKind::Bar => BAR_INPUT,
             IslandKind::Panel => PANEL_INPUT,
+            IslandKind::Notif => NOTIF_INPUT,
         }
     }
 }
@@ -125,6 +131,7 @@ struct Island {
     pager: Option<PageLayer>,
     /// Drawn or moved since screen readers were last told.
     repainted: bool,
+    pending_land: Option<ImageId>,
 }
 
 impl Island {
@@ -138,7 +145,7 @@ impl Island {
         // The bar is one opaque strip, as the old one was.
         let (tint, radius) = match kind {
             IslandKind::Bar => (1.0, BAR_RADIUS),
-            IslandKind::Panel => (0.55, PANEL_RADIUS),
+            IslandKind::Panel | IslandKind::Notif => (0.55, PANEL_RADIUS),
         };
         let style = super::look::glass_style(theme, tint);
         let glass =
@@ -162,7 +169,7 @@ impl Island {
             sliding: false,
             layers: match kind {
                 IslandKind::Bar => Some(BarLayers::new(gfx)?),
-                IslandKind::Panel => None,
+                IslandKind::Panel | IslandKind::Notif => None,
             },
             vertical: false,
             scrolls: false,
@@ -170,6 +177,7 @@ impl Island {
             pages: false,
             pager: None,
             repainted: false,
+            pending_land: None,
         })
     }
 
@@ -228,6 +236,7 @@ impl Island {
         let mut frame = perf::Frame::start(match self.kind {
             IslandKind::Bar => "bar",
             IslandKind::Panel => "panel",
+            IslandKind::Notif => "notif",
         });
         // Widths come from DirectWrite: an estimate clips what is laid out by them.
         let mut canvas = MeasuredCanvas::new(cx.gfx);
@@ -280,15 +289,27 @@ impl Island {
             (spec, look, content)
         });
         // App and shortcut icons become layers of their own on the bar.
-        let (ops, icons) = match &self.layers {
+        let bell_rect = self.layers.as_ref().and_then(|_| {
+            self.session
+                .frame()
+                .hits
+                .iter()
+                .find(|h| h.action == Some(Msg::Open(PanelKind::Notifications)))
+                .map(|h| echo_ui::Rect::new(h.rect.center().x - 12.0, h.rect.center().y - 12.0, 24.0, 24.0))
+        });
+        let (ops, icons, bell) = match &self.layers {
             Some(_) => {
                 let data = &*cx.data;
-                motion_layers::split_icons(&canvas.ops, |id| {
-                    data.apps.iter().any(|a| a.icon == Some(id))
+                let preview = data.app_drop.as_ref().and_then(|d| d.icon);
+                let (ops, icons) = motion_layers::split_icons(&canvas.ops, |id| {
+                    preview == Some(id)
+                        || data.apps.iter().any(|a| a.icon == Some(id))
                         || data.actions.shortcuts.iter().any(|s| s.1 == Some(id))
-                })
+                });
+                let (ops, bell) = motion_layers::split_bell(&ops, bell_rect);
+                (ops, icons, bell)
             }
-            None => (canvas.ops, Vec::new()),
+            None => (canvas.ops, Vec::new(), None),
         };
         if resized {
             let surface = Surface::new(cx.gfx, w, h, scale)?;
@@ -309,11 +330,17 @@ impl Island {
                 f.add(format_args!("surface={painted} resized={resized}"));
             }
         }
+        let faded = cx.data.app_drop.as_ref().and_then(|d| match d.slot {
+            AppSlot::Insert(_) => d.icon,
+            AppSlot::Move { from, .. } => cx.data.apps.get(from).and_then(|a| a.icon),
+        });
+        let land = self.pending_land.take();
         if let (Some(layers), Some(surface)) = (&mut self.layers, &self.surface) {
+            layers.set_app_drag(faded, land);
             let motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
             let islands = motion_layers::islands(&self.drawn.ops, (w, h), self.vertical);
             let look = (motion, scale, self.vertical);
-            layers.sync(cx.gfx, &self.visual, surface, &islands, &icons, &cx.data.images, look)?;
+            layers.sync(cx.gfx, &self.visual, surface, &islands, &icons, bell, &cx.data.images, look)?;
         }
         if pages.is_none() {
             self.drop_pager()?;
@@ -416,7 +443,9 @@ pub struct Screen {
     // Drop order: app bar first (it names the input window), windows last.
     appbar: Option<AppBar>,
     bar: Island,
+    notif: super::pill_notif::NotifIsland,
     panel: Island,
+    wiggle_bell_due: bool,
     /// Whether screen readers are behind what is drawn.
     a11y: echo_core::a11y_gate::Gate,
     _target: WindowTarget,
@@ -429,6 +458,7 @@ pub struct Screen {
     panel_open: bool,
     panel_kind: PanelKind,
     radio_page: Option<super::quick_view::View>,
+    weather_forecast: echo_core::weather::Forecast,
     menu_anchor: Option<(i32, i32)>,
     /// The music widget, bar DIPs.
     music_at: Option<echo_ui::Rect>,
@@ -436,6 +466,8 @@ pub struct Screen {
     update: bool,
     apps: AppPointer,
     pinned_count: usize,
+    resting_pinned_slots: Vec<(usize, f32, f32)>,
+    pinned_span: Option<(f32, f32)>,
     suppress_menu_up: bool,
     escape_captured: bool,
     outside_captured: bool,
@@ -494,6 +526,7 @@ struct Press {
     what: Held,
     /// Screen pixels along the bar: the bar itself moves while being resized.
     start: i32,
+    origin: (f32, f32),
     moved: bool,
     /// What a release would do, as last told.
     aim: Option<Release>,
@@ -505,6 +538,7 @@ struct Press {
 
 enum Held {
     Widget(String),
+    Gallery(String, String),
     /// A whole group, by the members it shows.
     Group(Vec<String>),
     /// A length handle; true at the far end.
@@ -513,8 +547,6 @@ enum Held {
 
 /// Pointer travel that turns a click into a drag, DIPs.
 const DRAG_SLOP: f32 = 6.0;
-/// A drag this close to an end of the bar turns the screen (or scrolls it), DIPs.
-const EDGE_ZONE: f32 = 40.0;
 const EDGE_PAUSE: Duration = Duration::from_millis(500);
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -540,8 +572,10 @@ impl Screen {
             echo_gfx::Appearance::new(|| echo_platform::uiloop::post(echo_platform::uiloop::Event::SystemChanged))?;
         echo_gfx::enable_host_backdrop(overlay.show_window())?;
         let mut bar = Island::new(gfx, IslandKind::Bar, target.root(), theme, scale)?;
+        let mut notif = super::pill_notif::NotifIsland::new(gfx, target.root(), theme, scale)?;
         let mut panel = Island::new(gfx, IslandKind::Panel, target.root(), theme, scale)?;
         bar.glass.set_transparency(appearance.transparency_enabled())?;
+        notif.set_transparency(appearance.transparency_enabled())?;
         panel.glass.set_transparency(appearance.transparency_enabled())?;
         let appbar = if config.register {
             match AppBar::start(overlay.input_window()) {
@@ -558,7 +592,9 @@ impl Screen {
         let screen = Screen {
             appbar,
             bar,
+            notif,
             panel,
+            wiggle_bell_due: false,
             a11y: Default::default(),
             _target: target,
             overlay,
@@ -569,11 +605,14 @@ impl Screen {
             panel_open: false,
             panel_kind: PanelKind::Calendar,
             radio_page: None,
+            weather_forecast: echo_core::weather::Forecast::Now,
             menu_anchor: None,
             music_at: None,
             update: false,
             apps: AppPointer::default(),
             pinned_count: 0,
+            resting_pinned_slots: Vec::new(),
+            pinned_span: None,
             suppress_menu_up: false,
             escape_captured: false,
             outside_captured: false,
@@ -723,6 +762,79 @@ impl Screen {
         self.button_anchor(&Msg::Open(PanelKind::Echo)).or_else(|| self.button_anchor(&card))
     }
 
+    /// Where `.exe`/`.lnk` drops can pin an app: the shown bar outside edit mode and outside
+    /// non-pinned widgets (and any open popup), in screen pixels.
+    pub fn pin_area(&self) -> Option<(Rect, Vec<Rect>)> {
+        if !self.bar.shown || self.editing {
+            return None;
+        }
+        let origin = self.monitor.rect;
+        let bar = Rect::new(
+            origin.left + self.bar.rect.left,
+            origin.top + self.bar.rect.top,
+            origin.left + self.bar.rect.right,
+            origin.top + self.bar.rect.bottom,
+        );
+        let scale = self.scale();
+        let bounds = self.bar.session.frame().bounds;
+        let mut blocked: Vec<Rect> = self
+            .bar
+            .session
+            .frame()
+            .hits
+            .iter()
+            .filter(|h| match &h.action {
+                Some(Msg::Activate(_)) | Some(Msg::Action(ActionMsg::Shortcut(_))) => false,
+                Some(_) => true,
+                None => h.rect != bounds,
+            })
+            .map(|h| {
+                let r = h.clip.map_or(h.rect, |c| h.rect.intersect(&c));
+                super::bar_tray::to_px(r, (bar.left, bar.top), scale)
+            })
+            .filter(|r| !r.is_empty())
+            .collect();
+        if self.panel.shown && !self.panel.rect.is_empty() {
+            blocked.push(Rect::new(
+                origin.left + self.panel.rect.left,
+                origin.top + self.panel.rect.top,
+                origin.left + self.panel.rect.right,
+                origin.top + self.panel.rect.bottom,
+            ));
+        }
+        Some((bar, blocked))
+    }
+
+    pub fn pin_slot_at(&self, x: i32, y: i32, prev_gap: Option<usize>) -> Option<usize> {
+        if !self.bar.shown || self.editing {
+            return None;
+        }
+        let origin = self.monitor.rect;
+        let bar = Rect::new(
+            origin.left + self.bar.rect.left,
+            origin.top + self.bar.rect.top,
+            origin.left + self.bar.rect.right,
+            origin.top + self.bar.rect.bottom,
+        );
+        if !bar.contains(x, y) {
+            return None;
+        }
+        let scale = self.scale();
+        let pos = if self.bar.vertical { (y - bar.top) as f32 / scale } else { (x - bar.left) as f32 / scale };
+        let (lo, hi) = self.pinned_span?;
+        if pos < lo || pos > hi {
+            return None;
+        }
+        let base = self.resting_pinned_slots.first().map_or(0, |s| s.0);
+        let slots: Vec<(f32, f32)> = self.resting_pinned_slots.iter().map(|&(_, a, b)| (a, b)).collect();
+        let local_prev = prev_gap.and_then(|g| g.checked_sub(base));
+        bar_apps::drop_slot(&slots, None, pos, local_prev).map(|(_, gap)| base + gap)
+    }
+
+    pub fn land_app_icon(&mut self, id: ImageId) {
+        self.bar.pending_land = Some(id);
+    }
+
     pub fn is_fullscreen(&self) -> bool {
         self.fullscreen
     }
@@ -803,7 +915,139 @@ impl Screen {
         let scale = self.scale();
         let at = Point::new((x - self.bar.rect.left) as f32 / scale, (y - self.bar.rect.top) as f32 / scale);
         let mut hits = self.bar.session.frame().hits.iter();
-        hits.any(|h| h.action == Some(Msg::Open(PanelKind::Echo)) && h.rect.contains(at))
+        hits.any(|h| matches!(h.action, Some(Msg::Open(PanelKind::Echo))) && h.rect.contains(at))
+    }
+
+    pub fn has_pill(&self, data: &BarData) -> bool {
+        let (_, card, _) = self.geometry();
+        let scale = self.scale();
+        let length = if self.bar.vertical { card.height() } else { card.width() } as f32 / scale;
+        super::bar_layout_view::pill_spot(data, self.bar.vertical, length, self.page).is_some()
+    }
+
+    pub fn has_pointer(&self) -> bool {
+        let origin = self.monitor.rect;
+        let area = Rect::new(0, 0, origin.width(), origin.height());
+        self.overlay.pointer().is_some_and(|(x, y)| area.contains(x, y))
+    }
+
+    pub fn pointer_over_notif(&self) -> bool {
+        self.notif.shown
+            && !self.notif.closing
+            && self.overlay.pointer().is_some_and(|(x, y)| self.notif.rect.contains(x, y))
+    }
+
+    pub fn wiggle_bell(&mut self) {
+        self.wiggle_bell_due = true;
+    }
+
+    fn notif_pill_rect(&self, data: &BarData, card: Rect) -> Option<Rect> {
+        let scale = self.scale();
+        if self.bar.shown {
+            if let Some(hit) =
+                self.bar.session.frame().hits.iter().find(|h| h.action == Some(Msg::Open(PanelKind::Echo)))
+            {
+                let px = |v: f32| (v * scale).round() as i32;
+                let (x, y) = (card.left + px(hit.rect.x), card.top + px(hit.rect.y));
+                return Some(Rect::new(x, y, x + px(hit.rect.w), y + px(hit.rect.h)));
+            }
+        }
+        let length = if self.bar.vertical { card.height() } else { card.width() } as f32 / scale;
+        let spot = super::bar_layout_view::pill_spot(data, self.bar.vertical, length, self.page)?;
+        let lead = super::bar_layout_view::insets(self.editing).0;
+        let pages = echo_core::bar_edit::place::screens(&data.layout.entries).len();
+        let scroll = if spot.page == self.page && spot.page + 1 == pages {
+            (self.scroll as f32).min(spot.max_scroll)
+        } else {
+            0.0
+        };
+        let along = lead + (spot.x - scroll).clamp(0.0, (spot.room - spot.width).max(0.0));
+        let px = |v: f32| (v * scale).round() as i32;
+        let cross_card = if self.bar.vertical { card.width() } else { card.height() } as f32 / scale;
+        let cross_face = if self.bar.vertical { 48.0 } else { 44.0 };
+        let inset = ((cross_card - cross_face) / 2.0).max(0.0);
+        let (off, cross_off, span, thick) = (px(along), px(inset), px(spot.width), px(cross_face));
+        Some(if self.bar.vertical {
+            Rect::new(card.left + cross_off, card.top + off, card.left + cross_off + thick, card.top + off + span)
+        } else {
+            Rect::new(card.left + off, card.top + cross_off, card.left + off + span, card.top + cross_off + thick)
+        })
+    }
+
+    fn notif_plan(
+        &self,
+        data: &BarData,
+        notif: &echo_core::notifications::WindowsNotification,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> Option<geometry::NotifPlan> {
+        let (area, card, _) = self.geometry();
+        let pill = self.notif_pill_rect(data, card)?;
+        let origin = self.monitor.rect;
+        let mut obstacles: Vec<Rect> = pill_obstacles.iter().map(|&r| local(r, origin)).collect();
+        if self.panel.shown && !self.panel.rect.is_empty() {
+            obstacles.push(self.panel.rect);
+        }
+        let dpi = self.monitor.dpi;
+        let (w_dip, h_dip) = super::pill_notif::size_dip(notif, gfx);
+        geometry::notif_card(
+            local(card, origin),
+            self.bar.shown,
+            local(pill, origin),
+            local(area, origin),
+            (px(w_dip, dpi), px(h_dip, dpi)),
+            self.config.dock,
+            px(PANEL_GAP_DIP, dpi),
+            super::pill_notif::RADIUS * self.scale(),
+            &obstacles,
+        )
+    }
+
+    pub fn notif_blocked(
+        &self,
+        data: &BarData,
+        notif: &echo_core::notifications::WindowsNotification,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> bool {
+        self.has_pill(data) && self.notif_plan(data, notif, pill_obstacles, gfx).is_none()
+    }
+
+    pub fn arrange_notif(
+        &mut self,
+        data: &BarData,
+        notif: Option<&echo_core::notifications::WindowsNotification>,
+        pill_obstacles: &[Rect],
+        gfx: &Gfx,
+    ) -> bool {
+        let plan = notif.and_then(|n| self.notif_plan(data, n, pill_obstacles, gfx));
+        let active = if plan.is_some() { notif } else { None };
+        let changed = match self.notif.arrange(plan, active, self.scale()) {
+            Ok(changed) => changed,
+            Err(e) => {
+                warn!("cannot place notification card: {e}");
+                false
+            }
+        };
+        if changed {
+            self.update_region(data);
+        }
+        changed
+    }
+
+    pub fn poll_notif_close(&mut self) -> bool {
+        match self.notif.poll_close() {
+            Ok(done) => {
+                if done {
+                    self.released = true;
+                }
+                done
+            }
+            Err(e) => {
+                warn!("notification close poll: {e}");
+                false
+            }
+        }
     }
     /// Turns inline IME on while the pill is typed into; `caret` is in bar DIPs.
     pub fn set_inline_ime(&self, caret: Option<f32>) {
@@ -1265,7 +1509,9 @@ impl Screen {
             return false;
         }
         let (lx, ly) = (x - self.monitor.rect.left, y - self.monitor.rect.top);
-        if (self.panel.shown && self.panel.rect.contains(lx, ly)) || (self.bar.shown && self.bar.rect.contains(lx, ly))
+        if (self.panel.shown && self.panel.rect.contains(lx, ly))
+            || (self.notif.shown && !self.notif.closing && self.notif.rect.contains(lx, ly))
+            || (self.bar.shown && self.bar.rect.contains(lx, ly))
         {
             return false;
         }
@@ -1293,27 +1539,12 @@ impl Screen {
     }
 
     fn pinned_slots(&self) -> Vec<(f32, f32)> {
-        let mut slots: Vec<(usize, f32, f32)> = self
-            .bar
-            .session
-            .frame()
-            .hits
-            .iter()
-            .filter_map(|h| match h.action {
-                Some(Msg::Activate(i)) if i < self.pinned_count => {
-                    let (a, b) =
-                        if self.bar.vertical { (h.rect.y, h.rect.bottom()) } else { (h.rect.x, h.rect.right()) };
-                    Some((i, a, b))
-                }
-                _ => None,
-            })
-            .collect();
-        slots.sort_by_key(|s| s.0);
-        slots.into_iter().map(|(_, a, b)| (a, b)).collect()
+        self.resting_pinned_slots.iter().map(|&(_, a, b)| (a, b)).collect()
     }
     pub fn appearance_changed(&mut self) {
         let on = self.appearance.transparency_enabled();
         let _ = self.bar.glass.set_transparency(on);
+        let _ = self.notif.set_transparency(on);
         let _ = self.panel.glass.set_transparency(on);
     }
     pub fn id(&self) -> isize {
@@ -1402,6 +1633,9 @@ impl Screen {
 
     /// Shows the gallery and lets the bar's widgets be moved.
     pub fn set_editing(&mut self, on: bool) {
+        if self.press.as_ref().is_some_and(|p| matches!(p.what, Held::Gallery(..))) {
+            self.cancel_drag();
+        }
         self.editing = on;
         self.press = None;
         self.edge = None;
@@ -1428,8 +1662,10 @@ impl Screen {
         let from = self.position();
         self.page = page;
         // A widget being dragged stays under the pointer only if the screen changes at once.
-        let dragging =
-            self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Group(_)));
+        let dragging = self
+            .press
+            .as_ref()
+            .is_some_and(|p| p.moved && matches!(p.what, Held::Widget(_) | Held::Gallery(..) | Held::Group(_)));
         let still = echo_gfx::motion_prefs().reduced || dragging;
         self.slide = (!still).then_some(Slide { from, since: None });
     }
@@ -1472,12 +1708,15 @@ impl Screen {
                 changed |= self.turn_page(dir);
                 self.edge = Some((dir, at + EDGE_PAUSE));
             } else {
-                let next = (self.scroll + f64::from(dir) * 8.0).clamp(0.0, f64::from(self.max_scroll));
+                let next =
+                    f64::from(echo_core::bar_edit::drag::edge_scroll(self.scroll as f32, self.max_scroll, dir, 1.0));
                 if next != self.scroll {
                     self.scroll = next;
                     changed |= BAR_INPUT;
+                    self.edge = Some((dir, Instant::now() + FRAME));
+                } else {
+                    self.edge = None;
                 }
-                self.edge = Some((dir, Instant::now() + FRAME));
             }
         }
         changed
@@ -1544,6 +1783,15 @@ impl Screen {
     /// Drops a widget, pinned-button or resize drag without changing anything; true if there was one.
     pub fn cancel_drag(&mut self) -> bool {
         self.edge = None;
+        if self.press.as_ref().is_some_and(|p| matches!(p.what, Held::Gallery(..))) {
+            // A later button-up must not turn a cancelled tile drag into a click.
+            self.held = false;
+            self.captured = None;
+            let away = Input::default().release(Button::Left);
+            let _ = self.panel.session.step(&away);
+            self.panel.pending_input = Input::default();
+            self.panel.pending_events.clear();
+        }
         let app_drag = self.apps.cancel_drag();
         if app_drag {
             self.actions.push(Msg::AppDrag(None));
@@ -1551,7 +1799,9 @@ impl Screen {
         let edit_drag = match self.press.take().filter(|p| p.moved) {
             Some(press) => {
                 match press.what {
-                    Held::Widget(_) | Held::Group(_) => self.actions.push(Msg::Edit(EditMsg::CancelDrag)),
+                    Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
+                        self.actions.push(Msg::Edit(EditMsg::CancelDrag))
+                    }
                     Held::Handle(_) => {
                         self.config.length_pct = press.length.1;
                         self.arrange();
@@ -1577,7 +1827,7 @@ impl Screen {
     /// What letting go of the held widget or group at `(x, y)` would do.
     fn release_at(&self, x: i32, y: i32, card: Option<&Msg>, held: &Held) -> Release {
         let ids = match held {
-            Held::Widget(id) => std::slice::from_ref(id),
+            Held::Widget(id) | Held::Gallery(id, _) => std::slice::from_ref(id),
             Held::Group(members) => members,
             Held::Handle(_) => return Release::OnBar,
         };
@@ -1588,7 +1838,14 @@ impl Screen {
         let (scale, bar) = (self.scale(), self.bar.rect);
         let dip = |v: i32| v as f32 / scale;
         let (x, y) = (dip(x - bar.left), dip(y - bar.top));
-        release::release(x, y, dip(bar.width()), dip(bar.height()), card, release::removable(ids))
+        release::release(
+            x,
+            y,
+            dip(bar.width()),
+            dip(bar.height()),
+            card,
+            !matches!(held, Held::Gallery(..)) && release::removable(ids),
+        )
     }
 
     /// The drag of a widget or a length handle.
@@ -1602,22 +1859,29 @@ impl Screen {
             MouseKind::Down(MouseButton::Left) => {
                 let (slots, length) = self.slots();
                 let mut grab = (0.0, 0.0);
-                let what = match under {
-                    Some(Msg::Edit(EditMsg::Select(id))) => {
-                        // Alt picks up the whole group, as in the old bar.
-                        match self.group_of(&id).filter(|_| echo_platform::modifiers::alt_down()) {
-                            Some(members) => Some(Held::Group(members)),
-                            None => {
-                                if let Some(s) = slots.iter().find(|s| s.0 == id) {
-                                    grab = (pos - s.1, s.2 - s.1);
+                let what = match card.as_ref() {
+                    Some(Msg::Edit(EditMsg::Tile(id, variant, _))) => {
+                        let width = if vertical { 36.0 } else { super::gallery_view::face_width(id, variant) };
+                        grab = (width / 2.0, width);
+                        Some(Held::Gallery(id.clone(), variant.clone()))
+                    }
+                    _ => match under {
+                        Some(Msg::Edit(EditMsg::Select(id))) => {
+                            // Alt picks up the whole group, as in the old bar.
+                            match self.group_of(&id).filter(|_| echo_platform::modifiers::alt_down()) {
+                                Some(members) => Some(Held::Group(members)),
+                                None => {
+                                    if let Some(s) = slots.iter().find(|s| s.0 == id) {
+                                        grab = (pos - s.1, s.2 - s.1);
+                                    }
+                                    Some(Held::Widget(id))
                                 }
-                                Some(Held::Widget(id))
                             }
                         }
-                    }
-                    Some(Msg::Edit(EditMsg::SelectGroup(members))) => Some(Held::Group(members)),
-                    Some(Msg::Edit(EditMsg::Handle(end))) => Some(Held::Handle(end)),
-                    _ => None,
+                        Some(Msg::Edit(EditMsg::SelectGroup(members))) => Some(Held::Group(members)),
+                        Some(Msg::Edit(EditMsg::Handle(end))) => Some(Held::Handle(end)),
+                        _ => None,
+                    },
                 };
                 if let Some(Held::Group(members)) = &what {
                     let shown = slots.iter().filter(|s| members.contains(&s.0));
@@ -1625,20 +1889,33 @@ impl Screen {
                     grab = (pos - a, b - a);
                 }
                 let length = (length, self.config.length_pct);
-                self.press = what.map(|what| Press { what, start: along, moved: false, aim: None, grab, length });
+                self.press = what.map(|what| Press {
+                    what,
+                    start: along,
+                    origin: (x as f32 / scale, y as f32 / scale),
+                    moved: false,
+                    aim: None,
+                    grab,
+                    length,
+                });
             }
             MouseKind::Up(MouseButton::Left) => {
                 self.edge = None;
                 let Some(press) = self.press.take().filter(|p| p.moved) else { return Topics::NONE };
                 match press.what {
-                    Held::Widget(_) | Held::Group(_) => {
+                    Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
                         let (id, group) = match &press.what {
-                            Held::Widget(id) => (id.clone(), false),
+                            Held::Widget(id) | Held::Gallery(id, _) => (id.clone(), false),
                             Held::Group(members) => (members[0].clone(), true),
                             Held::Handle(_) => return Topics::NONE,
                         };
-                        let drop =
-                            |id, to| Msg::Edit(if group { EditMsg::DropGroup(id, to) } else { EditMsg::Drop(id, to) });
+                        let drop = |id, to| {
+                            Msg::Edit(match &press.what {
+                                Held::Gallery(_, variant) => EditMsg::GalleryDrop(id, variant.clone(), to),
+                                _ if group => EditMsg::DropGroup(id, to),
+                                _ => EditMsg::Drop(id, to),
+                            })
+                        };
                         let msg = match self.release_at(x, y, card.as_ref(), &press.what) {
                             Release::Screen(i) => drop(id, Some(Drop::Screen(i))),
                             Release::Remove if group => Msg::Edit(EditMsg::RemoveGroup(id)),
@@ -1664,14 +1941,25 @@ impl Screen {
                 // Away from the bar counts as dragging too, so that such a release can cancel.
                 let across = if vertical { x - bar.left } else { y - bar.top };
                 let thick = if vertical { bar.width() } else { bar.height() };
-                press.moved |= (along - press.start).abs() as f32 / scale > DRAG_SLOP || across < 0 || across > thick;
+                press.moved |= if matches!(press.what, Held::Gallery(..)) {
+                    echo_core::bar_edit::drag::gallery_moved(
+                        press.origin,
+                        (x as f32 / scale, y as f32 / scale),
+                        DRAG_SLOP,
+                    )
+                } else {
+                    (along - press.start).abs() as f32 / scale > DRAG_SLOP || across < 0 || across > thick
+                };
                 let mut changed = Topics::NONE;
                 if press.moved {
                     match press.what {
-                        Held::Widget(_) | Held::Group(_) => {
+                        Held::Widget(_) | Held::Gallery(..) | Held::Group(_) => {
                             let (id, grab) = match &press.what {
                                 Held::Group(members) => (&members[0], EditMsg::GrabGroup(press.grab.0, press.grab.1)),
                                 Held::Widget(id) => (id, EditMsg::Grab(press.grab.0, press.grab.1)),
+                                Held::Gallery(id, variant) => {
+                                    (id, EditMsg::GalleryGrab(variant.clone(), press.grab.0, press.grab.1))
+                                }
                                 Held::Handle(_) => return Topics::NONE,
                             };
                             if !was_moved {
@@ -1686,9 +1974,7 @@ impl Screen {
                             let length = if vertical { bar.height() } else { bar.width() } as f32 / scale;
                             let dir = match () {
                                 _ if aim != Release::OnBar || across < 0 || across > thick => 0,
-                                _ if pos < EDGE_ZONE => -1,
-                                _ if pos > length - EDGE_ZONE => 1,
-                                _ => 0,
+                                _ => echo_core::bar_edit::drag::edge_direction(pos, length),
                             };
                             let pause = if self.page_count > 1 { EDGE_PAUSE } else { FRAME };
                             self.edge = match self.edge {
@@ -1752,8 +2038,7 @@ impl Screen {
 
     /// Whether a playing track's progress is drawn: the clock then follows it.
     pub fn shows_progress(&self, data: &BarData) -> bool {
-        (self.panel_open && self.panel_kind == PanelKind::Music)
-            || (self.bar.shown && data.actions.progress_drawn.get())
+        self.bar.shown && data.actions.progress_drawn.get()
     }
 
     /// The bar card and the edge thread, in screen pixels.
@@ -1916,9 +2201,56 @@ impl Screen {
                     self.scroll = self.scroll.min(f64::from(max_scroll));
                     self.page_count = page_count;
                     self.page = self.page.min(page_count - 1);
+
+                    let length = if vertical { self.bar.rect.height() } else { self.bar.rect.width() } as f32 / scale;
+                    let (lead, tail) = super::bar_layout_view::insets(cx.data.edit.is_some());
+                    let room = (length - lead - tail).max(0.0);
+                    let mut content = super::bar_layout_view::content(cx.data, vertical, length);
+                    let current = place::place(&cx.data.layout, content, room);
+                    content.app_slot = None;
+                    let resting = place::place(&cx.data.layout, content, room);
+                    let pages = place::screens(&cx.data.layout.entries).len();
+                    let scrolled = |max_s: f32| {
+                        if self.page + 1 == pages {
+                            (self.scroll as f32).min(max_s)
+                        } else {
+                            0.0
+                        }
+                    };
+                    let cur_shift = lead - scrolled(current.last_scroll);
+                    let rest_shift = lead - scrolled(resting.last_scroll);
+                    let pinned_entry = cx.data.layout.entries.iter().position(|e| e.id == "pinned");
+                    self.pinned_span = pinned_entry.and_then(|ei| {
+                        let mut lo = f32::MAX;
+                        let mut hi = f32::MIN;
+                        for item in current.items.iter().filter(|i| i.page == self.page && i.unit.entry == ei) {
+                            lo = lo.min(item.x + cur_shift);
+                            hi = hi.max(item.x + cur_shift + item.unit.width);
+                        }
+                        (lo < hi).then(|| (lo.max(lead), hi.min(lead + room))).filter(|(a, b)| a < b)
+                    });
+                    self.resting_pinned_slots = resting
+                        .items
+                        .iter()
+                        .filter(|i| i.page == self.page)
+                        .filter_map(|item| match item.unit.part {
+                            Part::App(i) if i < self.pinned_count => {
+                                let a = item.x + rest_shift;
+                                Some((i, a, a + item.unit.width))
+                            }
+                            _ => None,
+                        })
+                        .collect();
                 }
                 self.motion = cx.data.actions.motion.resolve(echo_gfx::motion_prefs().reduced);
-                result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in())
+                result.and_then(|()| self.hop(cx.data)).and_then(|()| self.slide_in()).and_then(|()| {
+                    if std::mem::take(&mut self.wiggle_bell_due) && self.bar.shown {
+                        if let Some(layers) = &self.bar.layers {
+                            layers.wiggle_bell(&self.bar.visual.Compositor()?, echo_gfx::motion_prefs().reduced)?;
+                        }
+                    }
+                    Ok(())
+                })
             }
             IslandKind::Panel => {
                 let kind = self.panel_kind;
@@ -1926,27 +2258,32 @@ impl Screen {
                 self.panel.pages = kind == PanelKind::Quick;
                 self.panel.paint(cx, scale, |ui, data| view::panel_mut(ui, data, kind))
             }
+            IslandKind::Notif => self.notif.paint(cx, cx.data.notifications.active.as_ref(), scale),
         }
     }
 
     /// Shows or hides the hover tooltip of the bar; run after painting, so the record is current.
     pub fn sync_tooltip(&mut self, gfx: &Gfx, theme: &Theme, now_ms: u32) {
-        // Window previews take the place of an app button's tooltip.
-        let allowed = self.bar.shown && !self.editing && !self.is_preview_open();
-        let session = &mut self.bar.session;
-        let hover = session.interaction.hovered().filter(|_| allowed).and_then(|id| session.frame().hit(id));
-        let hover = hover.and_then(|h| h.tooltip.clone().map(|text| (h.id, h.rect, text)));
-        let hover = hover.as_ref().map(|(id, rect, text)| (*id, *rect, text.as_str()));
-        session.tooltip.tick(hover, false, u64::from(now_ms));
+        let tick = |session: &mut Session<Msg>, allowed: bool| -> Option<String> {
+            let hover = session.interaction.hovered().filter(|_| allowed).and_then(|id| session.frame().hit(id));
+            let hover = hover.and_then(|h| h.tooltip.clone().map(|text| (h.id, h.rect, text)));
+            let hover = hover.as_ref().map(|(id, rect, text)| (*id, *rect, text.as_str()));
+            session.tooltip.tick(hover, false, u64::from(now_ms));
+            session.tooltip.visible().map(|(_, text)| text.to_string())
+        };
+        let bar_allowed = self.bar.shown && !self.editing && !self.is_preview_open();
+        let panel_allowed = self.panel.shown && !self.editing;
+        let panel_tip = tick(&mut self.panel.session, panel_allowed);
+        let bar_tip = tick(&mut self.bar.session, bar_allowed);
         let scale = self.scale();
         let root = self._target.root();
-        let shown = match self.bar.session.tooltip.visible() {
-            Some((_, text)) => {
+        let shown = match panel_tip.or(bar_tip) {
+            Some(text) => {
                 let at = (self.pointer_at.0 as f32, self.pointer_at.1 as f32);
                 let area = (0.0, 0.0, self.monitor.rect.width() as f32, self.monitor.rect.height() as f32);
                 let top = self.config.dock == Dock::Top;
-                self.tip
-                    .show(gfx, root, (theme.kind, scale), text, |size| bar_tooltip::place(at, size, area, top, scale))
+                let place = |size| bar_tooltip::place(at, size, area, top, scale);
+                self.tip.show(gfx, root, (theme.kind, scale), &text, place)
             }
             None => self.tip.hide(root),
         };
@@ -1963,6 +2300,9 @@ impl Screen {
         if let Some(Err(e)) = self.bar.layers.as_mut().map(|l| l.repaint_lost(gfx)) {
             warn!("cannot repaint the icons after a device loss: {e}");
         }
+        if let Err(e) = self.notif.on_devices_changed(gfx) {
+            warn!("cannot repaint the notification card after a device loss: {e}");
+        }
         for island in [&mut self.bar, &mut self.panel] {
             let _ = island.glass.on_devices_changed(gfx);
             // The next paint draws it all again.
@@ -1978,7 +2318,10 @@ impl Screen {
     pub fn update_region(&mut self, data: &BarData) {
         self.sync_previews(data);
         let whole = |i: &Island| i.shown.then_some(i.rect);
-        let rects = input_region(whole(&self.bar), whole(&self.panel), self.thread);
+        let mut rects = input_region(whole(&self.bar), whole(&self.panel), self.thread);
+        if self.notif.shown && !self.notif.closing && !self.notif.rect.is_empty() {
+            rects.push(self.notif.rect);
+        }
         if rects != self.region {
             self.overlay.set_input_region(&rects);
             self.region = rects;
@@ -1991,14 +2334,20 @@ impl Screen {
             || self.slide.is_some()
             || matches!(self.visibility.phase(), Phase::Hiding | Phase::Revealing)
             || (self.aliases_open() && data.actions.aliases_panel.is_scrolling())
+            || (self.tool_popup() == Some(PanelKind::Calendar) && data.calendar.scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::IpCalc) && data.tools.ip_ui.is_scrolling())
+            || (self.tool_popup() == Some(PanelKind::Notifications) && data.notifications.scroll.is_moving())
+            || (self.tool_popup() == Some(PanelKind::Downloads) && data.tools.downloads_scroll.is_moving())
             || (self.tool_popup() == Some(PanelKind::Update) && data.update.is_scrolling())
     }
 
     /// Tells screen readers about the bar and its popup (both live in the input window). Called
     /// on every pass of the loop, so that the pass after a motion catches up.
     pub fn publish_a11y(&mut self, data: &BarData) {
-        if std::mem::take(&mut self.bar.repainted) | std::mem::take(&mut self.panel.repainted) {
+        if std::mem::take(&mut self.bar.repainted)
+            | std::mem::take(&mut self.panel.repainted)
+            | std::mem::take(&mut self.notif.repainted)
+        {
             self.a11y.drawn();
         }
         let moving = self.moving(data);
@@ -2013,8 +2362,11 @@ impl Screen {
         };
         let bar = part(&self.bar).map(|at| (&self.bar.session, at));
         let panel = part(&self.panel).map(|at| (&self.panel.session, at, self.panel_kind));
+        let notif = (self.notif.shown && !self.notif.closing && !self.notif.rect.is_empty()).then(|| {
+            (&self.notif.session, Point::new(self.notif.rect.left as f32 / scale, self.notif.rect.top as f32 / scale))
+        });
         let size = (self.monitor.rect.width() as f32 / scale, self.monitor.rect.height() as f32 / scale);
-        let tree = super::uia_surfaces::bar_tree(data, bar, panel, keyboard, size);
+        let tree = super::uia_surfaces::bar_tree(data, bar, panel, notif, keyboard, size);
         let how = super::uia::Behaviour { leave: true, focus_fields: true, ..Default::default() };
         super::uia::publish_tree(self.overlay.input_window(), tree, scale, how);
     }
@@ -2037,8 +2389,20 @@ impl Screen {
         }
         let scale = self.scale();
         let under = |i: &Island| pointer.filter(|&(x, y)| i.shown && i.rect.contains(x, y)).is_some();
+        let under_notif =
+            pointer.is_some_and(|(x, y)| self.notif.shown && !self.notif.closing && self.notif.rect.contains(x, y));
         // The pressed island keeps the pointer until release, as the capture does.
-        let target = self.captured.or_else(|| [&self.panel, &self.bar].into_iter().find(|i| under(i)).map(|i| i.kind));
+        let target = self.captured.or_else(|| {
+            if under(&self.panel) {
+                Some(IslandKind::Panel)
+            } else if under_notif {
+                Some(IslandKind::Notif)
+            } else if under(&self.bar) {
+                Some(IslandKind::Bar)
+            } else {
+                None
+            }
+        });
         match kind {
             MouseKind::Down(_) => self.captured = target,
             MouseKind::Up(_) => self.captured = None,
@@ -2116,12 +2480,10 @@ impl Screen {
         }
         let line = match target {
             Some(IslandKind::Bar) if !self.editing => hit(&self.bar).map(|h| (h, self.bar.rect)),
-            Some(IslandKind::Panel) if self.panel_kind == PanelKind::Music => {
-                hit(&self.panel).map(|h| (h, self.panel.rect))
-            }
             _ => None,
         };
         self.seek_pointer(x, line, kind);
+        let gallery_dragged = self.press.as_ref().is_some_and(|p| p.moved && matches!(p.what, Held::Gallery(..)));
         let under_bar = (target == Some(IslandKind::Bar)).then(|| hit(&self.bar)).flatten().and_then(|h| h.action);
         if self.editing {
             let card = under(&self.panel).then(|| hit(&self.panel)).flatten().and_then(|h| h.action);
@@ -2164,7 +2526,9 @@ impl Screen {
                 }
             }
             MouseKind::Up(MouseButton::Middle) => {
-                if let Some(i) = button {
+                if target == Some(IslandKind::Notif) {
+                    self.actions.push(Msg::Notif(super::popups::NotifMsg::DismissPill));
+                } else if let Some(i) = button {
                     self.actions.push(Msg::MiddleClick(i));
                 }
             }
@@ -2173,7 +2537,8 @@ impl Screen {
                 let bar_pos = ((x - self.bar.rect.left) as f32 / scale, (y - self.bar.rect.top) as f32 / scale);
                 let bar_size = (self.bar.rect.width() as f32 / scale, self.bar.rect.height() as f32 / scale);
                 if let Some(gap) = self.apps.moved(at, &slots, bar_pos, bar_size, self.bar.vertical) {
-                    self.actions.push(Msg::AppDrag(gap));
+                    let slot = gap.map(|(from, to)| AppSlot::Move { from, to });
+                    self.actions.push(Msg::AppDrag(slot));
                 }
             }
             _ => {}
@@ -2192,6 +2557,9 @@ impl Screen {
         {
             self.close_panel();
             changed |= PANEL;
+        }
+        if kind == MouseKind::Up(MouseButton::Right) && target == Some(IslandKind::Notif) {
+            self.actions.push(Msg::Notif(super::popups::NotifMsg::DismissPill));
         }
         if kind == MouseKind::Up(MouseButton::Right) && target == Some(IslandKind::Bar) {
             let suppressed = std::mem::take(&mut self.suppress_menu_up);
@@ -2278,6 +2646,30 @@ impl Screen {
             }
             actions.extend(island.input(&input, &mut changed));
         }
+        if (self.notif.shown && !self.notif.closing) || self.notif.pointer_inside {
+            let is_target = target == Some(IslandKind::Notif);
+            if is_target || self.notif.pointer_inside {
+                let point = pointer.filter(|_| is_target).map(|(x, y)| {
+                    Point::new((x - self.notif.rect.left) as f32 / scale, (y - self.notif.rect.top) as f32 / scale)
+                });
+                self.notif.pointer_inside = point.is_some();
+                let mut input = Input::default().with_pointer(point).at_time(u64::from(now_ms));
+                let button = |b| match b {
+                    MouseButton::Left => Button::Left,
+                    MouseButton::Middle => Button::Middle,
+                    MouseButton::Right => Button::Right,
+                };
+                input = match kind {
+                    MouseKind::Down(b) if is_target => input.press(button(b)),
+                    MouseKind::Up(b) if is_target => input.release(button(b)),
+                    _ => input,
+                };
+                if self.held && !matches!(kind, MouseKind::Down(MouseButton::Left)) {
+                    input = input.hold(Button::Left);
+                }
+                actions.extend(self.notif.input(&input, &mut changed, NOTIF_INPUT));
+            }
+        }
         if let MouseKind::Wheel(d) = kind {
             if self.editing && self.panel_kind == PanelKind::Gallery && target == Some(IslandKind::Panel) {
                 self.actions.push(Msg::Edit(EditMsg::Scroll(-(d as f32) / 120.0)));
@@ -2296,13 +2688,20 @@ impl Screen {
             }
         }
         for action in actions {
+            if gallery_dragged && matches!(action, Msg::Edit(EditMsg::Tile(..))) {
+                continue;
+            }
             // A drag that ends where it began is not a click.
             if dragged && matches!(action, Msg::Activate(_)) {
                 continue;
             }
-            if self.editing && !matches!(action, Msg::Edit(_)) {
+            if self.editing && !matches!(action, Msg::Edit(_) | Msg::Notif(_)) {
                 continue;
             }
+            let action = match action {
+                Msg::Edit(EditMsg::Tile(_, _, click)) => Msg::Edit(*click),
+                other => other,
+            };
             match action {
                 // The screen chips only switch what is shown.
                 Msg::Edit(EditMsg::ToScreen(ref id, page)) if id.is_empty() => {
@@ -2341,16 +2740,41 @@ impl Screen {
                     self.close_panel();
                     changed |= PANEL;
                 }
+                Msg::Weather(super::popups::weather::WeatherMsg::Forecast(forecast)) => {
+                    self.panel_open =
+                        !self.panel_open || self.panel_kind != PanelKind::Weather || self.weather_forecast != forecast;
+                    self.panel_kind = PanelKind::Weather;
+                    self.weather_forecast = forecast;
+                    self.radio_page = None;
+                    self.menu_anchor = Some((x, y));
+                    self.actions.push(action);
+                    changed |= PANEL;
+                }
                 Msg::Weather(_) | Msg::Player(_) => self.actions.push(action),
                 Msg::Quota(super::quota_view::QuotaMsg::Close) => {
                     self.close_panel();
                     changed |= PANEL;
                 }
                 Msg::Quota(_) | Msg::Speed(_) => self.actions.push(action),
+                Msg::Notif(super::popups::NotifMsg::Close) => {
+                    self.close_panel();
+                    changed |= PANEL;
+                }
+                Msg::Notif(_) => {
+                    if matches!(action, Msg::Notif(super::popups::NotifMsg::ClearAll)) {
+                        changed |= PANEL;
+                    }
+                    self.actions.push(action);
+                }
                 Msg::Open(kind) => {
                     self.radio_page = None;
-                    self.panel_open = !self.panel_open || self.panel_kind != kind;
+                    self.panel_open = !self.panel_open
+                        || self.panel_kind != kind
+                        || (kind == PanelKind::Weather && self.weather_forecast != echo_core::weather::Forecast::Now);
                     self.panel_kind = kind;
+                    if kind == PanelKind::Weather {
+                        self.weather_forecast = echo_core::weather::Forecast::Now;
+                    }
                     info!("panel open: {}", self.panel_open);
                     // Several chips open it: it comes up at the one clicked.
                     if kind == PanelKind::SystemLoad {
@@ -2395,7 +2819,7 @@ impl Screen {
                     self.close_panel();
                     changed |= PANEL;
                 }
-                Msg::CalendarShift(_)
+                Msg::Calendar(_)
                 | Msg::OpenUpdate
                 | Msg::Update(_)
                 | Msg::PasswordPopup(_)
@@ -2462,10 +2886,14 @@ impl Screen {
         let slide = slide.map(|s| SLIDE.saturating_sub(s.elapsed()).max(Duration::from_millis(1)));
         let edge = self.edge.map(|e| e.1.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)));
         // One wake to show the tooltip and one to take it away.
-        let tip = self.bar.session.tooltip.next_deadline();
+        let tip = [self.bar.session.tooltip.next_deadline(), self.panel.session.tooltip.next_deadline()]
+            .into_iter()
+            .flatten()
+            .min();
         let tip = tip.map(|at| Duration::from_millis(at.saturating_sub(u64::from(now_ms)).max(1)));
         let hide = self.visibility.left_ms(now_ms).map(|ms| Duration::from_millis(u64::from(ms.max(1))));
-        [hover, self.next_reveal_poll(now_ms), slide, edge, tip, hide].into_iter().flatten().min()
+        let notif_close = self.notif.close_wait();
+        [hover, self.next_reveal_poll(now_ms), slide, edge, tip, hide, notif_close].into_iter().flatten().min()
     }
 
     fn next_reveal_poll(&self, now_ms: u32) -> Option<Duration> {

@@ -2,12 +2,15 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use echo_core::{
-    i18n::{tr, tr_args},
+    i18n::{language, tr, tr_args},
     settings::Settings,
     settings_form::{
         format_bytes_auto, Context, Id, StorageSummary, UnusedStt, AUTO_UPDATE_HINT, RETIRED_VOICES, TTS_VOICES,
     },
-    update::desk::{Status, Work},
+    update::{
+        desk::{Status, Work},
+        notes::has_whats_new,
+    },
 };
 use echo_ui::{Point, Rect, Role, TextAlign, Ui};
 use echo_voice::{
@@ -53,7 +56,7 @@ impl SettingsPage {
                     }
                     right -= 10.0;
                 }
-                if status.offer.is_some() || status.installed.is_some() {
+                if has_whats_new(&status, env!("CARGO_PKG_VERSION"), language()) {
                     let caption = tr("What's new");
                     let at = Rect::new(right - width(ui, caption), area.y + 21.0, width(ui, caption), 30.0);
                     let pressed = if status.offer.is_some() {

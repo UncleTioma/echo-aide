@@ -251,7 +251,8 @@ fn perform_launch(
     match action {
         slash::Action::OpenTerminal => open_result("wt.exe", "", None, admin),
         slash::Action::OpenBrowser { url } => {
-            open_result(url.as_deref().unwrap_or("https://www.google.com"), "", None, false)
+            let target = slash::normalize_browser_target(url.as_deref().unwrap_or("https://www.google.com"));
+            open_result(&target, "", None, false)
         }
         slash::Action::Clipboard { shelf } => {
             uiloop::post(uiloop::Event::ClipboardShow { shelf: *shelf });
@@ -293,10 +294,13 @@ fn perform_launch(
                     if host.is_empty() {
                         return ActionExec::Failed(tr("Usage: /rdp <host> [username]").into());
                     }
-                    let mut cli = format!("/v:{host}");
-                    if let Some(user) = args.get("username").filter(|u| !u.is_empty()) {
-                        cli.push_str(&format!(" /u:{user}"));
-                    }
+                    let cli = match echo_core::commands::params::rdp_arguments(
+                        host,
+                        args.get("username").map(String::as_str),
+                    ) {
+                        Ok(cli) => cli,
+                        Err(_) => return ActionExec::Failed(tr("Invalid Remote Desktop address or user name").into()),
+                    };
                     open_result("mstsc.exe", &cli, None, admin)
                 }
                 ("open_app", ConfigAction::Widget { args }) => {

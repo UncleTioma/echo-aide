@@ -5,8 +5,9 @@ use echo_core::bar_actions::{
     self as core, ActionItem, ActionKind, MediaCommand, RecorderChip, Shortcut as CoreShortcut,
 };
 use echo_core::commands::timers::{Phase, PomodoroStatus};
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr;
-use echo_core::music_player::idle_name;
+use echo_core::music_player::{idle_name, playing_name};
 use echo_motion::bar::BarMotionPrefs;
 use echo_ui::{Color, ImageId, Rect, Role, Spec, TextAlign, TextOpts, TextStyle, ThemeKind, Ui};
 use echo_voice::recorder::Status;
@@ -294,25 +295,22 @@ fn transport(ui: &mut Ui<Msg>, key: &str, r: Rect, icon: Icon, name: &str, comma
 /// Nothing plays: a button that opens the chosen player, or asks which one.
 fn idle_music(ui: &mut Ui<Msg>, player: &PlayerCard, r: Rect) {
     let t = ui.theme();
-    let name = idle_name(player.chosen.as_ref().map(|p| p.name.as_str()), player.starting, player.nothing);
-    if player.nothing {
+    let name = idle_name(&player.choice, player.starting);
+    if matches!(player.choice, PlayerChoice::Nothing) {
         // Not a button: only named and right-clickable.
         ui.block(r, &name);
         return lucide::draw(ui, Icon::Music, r, 20.0, t.icon);
     }
-    let action = match player.chosen {
-        Some(_) => Msg::Player(PlayerMsg::Open),
-        None => Msg::Open(PanelKind::Player),
+    let action = match player.choice {
+        PlayerChoice::App(_) => Msg::Player(PlayerMsg::Open),
+        PlayerChoice::Unset => Msg::Open(PanelKind::Player),
+        PlayerChoice::Nothing => unreachable!(),
     };
     hit(ui, "open-player", r, &name, action);
-    let picture = |ui: &mut Ui<Msg>| match player.icon.filter(|_| player.chosen.is_some()) {
-        Some(id) => ui.image(id, Rect::new(r.x + (r.w - 24.0) / 2.0, r.y + (r.h - 24.0) / 2.0, 24.0, 24.0)),
-        None => lucide::draw(ui, Icon::Music, r, 20.0, t.icon),
-    };
     if player.starting {
-        ui.opacity(0.45, picture);
+        ui.opacity(0.45, |ui| lucide::draw(ui, Icon::Music, r, 20.0, t.icon));
     } else {
-        picture(ui);
+        lucide::draw(ui, Icon::Music, r, 20.0, t.icon);
     }
 }
 
@@ -329,9 +327,10 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
     };
     let name = if m.playing { tr("Pause") } else { tr("Play") };
     let toggle = if m.playing { Icon::Pause } else { Icon::Play };
+    let click_name = playing_name(&data.player.choice, data.player.starting);
     if small {
-        // One square: the cover, click opens the player popup.
-        hit(ui, "music", r, &format!("{}: {}", tr("Music"), m.title), Msg::Open(PanelKind::Music));
+        // One square: the cover, click activates or launches the player.
+        hit(ui, "music", r, &click_name, msg(ActionMsg::ActivatePlayer));
         cover(ui, Rect::new(r.x + (r.w - 26.0) / 2.0, r.y + (r.h - 26.0) / 2.0, 26.0, 26.0));
         return;
     }
@@ -352,7 +351,7 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
     let art = Rect::new(r.x + 6.0, r.y + (r.h - 2.0 - 30.0) / 2.0, 30.0, 30.0);
     let controls = r.right() - 6.0 - buttons * step + 2.0;
     let meta = Rect::new(r.x, r.y, controls - r.x, r.h);
-    hit(ui, "player", meta, tr("Show player window"), msg(ActionMsg::ActivatePlayer));
+    hit(ui, "player", meta, &click_name, msg(ActionMsg::ActivatePlayer));
     cover(ui, art);
     let x = art.right() + 7.0;
     let width = (controls - x - 4.0).max(0.0);
@@ -386,7 +385,7 @@ fn music(ui: &mut Ui<Msg>, data: &ActionsData, item: &ActionItem, r: Rect, small
 }
 
 /// The hit area of a progress line that can be dragged; `Screen` turns the pointer into a time.
-pub(super) fn seek_line(ui: &mut Ui<Msg>, r: Rect, done: f32, duration_ms: u64) {
+fn seek_line(ui: &mut Ui<Msg>, r: Rect, done: f32, duration_ms: u64) {
     let id = ui.make_id("seek");
     let at = (done.clamp(0.0, 1.0) * duration_ms as f32).round();
     let mut spec: Spec<Msg> = Spec::focusable(Role::Slider, tr("Playback position"));

@@ -3,6 +3,7 @@ use super::sample_icons::Glyph;
 use super::settings_ui::SettingsPage;
 use super::{
     canvas::PainterCanvas,
+    chat::measure::{MeasureCanvas, Widths},
     view::{self, AppButton, BarData, Msg, PanelKind},
 };
 use echo_core::i18n::{set_language, Language};
@@ -129,6 +130,22 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     let chat = match view {
         "chat" => Some(ChatShot::Conversation),
         "chat-empty" => Some(ChatShot::Empty),
+        "chat-hub-sudoku-m" => Some(ChatShot::HubSudoku(echo_core::hub::Size::Wide)),
+        "chat-hub-sudoku-l" => Some(ChatShot::HubSudoku(echo_core::hub::Size::Large)),
+        "chat-hub-all-edit" => Some(ChatShot::HubAllEdit),
+        "chat-hub" | "chat-hub-drag" => Some(ChatShot::Hub(false)),
+        "chat-hub-edit-drag" => Some(ChatShot::Hub(true)),
+        "chat-hub-edit" | "chat-hub-edit-bottom" => Some(ChatShot::Hub(true)),
+        "chat-hub-evening"
+        | "chat-hub-rain"
+        | "chat-hub-snow"
+        | "chat-hub-all"
+        | "chat-hub-all-bottom"
+        | "chat-hub-bottom"
+        | "chat-hub-player-idle"
+        | "chat-hub-player-chooser"
+        | "chat-hub-player-other"
+        | "chat-hub-player-gone" => Some(ChatShot::Hub(false)),
         "chat-noai" => Some(ChatShot::NoAi),
         "chat-plan" => Some(ChatShot::Plan),
         "chat-attach" => Some(ChatShot::Attach),
@@ -158,6 +175,25 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         _ => None,
     };
     if let Some(shot) = chat {
+        if matches!(shot, ChatShot::Hub(_)) && size.is_none() {
+            size = Some((1470.0, 1048.0));
+        }
+        let shot = match view {
+            "chat-hub-evening" => ChatShot::HubEvening,
+            "chat-hub-drag" => ChatShot::HubDrag(false),
+            "chat-hub-edit-drag" => ChatShot::HubDrag(true),
+            "chat-hub-snow" => ChatShot::HubSnow,
+            "chat-hub-rain" => ChatShot::HubRain,
+            "chat-hub-bottom" => ChatShot::HubBottom,
+            "chat-hub-all" => ChatShot::HubAll,
+            "chat-hub-all-bottom" => ChatShot::HubAllBottom,
+            "chat-hub-edit-bottom" => ChatShot::HubEditBottom,
+            "chat-hub-player-idle" => ChatShot::HubPlayer(0),
+            "chat-hub-player-chooser" => ChatShot::HubPlayer(1),
+            "chat-hub-player-other" => ChatShot::HubPlayer(2),
+            "chat-hub-player-gone" => ChatShot::HubPlayer(3),
+            _ => shot,
+        };
         return render_chat_window(path, &theme, scale, shot, None, size, model);
     }
     if view == "chat-docs" {
@@ -192,13 +228,15 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             let mut session = Session::<()>::new();
             let rect = Rect::new(0.0, 0.0, w, h);
             let mut last = Vec::new();
+            let mut widths = Widths::new();
             for _ in 0..2 {
                 let events = session.step(&Input::default());
-                let mut canvas = RecordingCanvas::new();
+                let mut canvas =
+                    MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
                 session.paint(&mut canvas, &theme, scale, &Input::default(), &events, rect, |ui| {
                     let _ = panel.paint(ui, rect, ());
                 });
-                last = canvas.ops;
+                last = canvas.record.ops;
             }
             let mut painter = PainterCanvas::new(p);
             super::canvas::replay(&last, &mut painter);
@@ -238,7 +276,8 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             let border = theme.border;
             p.stroke_rounded_rect(card, 16.0, 1.0, echo_gfx::Color::rgba(border.r, border.g, border.b, border.a))?;
             // Recorded first, as the live window does: the view and the pictures share the state.
-            let mut ops = echo_ui::RecordingCanvas::new();
+            let mut widths = Widths::new();
+            let mut ops = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
             let mut session = Session::<super::spotlight::Msg>::new();
             session.paint(
                 &mut ops,
@@ -252,7 +291,7 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 },
             );
             let mut canvas = PainterCanvas::new(p).with_images(&state.icons.images);
-            super::canvas::replay(&ops.ops, &mut canvas);
+            super::canvas::replay(&ops.record.ops, &mut canvas);
             canvas.error.map_or(Ok(()), Err)
         })
         .map_err(|e| e.to_string())?;
@@ -282,6 +321,41 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     let mut data = sample_data();
     if !uk {
         data.system.layout = "EN".into();
+    }
+    if view == "pill-win-notification" {
+        let items = sample_notifications(&mut data, uk);
+        let first = items.first().ok_or("no sample notifications")?;
+        let notif = echo_core::notifications::WindowsNotification {
+            id: first.item.id,
+            aumid: first.item.aumid.clone(),
+            app_name: first.item.app_name.clone(),
+            title: first.item.title.clone(),
+            body: first.item.body.clone(),
+            extra: 2,
+        };
+        let card_w = super::pill_notif::WIDTH as f32;
+        let card_h = super::pill_notif::height_for(&notif, |s, st| s.chars().count() as f32 * st.size * 0.55) as f32;
+        let pill_w = 236.0;
+        let pill_h = 44.0;
+        let gap = 8.0;
+        let margin = 12.0;
+        let (w, h) = (card_w + 2.0 * margin, card_h + gap + pill_h + 2.0 * margin);
+        let bg = theme.bar_bg;
+        let images = data.images.clone();
+        let logo = data.notifications.card_logo(&notif.aumid);
+        let bytes = echo_gfx::render_png(w, h, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+            let mut canvas = PainterCanvas::new(p).with_images(&images);
+            let mut session = Session::<Msg>::new();
+            let card_r = Rect::new(margin, margin, card_w, card_h);
+            let pill_r = Rect::new(margin + (card_w - pill_w) / 2.0, card_r.bottom() + gap, pill_w, pill_h);
+            session.paint(&mut canvas, &theme, scale, &Input::default(), &[], Rect::new(0.0, 0.0, w, h), |ui| {
+                super::pill_notif::draw(ui, card_r, &notif, logo);
+                view::draw_pill(ui, pill_r, &data, false);
+            });
+            canvas.error.map_or(Ok(()), Err)
+        })
+        .map_err(|e| e.to_string())?;
+        return std::fs::write(path, bytes).map_err(|e| e.to_string());
     }
     // The newest copy: `pill-copy-shot` on the pill, `popup-copy-shot` its preview.
     let copy = view.strip_prefix("popup-copy-").or_else(|| view.strip_prefix("pill-copy-"));
@@ -341,6 +415,9 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     if view == "bar-stubs" || (view == "bar" && options.iter().any(|o| o == "stubs")) {
         return super::bar_tools::render(path, &theme, scale);
     }
+    if view == "bar-downloads" {
+        return downloads_faces(path, &theme, scale, data);
+    }
     if view == "bar-music" {
         return super::music_render::bars(path, &theme, scale, data);
     }
@@ -356,7 +433,36 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         data.clip = super::clip::BarClip { shelf: 3, open: None, over: (view == "bar-clip-drop").then_some(true) };
         return render_bar(path, &theme, scale, data, None, false);
     }
+    if let Some(variant) = view.strip_prefix("bar-weather-") {
+        let variant = if variant == "now" { "chip" } else { variant };
+        data.weather_card.now = Some(super::popups::weather::sample_now());
+        for e in data.layout.entries.iter_mut().filter(|e| e.id == "weather") {
+            e.variant = variant.into();
+        }
+        return weather_faces(path, &theme, scale, data);
+    }
     if view == "bar" {
+        return render_bar(path, &theme, scale, data, None, false);
+    }
+    if view == "bar-plugged" {
+        data.system.battery = Some(80);
+        data.system.charging = false;
+        data.system.battery_state = Some(echo_core::battery::from_power_status(1, 0, 80, 0, u32::MAX));
+        return render_bar(path, &theme, scale, data, None, false);
+    }
+    if view == "bar-notifications" {
+        if let Some(pos) = data.layout.entries.iter().position(|e| e.id == "echo") {
+            data.layout.entries.insert(
+                pos + 1,
+                echo_core::settings::BarEntry {
+                    id: "notifications".into(),
+                    r#type: "widget".into(),
+                    ..Default::default()
+                },
+            );
+        }
+        sample_notifications(&mut data, uk);
+        data.notifications.unread = 3;
         return render_bar(path, &theme, scale, data, None, false);
     }
     // The bar with the pointer resting on a button (its popup open) or on the weather.
@@ -419,10 +525,6 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.volume = Some(0.64);
             data.system.muted = view.ends_with("muted");
             Some(PanelKind::Volume)
-        }
-        "popup-music" => {
-            super::actions_view::sample(&mut data);
-            Some(PanelKind::Music)
         }
         "popup-sysload" => {
             fake_readings(&mut data);
@@ -494,6 +596,18 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.date = (2026, 12, 26, 6);
             Some(PanelKind::Calendar)
         }
+        "popup-calendar-events"
+        | "popup-calendar-empty"
+        | "popup-calendar-many"
+        | "popup-calendar-connect"
+        | "popup-calendar-error"
+        | "popup-calendar-offline"
+        | "popup-calendar-settings"
+        | "popup-calendar-new"
+        | "popup-calendar-pending" => {
+            sample_calendar(&mut data, view, uk);
+            Some(PanelKind::Calendar)
+        }
         "bar-aliases" | "bar-aliases-menu" => Some(PanelKind::Aliases),
         "bar-recorder" => {
             data.actions.recorder = echo_core::bar_actions::RecorderChip::Idle;
@@ -532,6 +646,31 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         "volume" | "bar-volume" => Some(PanelKind::Volume),
         "keyboard" => Some(PanelKind::Keyboard),
         "network" => Some(PanelKind::Network),
+        "popup-notifications" => {
+            sample_notifications(&mut data, uk);
+            Some(PanelKind::Notifications)
+        }
+        "popup-notifications-empty" => {
+            data.notifications.enabled = true;
+            Some(PanelKind::Notifications)
+        }
+        "popup-notifications-denied" => {
+            data.notifications.enabled = true;
+            data.notifications.access_denied = true;
+            Some(PanelKind::Notifications)
+        }
+        "popup-downloads" => {
+            super::bar_tools::sample(&mut data);
+            Some(PanelKind::Downloads)
+        }
+        "popup-downloads-empty" => {
+            data.tools.downloads = echo_core::downloads::DownloadsData {
+                status: echo_core::downloads::DownloadsStatus::Ready,
+                folder: Some(r"C:\Users\you\Downloads".into()),
+                ..Default::default()
+            };
+            Some(PanelKind::Downloads)
+        }
         // `-idle`, `-metered`, `-running`, `-ping`, `-result`, `-vpn`, `-error`, `-history`.
         _ if view.starts_with("popup-network-") => {
             data.system.network = true;
@@ -565,6 +704,12 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
             data.system.battery = Some(82);
             data.system.charging = true;
             data.system.battery_state = Some(echo_core::battery::from_power_status(1, 8, 82, 0, u32::MAX));
+            Some(PanelKind::Battery)
+        }
+        "popup-battery-plugged" => {
+            data.system.battery = Some(80);
+            data.system.charging = false;
+            data.system.battery_state = Some(echo_core::battery::from_power_status(1, 0, 80, 0, u32::MAX));
             Some(PanelKind::Battery)
         }
         "popup-battery-saver" => {
@@ -604,6 +749,8 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
         }
         "weather"
         | "popup-weather"
+        | "popup-weather-day"
+        | "popup-weather-week"
         | "popup-weather-edit"
         | "popup-weather-error"
         | "popup-weather-stale"
@@ -620,10 +767,15 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
                 humidity: 92,
                 wind: 6.3,
                 stale: has("stale"),
+                ..super::popups::weather::Now::default()
             });
             if has("edit") || has("error") {
                 card.edit = Some(echo_core::textbox::TextBox::from_text(city()));
                 card.error = has("error").then_some("City not found");
+            }
+            if has("day") || has("week") {
+                card.forecast = echo_core::weather::Forecast::variant(if has("day") { "day" } else { "week" });
+                card.now = Some(super::popups::weather::sample_now());
             }
             Some(PanelKind::Weather)
         }
@@ -768,6 +920,82 @@ pub fn run(view: &str, path: &Path, options: &[String]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|e| e.to_string())
 }
 
+fn sample_notifications(data: &mut BarData, uk: bool) -> Vec<echo_core::notifications::StoredNotification> {
+    use echo_core::notifications::{AppNotification, StoredNotification};
+    let now_ms = 1_795_000_000_000i64;
+    data.notifications.enabled = true;
+    data.notifications.now_ms = now_ms;
+    let mut next_id = 100u32;
+    let mut reg_logo = |aumid: &str, glyph: Glyph| {
+        let id = echo_ui::ImageId(next_id);
+        next_id += 1;
+        data.images.insert(id, glyph.image());
+        data.notifications.logos.insert(aumid.to_string(), id);
+    };
+    reg_logo("Sample.Mail", Glyph::Mail);
+    reg_logo("Sample.Code", Glyph::Code);
+    reg_logo("Sample.Browser", Glyph::Globe);
+
+    let items = vec![
+        StoredNotification {
+            item: AppNotification {
+                id: 1,
+                aumid: "Sample.Mail".into(),
+                app_name: if uk { "Пошта".into() } else { "Mail".into() },
+                title: if uk {
+                    "Рахунок за березень готовий".into()
+                } else {
+                    "March statement is ready".into()
+                },
+                body: if uk {
+                    "Натисніть, щоб переглянути підсумок витрат за місяць і квитанцію.".into()
+                } else {
+                    "Click to open your monthly spending summary and downloadable PDF receipt.".into()
+                },
+                created_at_ms: now_ms - 120_000,
+            },
+            unread: true,
+        },
+        StoredNotification {
+            item: AppNotification {
+                id: 2,
+                aumid: "Sample.Code".into(),
+                app_name: "VS Code".into(),
+                title: if uk {
+                    "Збірка завершилася успішно".into()
+                } else {
+                    "Build finished cleanly".into()
+                },
+                body: if uk {
+                    "Усі 42 тести пройдено без помилок.".into()
+                } else {
+                    "All 42 checks passed with 0 warnings.".into()
+                },
+                created_at_ms: now_ms - 15 * 60_000,
+            },
+            unread: true,
+        },
+        StoredNotification {
+            item: AppNotification {
+                id: 3,
+                aumid: "Sample.Browser".into(),
+                app_name: if uk { "Браузер".into() } else { "Browser".into() },
+                title: if uk { "Оновлення безпеки".into() } else { "Security update".into() },
+                body: if uk {
+                    "Перезапустіть браузер, щоб застосувати виправлення.".into()
+                } else {
+                    "Restart to apply the latest security patch.".into()
+                },
+                created_at_ms: now_ms - 3 * 3_600_000,
+            },
+            unread: false,
+        },
+    ];
+    data.notifications.items = items.clone();
+    data.notifications.unread = items.iter().filter(|s| s.unread).count();
+    items
+}
+
 /// Drawn pictures for the made-up apps and files; a Windows tool shows its real icon.
 fn sample_icon(icon: &echo_core::spotlight::RowIcon) -> Option<std::sync::Arc<echo_platform::icons::IconBitmap>> {
     use super::sample_icons::{folder, sheet};
@@ -790,6 +1018,128 @@ fn sample_icon(icon: &echo_core::spotlight::RowIcon) -> Option<std::sync::Arc<ec
             echo_platform::icons::extract::from_file(&file, 0, 96)?
         }
     }))
+}
+
+fn sample_calendar(data: &mut BarData, view: &str, uk: bool) {
+    use echo_brain::feeds::ical::Problem;
+    use echo_core::ics::{Date, Event, LocalTime};
+
+    data.system.date = (2026, 12, 30, 3);
+    data.clock = "14:32".into();
+    let d = |day: u16| Date::new(2026, 12, day);
+    let lt = |day: u16, h: u16, m: u16| LocalTime { date: d(day), minute: h * 60 + m };
+    let ev = |title: &str, loc: &str, all_day, start, end| Event {
+        title: title.into(),
+        location: loc.into(),
+        all_day,
+        start,
+        end,
+    };
+    let name = if uk { "Робота" } else { "Work" };
+    let base_events = vec![
+        ev(if uk { "Зимові канікули" } else { "Winter break" }, "", true, lt(30, 0, 0), lt(31, 0, 0)),
+        ev(if uk { "Дейлі команди" } else { "Team standup" }, "Google Meet", false, lt(30, 9, 30), lt(30, 10, 30)),
+        ev(
+            if uk { "Огляд дизайну" } else { "Design review" },
+            if uk { "Кімната 3" } else { "Room 3" },
+            false,
+            lt(30, 14, 0),
+            lt(30, 15, 0),
+        ),
+        ev(if uk { "Нічне розгортання" } else { "Overnight deploy" }, "", false, lt(30, 22, 0), lt(31, 9, 0)),
+        ev(if uk { "Планування" } else { "Planning" }, "", false, lt(28, 11, 0), lt(28, 12, 0)),
+        ev(if uk { "Реліз" } else { "Release" }, "", false, lt(29, 15, 0), lt(29, 16, 0)),
+        ev(if uk { "Синхронізація" } else { "Sync" }, "", false, lt(29, 17, 0), lt(29, 17, 30)),
+        ev(
+            if uk { "Новий рік" } else { "New Year's Eve" },
+            "",
+            true,
+            lt(31, 0, 0),
+            LocalTime { date: Date::new(2027, 1, 1), minute: 0 },
+        ),
+    ];
+
+    match view {
+        "popup-calendar-events" => data.calendar.set_sample(name, base_events, data.system.date),
+        "popup-calendar-empty" => {
+            let other_days = vec![
+                ev(if uk { "Реліз" } else { "Release" }, "", false, lt(29, 15, 0), lt(29, 16, 0)),
+                ev(
+                    if uk { "Новий рік" } else { "New Year's Eve" },
+                    "",
+                    true,
+                    lt(31, 0, 0),
+                    LocalTime { date: Date::new(2027, 1, 1), minute: 0 },
+                ),
+            ];
+            data.calendar.set_sample(name, other_days, data.system.date);
+        }
+        "popup-calendar-many" => {
+            let mut many = vec![ev(
+                if uk { "Весь день на конференції" } else { "Conference day" },
+                if uk { "Київ" } else { "Kyiv" },
+                true,
+                lt(30, 0, 0),
+                lt(31, 0, 0),
+            )];
+            let titles = if uk {
+                [
+                    "Ранкова кава",
+                    "Дейлі з розробкою",
+                    "",
+                    "Дзвінок із клієнтом",
+                    "Обід",
+                    "Огляд архітектури",
+                    "Перевірка PR",
+                    "Підсумки тижня",
+                ]
+            } else {
+                [
+                    "Morning coffee",
+                    "Engineering standup",
+                    "",
+                    "Client check-in",
+                    "Lunch break",
+                    "Architecture review",
+                    "PR reviews",
+                    "Weekly wrap-up",
+                ]
+            };
+            for (i, title) in titles.into_iter().enumerate() {
+                let h = 9 + i as u16;
+                many.push(ev(title, if i % 2 == 0 { "Meet" } else { "" }, false, lt(30, h, 0), lt(30, h, 45)));
+            }
+            data.calendar.set_sample(name, many, data.system.date);
+        }
+        "popup-calendar-connect" => {
+            data.calendar.open_connect();
+        }
+        "popup-calendar-error" => {
+            data.calendar.open_connect();
+            data.calendar.form_input =
+                echo_core::textbox::TextBox::from_text("https://calendar.google.com/calendar/ical/secret123/basic.ics");
+            data.calendar.form_error = Some("No calendar at this link");
+        }
+        "popup-calendar-offline" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.problem = Some(Problem::Offline);
+            data.calendar.updated_hhmm = Some("14:05".into());
+        }
+        "popup-calendar-settings" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.open_settings();
+        }
+        "popup-calendar-new" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            data.calendar.open_new_event(data.system.date, &data.clock);
+        }
+        "popup-calendar-pending" => {
+            data.calendar.set_sample(name, base_events, data.system.date);
+            let title = if uk { "Дзвінок із командою" } else { "Team sync" };
+            data.calendar.add_sample_pending(title, lt(30, 16, 0), lt(30, 17, 0), false);
+        }
+        _ => {}
+    }
 }
 
 fn sample_menu() -> super::app_buttons::AppMenu {
@@ -1401,6 +1751,18 @@ fn render_chat_docs(path: &Path, theme: &Theme, scale: f32) -> Result<(), String
 /// What the chat render shows.
 #[derive(Clone, Copy, PartialEq)]
 enum ChatShot {
+    Hub(bool),
+    HubSudoku(echo_core::hub::Size),
+    HubAllEdit,
+    HubDrag(bool),
+    HubEvening,
+    HubSnow,
+    HubRain,
+    HubBottom,
+    HubAll,
+    HubAllBottom,
+    HubEditBottom,
+    HubPlayer(u8),
     Conversation,
     Widgets,
     News,
@@ -1520,7 +1882,19 @@ fn render_chat_window(
                 m.extra.insert(super::chat::conversation::PLAN_LIMIT_KEY.into(), true.into());
             }
         }
-        ChatShot::Empty
+        ChatShot::Hub(_)
+        | ChatShot::HubSudoku(_)
+        | ChatShot::HubAllEdit
+        | ChatShot::HubDrag(_)
+        | ChatShot::HubEvening
+        | ChatShot::HubRain
+        | ChatShot::HubSnow
+        | ChatShot::HubAll
+        | ChatShot::HubAllBottom
+        | ChatShot::HubBottom
+        | ChatShot::HubEditBottom
+        | ChatShot::HubPlayer(_)
+        | ChatShot::Empty
         | ChatShot::NoAi
         | ChatShot::Attach
         | ChatShot::ModelMenu
@@ -1552,6 +1926,83 @@ fn render_chat_window(
     if matches!(shot, ChatShot::Empty | ChatShot::NoAi) {
         view.placeholder.advance();
     }
+    if matches!(
+        shot,
+        ChatShot::Hub(_)
+            | ChatShot::HubSudoku(_)
+            | ChatShot::HubAllEdit
+            | ChatShot::HubDrag(_)
+            | ChatShot::HubEvening
+            | ChatShot::HubRain
+            | ChatShot::HubSnow
+            | ChatShot::HubAll
+            | ChatShot::HubAllBottom
+            | ChatShot::HubBottom
+            | ChatShot::HubEditBottom
+            | ChatShot::HubPlayer(_)
+    ) {
+        super::chat::hub::sample(
+            &mut view,
+            &mut live,
+            matches!(
+                shot,
+                ChatShot::Hub(true) | ChatShot::HubDrag(true) | ChatShot::HubEditBottom | ChatShot::HubAllEdit
+            ),
+        );
+        if !matches!(shot, ChatShot::HubAll | ChatShot::HubAllBottom | ChatShot::HubAllEdit) {
+            view.hub.cards = echo_core::hub::defaults();
+        }
+        if let ChatShot::HubPlayer(mode) = shot {
+            view.hub.music = None;
+            view.hub.external.remove("music");
+            match mode {
+                0 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, false);
+                    view.hub.player_picker.open = false;
+                    let spotify = view.hub.player_picker.found.as_ref().unwrap()[0].clone();
+                    view.hub.player_icon = view.hub.player_picker.icons.get(&spotify.target).copied();
+                    view.hub.player = echo_core::hub::PlayerChoice::App(spotify);
+                }
+                1 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, false);
+                }
+                2 => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, true, false);
+                }
+                _ => {
+                    super::chat::hub::sample_chooser(&mut view.hub, &mut images, false, true);
+                }
+            }
+        }
+        if let ChatShot::HubSudoku(size) = shot {
+            view.hub.cards = vec![echo_core::hub::Card { id: "sudoku".into(), size }];
+            view.sudoku = super::widgets::sudoku::sample();
+            let cell = view.sudoku.grid.iter().position(|c| !c.fixed).unwrap_or(0);
+            view.sudoku.grid[cell].value = view.sudoku.solution[cell];
+        }
+        if shot == ChatShot::HubEditBottom {
+            view.hub.cards.retain(|c| !["map", "speedtest", "clipboard"].contains(&c.id.as_str()));
+        }
+        if matches!(shot, ChatShot::HubBottom | ChatShot::HubAllBottom | ChatShot::HubEditBottom) {
+            view.hub.offset = f32::MAX;
+        }
+        if matches!(shot, ChatShot::HubSnow | ChatShot::HubRain) {
+            if let Some(echo_core::widgets::Widget::Weather { state: echo_core::widgets::Load::Ready(w), .. }) =
+                live.get_mut("hub:weather")
+            {
+                let code = if shot == ChatShot::HubRain { 61 } else { 75 };
+                w.sky.code = Some(code);
+                w.condition = echo_brain::feeds::weather::condition(
+                    code,
+                    if echo_core::i18n::language() == Language::Uk { "uk" } else { "en" },
+                )
+                .into();
+                for h in &mut w.hourly {
+                    h.code = if shot == ChatShot::HubRain { 61 } else { 75 };
+                }
+            }
+        }
+    }
     let data = ChatData {
         messages: messages.iter().collect(),
         headers: &headers,
@@ -1566,7 +2017,12 @@ fn render_chat_window(
         },
         model: if shot == ChatShot::NoAi { String::new() } else { model.unwrap_or("gemini-3.5-flash-lite").into() },
         attachments: &attachments,
-        now: echo_core::chat::timestamp_key("2026-12-26T12:00:00Z").unwrap_or(0),
+        now: echo_core::chat::timestamp_key(if shot == ChatShot::HubEvening {
+            "2026-12-26T19:15:00Z"
+        } else {
+            "2026-12-26T12:00:00Z"
+        })
+        .unwrap_or(0),
         zone_secs: 0,
         widgets: &live,
     };
@@ -1579,7 +2035,10 @@ fn render_chat_window(
         view.history_found = Some((word.into(), ids));
     }
     match panel {
-        Some(ChatPanel::Settings(page)) => view.settings = Some(page),
+        Some(ChatPanel::Settings(page)) => {
+            images.extend(page.player_images());
+            view.settings = Some(page);
+        }
         Some(ChatPanel::Recordings(page)) => view.recordings_page = Some(page),
         None => {}
     }
@@ -1696,10 +2155,11 @@ fn render_chat_window(
         let rest = Input::default().with_pointer(pointer);
         // Two passes: the field takes the focus it asked for, so the caret shows. A tooltip
         // needs the pointer to have rested for its delay, hence the second time stamp.
+        let mut widths = Widths::new();
         for time in [0, echo_ui::TOOLTIP_DELAY_MS] {
             let input = rest.clone().at_time(time);
             let events = session.step(&input);
-            let mut unused = echo_ui::RecordingCanvas::new();
+            let mut unused = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
             session.paint(&mut unused, theme, scale, &input, &events, bounds, |ui| {
                 view.view(ui, &data);
             });
@@ -1708,13 +2168,88 @@ fn render_chat_window(
         if let Some(page) = &mut view.recordings_page {
             page.relayout();
         }
-        session.paint(&mut canvas, theme, scale, &rest, &[], bounds, |ui| {
+        let rest = if matches!(shot, ChatShot::HubDrag(_)) {
+            let tile = |action: ChatMsg| {
+                session.frame().hits.iter().find(|hit| hit.action == Some(action.clone())).map(|hit| hit.rect)
+            };
+            if let (Some(from), Some(to)) = (tile(ChatMsg::HubOpen("calendar")), tile(ChatMsg::OpenWidget("projects")))
+            {
+                let origin = echo_ui::Point::new(from.x + 130.0, from.y + 45.0);
+                let pointer = echo_ui::Point::new(to.right() - 25.0, to.y + 64.0);
+                for input in
+                    [Input::at(origin).press(echo_ui::Button::Left), Input::at(pointer).hold(echo_ui::Button::Left)]
+                {
+                    let mut measured =
+                        MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
+                    session.run(&mut measured, theme, scale, &input, bounds, |ui| {
+                        view.view(ui, &data);
+                    });
+                }
+                Input::at(pointer).hold(echo_ui::Button::Left)
+            } else {
+                rest
+            }
+        } else {
+            rest
+        };
+        let mut recorded = MeasureCanvas { record: RecordingCanvas::new(), dwrite: p.dwrite(), widths: &mut widths };
+        session.paint(&mut recorded, theme, scale, &rest, &[], bounds, |ui| {
             view.view(ui, &data);
         });
+        super::canvas::replay(&super::chat::measure::visible_ops(recorded.record.ops), &mut canvas);
         if let (Some((_, text)), Some(at)) = (session.tooltip.visible(), pointer) {
             super::chat::view::paint_tooltip(&mut canvas, theme, at, (width, height), text);
         }
         canvas.error.map_or(Ok(()), Err)
+    })
+    .map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+fn weather_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Result<(), String> {
+    data.layout.entries.retain(|e| e.id == "weather");
+    let bg = theme.bar_bg;
+    let strips = [
+        (Rect::new(12.0, 12.0, 640.0, 40.0), false),
+        (Rect::new(12.0, 68.0, 260.0, 40.0), false),
+        (Rect::new(12.0, 124.0, 260.0, 72.0), false),
+        (Rect::new(12.0, 212.0, 40.0, 240.0), true),
+    ];
+    let bytes = echo_gfx::render_png(664.0, 464.0, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+        let mut canvas = PainterCanvas::new(p);
+        for (r, vertical) in strips {
+            Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], r, |ui| {
+                view::bar(ui, &data, vertical, 0.0, 0.0);
+            });
+        }
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+fn downloads_faces(path: &Path, theme: &Theme, scale: f32, mut data: BarData) -> Result<(), String> {
+    super::bar_tools::sample(&mut data);
+    data.layout.entries = vec![echo_core::settings::BarEntry {
+        id: "downloads".into(),
+        r#type: "widget".into(),
+        at: Some(0.0),
+        ..Default::default()
+    }];
+    let bg = theme.bar_bg;
+    let strips = [
+        (Rect::new(12.0, 12.0, 740.0, 44.0), false),
+        (Rect::new(12.0, 68.0, 260.0, 44.0), false),
+        (Rect::new(12.0, 124.0, 44.0, 180.0), true),
+    ];
+    let bytes = echo_gfx::render_png(764.0, 320.0, scale, Some(echo_gfx::Color::rgba(bg.r, bg.g, bg.b, 1.0)), |p| {
+        let mut canvas = PainterCanvas::new(p);
+        for (r, vertical) in strips {
+            Session::<Msg>::new().paint(&mut canvas, theme, scale, &Input::default(), &[], r, |ui| {
+                view::bar(ui, &data, vertical, 0.0, 0.0);
+            });
+        }
+        Ok(())
     })
     .map_err(|e| e.to_string())?;
     std::fs::write(path, bytes).map_err(|e| e.to_string())

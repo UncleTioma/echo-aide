@@ -2,11 +2,14 @@
 
 pub mod desk;
 pub mod flow;
+pub mod key;
+pub mod notes;
 pub mod restart;
 pub mod semver;
 pub mod sha256;
 pub mod swap;
 pub mod types;
+pub mod verify;
 
 pub use restart::{build_icon_refresh_restart_script, build_restart_script, icon_refresh_script};
 pub use semver::{compare_versions, is_newer_version, parse_version_output, ParseVersionError, PreId, SemVer};
@@ -16,7 +19,8 @@ pub use swap::{
     swap_executable, SwapOutcome, TEMP_PREFIX_LEGACY, TEMP_PREFIX_NEW,
 };
 pub use types::{
-    BinaryVerifier, CancelFlag, UpdateError, UpdateInfo, UpdateManifest, UpdatePlan, UpdateProgress, UpdateTransport,
+    BinaryVerifier, CancelFlag, SignatureVerifier, UpdateError, UpdateInfo, UpdateManifest, UpdatePlan, UpdateProgress,
+    UpdateTransport,
 };
 
 use std::fs::{self, OpenOptions};

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+PackageIdentifier: UncleTioma.EchoAide
+PackageVersion: 0.52.0
+MinimumOSVersion: 10.0.22000.0
+# The program installs itself: --install copies it for the user and adds the uninstall entry.
+InstallerType: exe
+Scope: user
+InstallModes:
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: --install
+  SilentWithProgress: --install
+UpgradeBehavior: install
+ProductCode: EchoAide
+AppsAndFeaturesEntries:
+- DisplayName: Echo Aide
+  Publisher: Echo
+  ProductCode: EchoAide
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/UncleTioma/echo-aide/releases/download/v0.52.0/echo-aide_v0.52.0.exe
+  InstallerSha256: 62461B67C94FF703AC076FE1CA7AF4A663C2A600629F396A853BF245566E9954
+ManifestType: installer
+ManifestVersion: 1.9.0

@@ -100,6 +100,7 @@ pub(super) fn moved(op: &DrawOp, dx: f32, dy: f32) -> DrawOp {
     match &mut op {
         DrawOp::FillRRect { rect: r, .. }
         | DrawOp::StrokeRRect { rect: r, .. }
+        | DrawOp::Serif { rect: r, .. }
         | DrawOp::Text { rect: r, .. }
         | DrawOp::Glyph { rect: r, .. }
         | DrawOp::Image { rect: r, .. }

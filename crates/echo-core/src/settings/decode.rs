@@ -30,7 +30,16 @@ macro_rules! scalar {
         }
     })* };
 }
-scalar!(String, bool, i32, f64);
+scalar!(
+    String,
+    bool,
+    i32,
+    f64,
+    crate::hub::Card,
+    crate::hub::RatesChoice,
+    crate::hub::PlayerChoice,
+    crate::widgets::map::MapLocation
+);
 
 impl<T: Decode> Decode for Option<T> {
     fn decode(value: &Value, warnings: &mut Vec<Warning>, path: &str) -> Option<Self> {

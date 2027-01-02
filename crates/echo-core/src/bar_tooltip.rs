@@ -30,17 +30,16 @@ pub struct Facts<'a> {
     pub voice: &'a str,
     /// Title of the playing track.
     pub track: Option<&'a str>,
-    /// Name of the chosen music player, and whether it is being opened.
-    pub player: Option<&'a str>,
+    /// Chosen music player state.
+    pub player: Option<&'a crate::hub::PlayerChoice>,
     pub player_starting: bool,
-    /// The music widget opens nothing by choice.
-    pub no_player: bool,
     pub recorder: RecorderChip,
     /// Running countdowns and the title of the first one.
     pub timers: usize,
     pub timer_title: Option<&'a str>,
     pub phase: Option<Phase>,
     pub pomodoros: u32,
+    pub downloads_newest: Option<&'a str>,
 }
 
 /// Text for widget `id` in `variant`. App, shortcut and alias buttons carry their own names.
@@ -56,17 +55,26 @@ pub fn text(id: &str, variant: &str, f: &Facts) -> Option<String> {
         "ipcalc" => tr("IP Calculator").into(),
         "map" => tr("Map").into(),
         "projects" => tr("Project Launcher").into(),
+        "downloads" => match f.downloads_newest {
+            Some(name) if !name.is_empty() => format!("{} · {name}", tr("Downloads")),
+            _ => tr("Downloads").into(),
+        },
         "terminal" => tr("Open native terminal").into(),
         "aliases" => tr("Aliases").into(),
         "tray" => tr("Tray apps").into(),
         "clock" => tr("Calendar").into(),
         "layout" => tr("Keyboard Layout").into(),
         "echo" => f.voice.into(),
-        "music" => match f.track {
-            Some("") => tr("Music").into(),
-            Some(title) => title.into(),
-            None => crate::music_player::idle_name(f.player, f.player_starting, f.no_player),
-        },
+        "music" => {
+            let choice = f.player.unwrap_or(&crate::hub::PlayerChoice::Unset);
+            match f.track {
+                Some("") => crate::music_player::playing_name(choice, f.player_starting),
+                Some(title) => {
+                    format!("{title} · {}", crate::music_player::playing_name(choice, f.player_starting))
+                }
+                None => crate::music_player::idle_name(choice, f.player_starting),
+            }
+        }
         "recorder" => f.recorder.name(),
         "weather" => f.weather.filter(|w| !w.is_empty()).unwrap_or(tr("Weather unavailable")).into(),
         "timer" => timer(variant, f),
@@ -143,10 +151,21 @@ fn timer(variant: &str, f: &Facts) -> String {
 fn quick(lead: &str, f: &Facts) -> String {
     let sound = if f.volume.is_some_and(|v| v.1) { tr("sound (muted),") } else { tr("sound,") };
     let mut out = format!("{lead} {sound} {}", tr("battery"));
-    if let Some((level, charging)) = f.battery {
+    if let Some(status) = f.battery_status {
+        if status.available && status.has_battery {
+            out.push_str(&format!(" {}%", status.percent));
+            match status.tier() {
+                crate::battery::BatteryTier::Charging => out.push_str(tr(", charging")),
+                crate::battery::BatteryTier::Plugged => out.push_str(tr(", plugged in")),
+                _ => {}
+            }
+        }
+    } else if let Some((level, charging)) = f.battery {
         out.push_str(&format!(" {level}%"));
         if charging && level < 100 {
             out.push_str(tr(", charging"));
+        } else if charging {
+            out.push_str(tr(", plugged in"));
         }
     }
     out
@@ -246,6 +265,44 @@ mod tests {
     }
 
     #[test]
+    fn music_tooltip_says_what_clicking_does_both_idle_and_playing() {
+        use crate::hub::PlayerChoice;
+        use crate::music_player::Player;
+
+        let spotify = PlayerChoice::App(Player { name: "Spotify".into(), ..Player::default() });
+        assert_eq!(
+            say("music", &Facts { player: Some(&PlayerChoice::Unset), ..Facts::default() }),
+            "Choose a music player"
+        );
+        assert_eq!(say("music", &Facts { player: Some(&PlayerChoice::Nothing), ..Facts::default() }), "Music");
+        assert_eq!(say("music", &Facts { player: Some(&spotify), ..Facts::default() }), "Open Spotify");
+        assert_eq!(
+            say("music", &Facts { player: Some(&spotify), player_starting: true, ..Facts::default() }),
+            "Opening Spotify…"
+        );
+
+        assert_eq!(
+            say("music", &Facts { track: Some("Night Walk"), player: Some(&spotify), ..Facts::default() }),
+            "Night Walk · Open Spotify"
+        );
+        assert_eq!(
+            say("music", &Facts { track: Some(""), player: Some(&spotify), ..Facts::default() }),
+            "Open Spotify"
+        );
+        assert_eq!(
+            say("music", &Facts { track: Some("Night Walk"), player: Some(&PlayerChoice::Unset), ..Facts::default() }),
+            "Night Walk · Show player window"
+        );
+        assert_eq!(
+            say(
+                "music",
+                &Facts { track: Some("Night Walk"), player: Some(&PlayerChoice::Nothing), ..Facts::default() }
+            ),
+            "Night Walk · Show player window"
+        );
+    }
+
+    #[test]
     fn timer_text_depends_on_the_variant_and_what_runs() {
         let mut f = Facts { pomodoros: 1, ..Default::default() };
         assert_eq!(text("timer", "pomodoro", &f).unwrap(), "Pomodoro (Pomodoro, #2)");
@@ -264,5 +321,27 @@ mod tests {
         // A top bar, and a pointer with no room above.
         assert_eq!(place((300.0, 10.0), size, AREA, true, 1.0), (300.0, 30.0));
         assert_eq!(place((300.0, 10.0), size, AREA, false, 1.5), (300.0, 40.0));
+    }
+
+    #[test]
+    fn battery_and_quick_panel_tooltips_reflect_ac_plugged_in_state() {
+        use crate::battery::from_power_status;
+        let with = |status| Facts { battery_status: Some(status), volume: Some((0.5, false)), ..Default::default() };
+
+        let ac_80 = with(from_power_status(1, 0, 80, 0, u32::MAX));
+        assert_eq!(say("battery", &ac_80), "80% · Plugged in, not charging");
+        assert_eq!(say("quick_panel", &ac_80), "Echo Quick Settings: network, sound, battery 80%, plugged in");
+
+        let ac_100 = with(from_power_status(1, 8, 100, 0, u32::MAX));
+        assert_eq!(say("battery", &ac_100), "100% · Plugged in, not charging");
+        assert_eq!(say("quick_panel", &ac_100), "Echo Quick Settings: network, sound, battery 100%, plugged in");
+
+        let chg_80 = with(from_power_status(1, 8, 80, 0, u32::MAX));
+        assert_eq!(say("battery", &chg_80), "80% · Charging");
+        assert_eq!(say("quick_panel", &chg_80), "Echo Quick Settings: network, sound, battery 80%, charging");
+
+        let dis_80 = with(from_power_status(0, 0, 80, 0, 8100));
+        assert_eq!(say("battery", &dis_80), "80% · On battery · 2 hr 15 m");
+        assert_eq!(say("quick_panel", &dis_80), "Echo Quick Settings: network, sound, battery 80%");
     }
 }

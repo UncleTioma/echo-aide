@@ -450,7 +450,7 @@ struct CodePopup {
     pair: (String, String),
 }
 
-fn code_options(crypto: bool, side: usize, current: &str) -> Vec<String> {
+pub(super) fn code_options(crypto: bool, side: usize, current: &str) -> Vec<String> {
     let mut list: Vec<&str> = match (crypto, side) {
         (false, _) => FIAT.to_vec(),
         (true, 0) => [CRYPTO, FIAT].concat(),

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use echo_core::hub::PlayerChoice;
 use echo_core::i18n::tr;
 use echo_core::music_player::{filter, Player};
 use echo_core::textbox::TextBox;
@@ -39,10 +40,7 @@ pub enum PlayerMsg {
 /// The chosen player as the bar shows it, and the chooser.
 #[derive(Clone, Debug, Default)]
 pub struct PlayerCard {
-    pub chosen: Option<Player>,
-    pub icon: Option<ImageId>,
-    /// "Don't open anything" is the choice.
-    pub nothing: bool,
+    pub choice: PlayerChoice,
     /// It was started a moment ago.
     pub starting: bool,
     /// Players on this PC; `None` while they are looked for.
@@ -181,13 +179,21 @@ fn list_height(card: &PlayerCard) -> f32 {
 pub fn size(data: &BarData) -> (i32, i32) {
     let card = &data.actions.player;
     let note = if card.note.is_empty() || card.other { 0.0 } else { NOTE };
-    let nothing = if card.other { 0.0 } else { ROW };
-    (WIDTH, (HEADER + PAD + note + FIELD + GAP + list_height(card) + nothing + PAD).ceil() as i32)
+    let extras = if card.other { 0.0 } else { ROW };
+    (WIDTH, (HEADER + PAD + note + FIELD + GAP + list_height(card) + extras + PAD).ceil() as i32)
 }
 
 pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
+    let mut card = data.actions.player.clone();
+    paint_player(ui, &mut card, r);
+}
+
+pub fn player_panel_mut(ui: &mut Ui<Msg>, data: &mut BarData, r: Rect) {
+    paint_player(ui, &mut data.actions.player, r);
+}
+
+fn paint_player(ui: &mut Ui<Msg>, card: &mut PlayerCard, r: Rect) {
     let t = ui.theme();
-    let card = &data.actions.player;
     let send = |m| Msg::Player(m);
     let title = if card.other { tr("Other app") } else { tr("What do you listen with?") };
     let body = tool_header(ui, r, Icon::Music, title, send(PlayerMsg::Close));
@@ -200,7 +206,7 @@ pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         ui.fill(input, 10.0, if t.kind == ThemeKind::Light { t.input_bg } else { Color::rgba(0.0, 0.0, 0.0, 0.4) });
         ui.stroke(input, 10.0, 1.0, t.accent_line);
         let inner = Rect::new(input.x + 12.0, input.y, input.w - 24.0, input.h);
-        field(ui, inner, tr("Search apps"), &card.query, tr("Search apps"), TextStyle::new(13.0, 400));
+        field(ui, inner, tr("Search apps"), &mut card.query, tr("Search apps"), TextStyle::new(13.0, 400));
         at.y = input.bottom() + GAP;
     } else if !card.note.is_empty() {
         let note = Rect::new(at.x, at.y, at.w, NOTE - GAP);
@@ -216,8 +222,9 @@ pub fn player_panel(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
     if !card.other {
         let nothing = Rect::new(area.x, area.bottom(), area.w, ROW);
         let name = tr("Don't open anything");
+        let nothing_current = matches!(card.choice, PlayerChoice::Nothing);
         let picked = card.picked == Some(card.list().len());
-        let icon = row(ui, "nothing", nothing, name, (card.nothing, picked), PlayerMsg::Nothing);
+        let icon = row(ui, "nothing", nothing, name, (nothing_current, picked), PlayerMsg::Nothing);
         lucide::draw(ui, Icon::Ban, icon, 18.0, t.text_dim);
         let other = Rect::new(area.x, nothing.bottom() + GAP, area.w, FIELD);
         ui.fill(other, 10.0, t.fill);
@@ -265,7 +272,7 @@ fn rows(ui: &mut Ui<Msg>, card: &PlayerCard, area: Rect) {
     }
     for (n, (i, p)) in card.visible().into_iter().enumerate() {
         let at = Rect::new(area.x, area.y + n as f32 * ROW, area.w, ROW);
-        let current = card.chosen.as_ref().is_some_and(|c| c.target.eq_ignore_ascii_case(&p.target));
+        let current = matches!(&card.choice, PlayerChoice::App(c) if c.target.eq_ignore_ascii_case(&p.target));
         let state = (current, card.picked == Some(i));
         let icon = ui.with_id(&("row", i), |ui| row(ui, "pick", at, &p.name, state, PlayerMsg::Pick(i)));
         match card.icons.get(&p.target) {

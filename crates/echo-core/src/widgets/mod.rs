@@ -109,6 +109,10 @@ pub struct ProjectRow {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Weather {
+    #[serde(default)]
+    pub sky: crate::hub::SkyData,
+    #[serde(default)]
+    pub hourly: Vec<crate::hub::Hour>,
     pub city: String,
     pub temp: f64,
     pub min: f64,
@@ -184,6 +188,12 @@ pub enum Widget {
         difficulty: sudoku::Difficulty,
         clues: usize,
     },
+    LaunchConfirmation {
+        address: String,
+        /// A saved card cannot authorize a new launch.
+        #[serde(skip)]
+        launch: Option<(String, String)>,
+    },
     Terminal {
         command: String,
         lines: Vec<String>,
@@ -236,6 +246,10 @@ pub enum Effect {
     /// A password: marked so that clipboard histories leave it out.
     CopySecret(String),
     Open(String),
+    Launch {
+        target: String,
+        args: String,
+    },
     Reveal(String),
     OpenProject(String),
     Rates {
@@ -297,6 +311,7 @@ pub enum Cmd {
     StartTimer(u64),
     CancelTimer,
     Run,
+    ConfirmLaunch,
     Stop,
     RunWorkflow(String),
     ConfirmWorkflow(bool),
@@ -344,6 +359,7 @@ pub struct Card {
     pub meters: Vec<(String, f32, String)>,
     pub rows: Vec<Row>,
     pub mono: Vec<String>,
+    pub full_mono: bool,
     pub buttons: Vec<(String, Cmd)>,
 }
 
@@ -496,6 +512,26 @@ impl Widget {
                 Some(Effect::RunWorkflow(target.clone())),
             ),
             Action::Whitelisted(valid) => {
+                if valid.requires_confirm {
+                    if let ConfigAction::Widget { args } = &valid.action {
+                        let (address, target, cli) = match valid.name.as_str() {
+                            "browser" | "open_browser" => {
+                                let url = crate::commands::params::model_browser_url(args.get("url")?).ok()?;
+                                (url.clone(), url, String::new())
+                            }
+                            "rdp" => {
+                                let cli = crate::commands::params::rdp_arguments(
+                                    args.get("host")?,
+                                    args.get("username").map(String::as_str),
+                                )
+                                .ok()?;
+                                (format!("mstsc.exe {cli}"), "mstsc.exe".into(), cli)
+                            }
+                            _ => return None,
+                        };
+                        return Some((Widget::LaunchConfirmation { address, launch: Some((target, cli)) }, None));
+                    }
+                }
                 let ConfigAction::Exec { plan } = &valid.action else { return None };
                 let status = if valid.requires_confirm { TermStatus::Ready } else { TermStatus::Running };
                 let widget = Widget::Terminal {
@@ -620,6 +656,10 @@ impl Widget {
             (Cmd::CancelTimer, Widget::Timer { cancelled, ends_ms, .. }) => {
                 *cancelled = true;
                 Some(Effect::CancelTimer { ends_ms: *ends_ms })
+            }
+            (Cmd::ConfirmLaunch, Widget::LaunchConfirmation { launch, .. }) => {
+                let (target, args) = launch.take()?;
+                Some(Effect::Launch { target, args })
             }
             (Cmd::Run, Widget::Terminal { status, plan, lines, .. }) if *status != TermStatus::Running => {
                 let plan = plan.clone()?;
@@ -1099,6 +1139,15 @@ impl Widget {
                 card.note = format!("{clues} / 81 {}", tr("clues"));
                 card.buttons.push(button(tr("Play Sudoku"), Cmd::OpenTab("sudoku".into())));
             }
+            Widget::LaunchConfirmation { address, launch } => {
+                card.title = tr("Confirmation required").into();
+                card.full_mono = true;
+                let chars: Vec<_> = address.chars().collect();
+                card.mono = chars.chunks(20).map(|line| line.iter().collect()).collect();
+                if launch.is_some() {
+                    card.buttons.push(button(tr("Open"), Cmd::ConfirmLaunch));
+                }
+            }
             Widget::Terminal { command, lines, status, plan } => {
                 card.title = tr("Terminal").into();
                 card.note = format!("> {command}");
@@ -1156,6 +1205,10 @@ impl Widget {
                         row(tr("Wind"), format!("{:.0} {}", w.wind, tr("km/h"))),
                         row(tr("Humidity"), format!("{}%", w.humidity)),
                     ];
+                    card.rows.extend(w.sky.daily.iter().skip(1).take(7).map(|d| {
+                        let label = crate::weather::weekday(&d.date).unwrap_or(d.date.as_str());
+                        row(label, crate::weather::temp_range(d.min, d.max))
+                    }));
                 }
                 if !self.is_pending() {
                     card.buttons.push(button(tr("Refresh"), Cmd::Refresh));

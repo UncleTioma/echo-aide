@@ -264,3 +264,12 @@ fn gemini_has_no_two_rings_and_a_saved_one_becomes_a_ring() {
     let layout = import::parse(&text.to_string()).settings.bar_layout;
     assert_eq!(layout.entries[0].variant, "ring");
 }
+
+#[test]
+fn the_downloads_widget_comes_only_when_added() {
+    let has = |l: &BarLayout| l.entries.iter().any(|e| e.id == "downloads");
+    assert!(!has(&BarLayout::default()));
+    let saved =
+        r#"{"bar_layout":{"version":5,"entries":[{"id":"clock","type":"widget"},{"id":"echo","type":"widget"}]}}"#;
+    assert!(!has(&import::parse(saved).settings.bar_layout));
+}

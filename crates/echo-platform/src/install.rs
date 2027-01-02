@@ -648,6 +648,9 @@ pub fn uninstall(opts: &UninstallOptions) -> Result<UninstallOutcome, InstallErr
                 out.taskbar_restored = r != crate::taskbar::Restored::NothingToDo;
             }
         }
+        if crate::notifications::journal_exists(dir) {
+            let _ = crate::notifications::restore_from_journal(dir);
+        }
     }
 
     out.removed_autostart = reg_delete_value_hkcu(&opts.run_subkey, AUTOSTART_VALUE)?;

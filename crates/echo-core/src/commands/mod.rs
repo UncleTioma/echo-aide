@@ -10,7 +10,9 @@ pub mod timer_parse;
 pub mod timers;
 pub mod user;
 
-pub use config::{args_from_json, needs_confirmation, Action, Args, CommandDef, CommandsConfig, Validated};
+pub use config::{
+    args_from_json, needs_confirmation, Action, ActionOrigin, Args, CommandDef, CommandsConfig, Validated,
+};
 pub use plan::ExecPlan;
 
 use std::fmt;

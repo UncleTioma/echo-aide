@@ -189,6 +189,7 @@ pub fn news() -> Widget {
 
 /// The widget behind a drawer tab of the render.
 pub fn panel(tab: &str) -> Option<Widget> {
+    use echo_core::hub::{Day, SkyData};
     use echo_core::widgets::{Load, Weather};
     let uk = echo_core::i18n::language() == echo_core::i18n::Language::Uk;
     let city = if uk { "Київ" } else { "Kyiv" };
@@ -199,6 +200,22 @@ pub fn panel(tab: &str) -> Option<Widget> {
         "weather" => Some(Widget::Weather {
             city: Some(city.into()),
             state: Load::Ready(Weather {
+                sky: SkyData {
+                    daily: [
+                        ("2026-12-26", -5.0, 1.0, 3),
+                        ("2026-12-27", -4.0, 2.0, 0),
+                        ("2026-12-28", -2.0, 3.0, 61),
+                        ("2026-12-29", -6.0, 0.0, 71),
+                        ("2026-12-30", -7.0, -1.0, 0),
+                        ("2026-12-31", -4.0, 1.0, 3),
+                        ("2027-01-01", -3.0, 2.0, 71),
+                    ]
+                    .into_iter()
+                    .map(|(date, min, max, code)| Day { date: date.into(), min, max, code })
+                    .collect(),
+                    ..Default::default()
+                },
+                hourly: Vec::new(),
                 city: city.into(),
                 temp: -1.0,
                 min: -5.0,

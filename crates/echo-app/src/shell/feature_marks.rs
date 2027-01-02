@@ -38,6 +38,10 @@ pub fn tone(id: &str) -> Option<Tone> {
     STORE.with_borrow(|s| rules::tone(id, &s.seen, s.version))
 }
 
+pub fn prefix_tone(prefix: &str) -> Option<Tone> {
+    STORE.with_borrow(|s| rules::prefix_tone(prefix, &s.seen, s.version))
+}
+
 pub fn unseen(prefix: &str) -> Vec<&'static str> {
     STORE.with_borrow(|s| rules::unseen(prefix, &s.seen, s.version))
 }
@@ -49,12 +53,12 @@ pub fn generation() -> usize {
 
 pub fn mark(ids: &[&str]) {
     STORE.with_borrow_mut(|s| {
-        if !rules::mark(&mut s.seen, ids) {
+        if !rules::mark_at(&mut s.seen, ids, s.version) {
             return;
         }
         if let Some(dir) = &s.dir {
             let saved = settings_store::update(dir, |settings| {
-                rules::mark(&mut settings.seen_features, ids);
+                rules::mark_at(&mut settings.seen_features, ids, s.version);
             });
             if let Err(e) = saved {
                 echo_platform::warn!("cannot save seen features: {e}");

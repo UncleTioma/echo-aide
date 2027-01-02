@@ -67,7 +67,18 @@ pub enum Msg {
     /// A card of the empty chat.
     OpenWidget(&'static str),
     Prompt(String),
-    MoreIdeas,
+    HubCustomize,
+    HubChooseRates,
+    HubChoosePlayer,
+    HubPlayerPick(usize),
+    HubPlayerNothing,
+    HubPlayerOther,
+    HubPlayerBack,
+    HubPlayerClose,
+    HubEdit(echo_core::hub::Edit),
+    HubOpen(&'static str),
+    HubOpenDownload(usize),
+    HubMedia(echo_core::bar_actions::MediaCommand),
     RemoveAttachment(usize),
     Copy(String),
     OpenLink(String),
@@ -189,10 +200,7 @@ pub struct ChatView {
     pub selected: usize,
     /// The text whose suggestions Esc closed.
     pub dismissed: String,
-    /// Widgets of the empty chat; all of them when empty.
-    pub home: Vec<String>,
-    /// First example prompt shown.
-    pub ideas: usize,
+    pub hub: super::hub::State,
     pub placeholder: PlaceholderRotator,
     pub thumbnails: HashMap<String, ImageId>,
     bar_bottom: f32,
@@ -248,7 +256,8 @@ impl ChatView {
         let (w, h) = size;
         let model = if data.model.is_empty() { provider::label(data.provider) } else { &data.model };
         // No provider, no chip: an invented model name would promise an answer.
-        let wanted = if data.provider.is_empty() {
+        let stacked = w < 460.0;
+        let wanted = if data.provider.is_empty() || stacked {
             0.0
         } else {
             (canvas.measure_text(model, &style::mono(11.0, 400)).x.ceil() + 18.0).min(w * 0.25)
@@ -259,7 +268,8 @@ impl ChatView {
         let fits = wanted.min(room - FIELD_MIN);
         let chip_w = if fits < wanted.min(CHIP_MIN) { 0.0 } else { fits };
         // Without a chip its gap goes to the field too.
-        let editor_w = (room + if chip_w > 0.0 { -chip_w } else { 12.0 }).max(80.0);
+        let editor_w =
+            if stacked { bar_w - 53.0 } else { (room + if chip_w > 0.0 { -chip_w } else { 12.0 }).max(80.0) };
         let body = chat_body(theme);
         let rows = wrap_plain(&self.editor.editor.text(), editor_w - 24.0, |s| canvas.measure_text(s, &body).x)
             .len()
@@ -269,14 +279,21 @@ impl ChatView {
             canvas.measure_text(s, &st).x.ceil() + 1.0
         });
         let header_h = header.chips_h + header.actions_h;
-        let input_h = (editor_h + 22.0).max(BAR_H);
+        let toolbar_h = if stacked { 38.0 } else { 0.0 };
+        let input_h = (editor_h + 22.0).max(BAR_H) + toolbar_h;
         let bar = Rect::new(MARGIN, MARGIN - 1.0, bar_w, header_h + input_h);
         let notice = if self.notice.is_empty() { 0.0 } else { 22.0 };
-        let top = bar.bottom() + 24.0 + plan_h(data) + notice;
+        let gap = if data.messages.is_empty() { 16.0 } else { 24.0 };
+        let top = bar.bottom() + gap + plan_h(data) + notice;
         Areas {
             bar,
             feed: Rect::new(0.0, top, w, (h - top - MARGIN).max(0.0)),
-            editor: Rect::new(bar.x + 37.0, bar.y + header_h + (input_h - editor_h) / 2.0, editor_w, editor_h),
+            editor: Rect::new(
+                bar.x + 37.0,
+                bar.y + header_h + (input_h - toolbar_h - editor_h) / 2.0,
+                editor_w,
+                editor_h,
+            ),
             chip_w,
         }
     }
@@ -332,6 +349,11 @@ impl ChatView {
                 content_len: m.content.len(),
                 body_h: 0.0,
             });
+            // A tool answer replaces the streamed text under the same message id.
+            if !matches!(item.body, Body::Widget(_)) {
+                item.body = Body::Widget(Box::new(saved_widget(m)));
+                item.content_len = m.content.len();
+            }
             if let Body::Widget(saved) = &mut item.body {
                 if item.content_len != m.content.len() {
                     **saved = saved_widget(m);
@@ -427,7 +449,21 @@ impl ChatView {
                 return false;
             }
             // The feed counts notches away from the user, like Win32.
-            self.feed.wheel(-notches);
+            if self.hub.visible {
+                if self.hub.player_picker.open {
+                    self.hub.player_picker.scroll(notches);
+                    return true;
+                }
+                if self.hub.rate_select.iter().any(|s| s.open) {
+                    return false;
+                }
+                if self.hub.drag.is_none() && !self.hub.viewport.contains(at) {
+                    return false;
+                }
+                self.hub.offset = (self.hub.offset + notches * 68.0).clamp(0.0, self.hub.max_scroll);
+            } else {
+                self.feed.wheel(-notches);
+            }
         } else {
             return false;
         }
@@ -436,7 +472,11 @@ impl ChatView {
 
     pub fn view(&mut self, ui: &mut Ui<'_, Msg>, data: &ChatData<'_>) -> Painted {
         let t = ui.theme();
-        let p = Palette::of(t);
+        self.hub.visible = data.messages.is_empty()
+            && !(self.side.is_some() && self.panel.companion)
+            && self.settings.is_none()
+            && self.recordings_page.is_none();
+        let p = if self.hub.visible { super::hub::window_palette(ui) } else { Palette::of(t) };
         let bounds = ui.remaining();
         let areas = self.areas(data, (bounds.w, bounds.h), t, ui.canvas());
         self.bar_bottom = areas.bar.bottom();
@@ -592,6 +632,56 @@ mod tests {
     }
 
     #[test]
+    fn a_streamed_reply_becomes_a_live_currency_card_without_reopening() {
+        use crate::shell::{
+            chat::measure::visible_ops,
+            damage::{damage, Damage},
+        };
+        use echo_core::widgets::{Load, Rates, Update};
+        let theme = Theme::midnight();
+        let mut view = ChatView::default();
+        let mut messages = many(2);
+        messages[1].content.clear();
+        let mut widgets = HashMap::new();
+        let paint = |view: &mut ChatView, messages: &[ChatMessage], widgets: &HashMap<String, Widget>, streaming| {
+            let data = ChatData { widgets, ..data(messages, streaming) };
+            let mut canvas = RecordingCanvas::new();
+            view.prepare(&data, (WIDTH, HEIGHT), &theme, &mut canvas);
+            let mut session = Session::<Msg>::new();
+            session.run(&mut canvas, &theme, 1.0, &Input::default(), Rect::new(0.0, 0.0, WIDTH, HEIGHT), |ui| {
+                view.view(ui, &data);
+            });
+            visible_ops(canvas.ops)
+        };
+        let text = |ops: &[echo_ui::DrawOp], wanted: &str| {
+            ops.iter().any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == wanted))
+        };
+        paint(&mut view, &messages, &widgets, true);
+        let mut widget =
+            Widget::Currency { crypto: false, query: (1526.0, "USD".into(), "UAH".into()), state: Load::Loading };
+        messages[1].kind = "widget".into();
+        messages[1].content = serde_json::to_string(&widget).unwrap();
+        widgets.insert("1".into(), widget.clone());
+        let loading = paint(&mut view, &messages, &widgets, false);
+        assert!(text(&loading, tr("Loading…")));
+        let loading_height = view.feed.height(1);
+        widget.apply(Update::Rates(Ok(Rates {
+            headline: "1526.00 USD = 63329.00 UAH".into(),
+            rows: vec![("USD".into(), "41.50 UAH".into())],
+            ..Default::default()
+        })));
+        widgets.insert("1".into(), widget.clone());
+        messages[1].content = serde_json::to_string(&widget).unwrap();
+        let ready = paint(&mut view, &messages, &widgets, false);
+        assert!(text(&ready, tr("Currency")));
+        assert!(text(&ready, "63329.00"));
+        assert!(view.feed.height(1) > loading_height);
+        assert_ne!(damage(&loading, &ready), Damage::None);
+        let reopened = paint(&mut ChatView::default(), &messages, &HashMap::new(), false);
+        assert_eq!(ready, reopened);
+    }
+
+    #[test]
     fn a_thousand_messages_lay_out_only_the_visible_ones() {
         let messages = many(1000);
         let mut view = ChatView::default();
@@ -613,6 +703,31 @@ mod tests {
             view.view(ui, &data(&messages, false));
         });
         assert!(painted.ops.len() < 600, "{} draw ops", painted.ops.len());
+    }
+
+    #[test]
+    fn an_empty_finished_reply_explains_why_the_card_is_empty() {
+        let mut messages = many(2);
+        messages[1].content.clear();
+        let data = data(&messages, false);
+        let theme = Theme::dark();
+        let mut view = ChatView::default();
+        let mut canvas = RecordingCanvas::new();
+        view.prepare(&data, (WIDTH, HEIGHT), &theme, &mut canvas);
+        Session::<Msg>::new().run(
+            &mut canvas,
+            &theme,
+            1.0,
+            &Input::default(),
+            Rect::new(0.0, 0.0, WIDTH, HEIGHT),
+            |ui| {
+                view.view(ui, &data);
+            },
+        );
+        assert!(canvas
+            .ops
+            .iter()
+            .any(|op| matches!(op, echo_ui::DrawOp::Text { text, .. } if text == tr("No reply received."))));
     }
 
     #[test]
@@ -680,7 +795,14 @@ mod tests {
             assert!(reachable(&mut view, &empty, &msg), "{msg:?}");
         }
         assert!(reachable(&mut view, &empty, &Msg::OpenWidget("timer")));
-        assert!(reachable(&mut view, &empty, &Msg::ToggleSide(true)));
+        assert!(!reachable(&mut view, &empty, &Msg::ToggleSide(true)));
+        assert!(!reachable(&mut view, &empty, &Msg::ToggleSide(false)));
+        let messages = many(2);
+        let chat = data(&messages, false);
+        let mut chat_view = ChatView::default();
+        chat_view.prepare(&chat, (WIDTH, HEIGHT), &Theme::dark(), &mut RecordingCanvas::new());
+        assert!(reachable(&mut chat_view, &chat, &Msg::ToggleSide(true)));
+        assert!(reachable(&mut chat_view, &chat, &Msg::ToggleSide(false)));
         view.history_open = true;
         assert!(reachable(&mut view, &empty, &Msg::HistoryTab(true)));
         view.history_open = false;
@@ -753,6 +875,16 @@ mod tests {
                     assert_eq!(last, 0.0, "hidden at the window's smallest width");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn very_narrow_windows_keep_the_existing_toolbar_below_the_field() {
+        for w in [320.0, 400.0, 450.0] {
+            let (field, chip, button) = bar_at(&mut ChatView::default(), &data(&[], false), w);
+            assert!(chip.is_none());
+            assert!(field.bottom() <= button.y && field.right() <= w - 12.0);
+            assert!(button.x >= 12.0 && button.right() <= w - 12.0);
         }
     }
 
@@ -867,5 +999,58 @@ mod tests {
         assert!(!view.feed.is_moving());
         let after = frame(&mut view, Input::at(at).with_wheel(0.0, notches));
         assert!(before != after, "the settings did not move");
+    }
+
+    #[test]
+    fn wheel_scrolls_open_rate_select_popup_and_leaves_hub_still_inside_and_outside_popup() {
+        use crate::shell::host::wheel_notches;
+        use echo_ui::{Key, KeyPress};
+        let mut view = ChatView::default();
+        view.hub.editing = true;
+        view.hub.rates_choosing = true;
+        let empty = data(&[], false);
+        let bounds = Rect::new(0.0, 0.0, 480.0, 500.0);
+        let theme = Theme::dark();
+        let mut session = Session::<Msg>::new();
+        let frame = |session: &mut Session<Msg>, view: &mut ChatView, input: Input| {
+            let mut canvas = RecordingCanvas::new();
+            session.run(&mut canvas, &theme, 1.0, &input, bounds, |ui| {
+                view.view(ui, &empty);
+            });
+            canvas.ops
+        };
+        frame(&mut session, &mut view, Input::default());
+        assert!(view.hub.max_scroll > 0.0);
+
+        let from_hit = session
+            .frame()
+            .hits
+            .iter()
+            .find(|h| h.name == format!("{}: {}", tr("Main pair"), tr("From")))
+            .unwrap()
+            .clone();
+        session.focus(from_hit.id);
+        frame(&mut session, &mut view, Input::default().with_key(KeyPress::plain(Key::Enter)));
+        assert!(view.hub.rate_select[0].open);
+
+        let list_rect = session.frame().hits.iter().find(|h| h.role == echo_ui::Role::List && h.scroll).unwrap().rect;
+        let inside_popup = list_rect.center();
+        let outside_popup = Point::new(bounds.right() - 20.0, bounds.bottom() - 70.0);
+        assert!(view.hub.viewport.contains(outside_popup));
+        assert!(!list_rect.contains(outside_popup));
+
+        let notches = wheel_notches(usize::from(-120i16 as u16) << 16);
+        assert_eq!(notches, 1.0);
+
+        assert!(!view.wheel(outside_popup, notches, (bounds.w, bounds.h)));
+        assert_eq!(view.hub.offset, 0.0);
+        assert!(!view.wheel(inside_popup, notches, (bounds.w, bounds.h)));
+        assert_eq!(view.hub.offset, 0.0);
+
+        let before = frame(&mut session, &mut view, Input::at(inside_popup).at_time(0));
+        frame(&mut session, &mut view, Input::at(inside_popup).with_wheel(0.0, notches).at_time(100));
+        let after = frame(&mut session, &mut view, Input::at(inside_popup).at_time(250));
+        assert_ne!(before, after);
+        assert_eq!(view.hub.offset, 0.0);
     }
 }

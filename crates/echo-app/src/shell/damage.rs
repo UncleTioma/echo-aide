@@ -29,6 +29,7 @@ pub fn bounds(op: &DrawOp) -> Option<Rect> {
         | DrawOp::Glyph { rect, .. }
         | DrawOp::Image { rect, .. }
         | DrawOp::Path { rect, .. }
+        | DrawOp::Serif { rect, .. }
         | DrawOp::Text { rect, .. } => *rect,
         DrawOp::StrokeRRect { rect, width, .. } => rect.inflate(*width),
         DrawOp::Line { a, b, width, .. } => {

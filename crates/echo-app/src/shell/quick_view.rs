@@ -874,8 +874,9 @@ fn main_view(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
         if resp.hovered || resp.pressed {
             ui.fill(bat_r, RADIUS_SM, t.hover);
         }
-        let icon = if data.system.charging { Icon::BatteryCharging } else { Icon::Battery(battery) };
-        let icon_color = if !data.system.charging && battery <= 15 {
+        let status = data.system.battery_status();
+        let icon = super::bar_faces_view::battery_icon(&status);
+        let icon_color = if status.is_low() {
             t.danger
         } else if resp.hovered {
             t.text

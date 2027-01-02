@@ -29,6 +29,13 @@ You need Windows 11, 64-bit.
 
 Echo looks for new versions by itself and installs one only when you press **Update now**.
 
+With [Scoop](https://scoop.sh), which runs the same `--install` for you:
+
+```powershell
+scoop bucket add echo-aide https://github.com/UncleTioma/echo-aide
+scoop install echo-aide
+```
+
 ## First five minutes
 
 1. **Press `Alt+Space`** and type `145 * 12 / 4`, the name of an app, or a question. The same field does all three.
@@ -56,6 +63,14 @@ Click a widget to open its window. The most used ones are weather, timer with Po
 ![Windows of the weather, timer, system load, music, quick settings and calendar widgets](docs/images/widgets.png)
 
 Quick settings hold Wi-Fi, Bluetooth, hotspot, airplane mode, sound output, projection, power mode, HDR, volume and the brightness of every display. The [full list of widgets](docs/guide.md#all-widgets) is in the guide.
+
+### Start screen
+
+An empty chat greets you with the day, a sky that follows the weather in your city, and cards: your agenda, the forecast, rates, this PC, news and music. **Customize** chooses which cards there are, their size and order.
+
+### Calendar and notifications
+
+The clock shows the events of Google Calendar or any calendar with an iCal link, and `+` starts a new one. A bell on the bar keeps your Windows notifications; while it is there, Windows' own banners are hidden.
 
 ### Search
 
@@ -127,8 +142,8 @@ Echo has no server of its own that collects anything.
 | Stays on your PC | Goes to the internet |
 |---|---|
 | Chats, recordings and their transcripts | What you ask a cloud AI, to the service you chose |
-| Clipboard history (encrypted, a day unless pinned) and the shelf | Widgets: weather, exchange rates, news, map search, from public services |
-| AI keys, in Windows Credential Manager | Update checks and downloads of models, from GitHub and Hugging Face |
+| Clipboard history (encrypted, a day unless pinned) and the shelf | Widgets: weather, exchange rates, news, map search, from public services; your calendar, from its link |
+| AI keys and the calendar link, in Windows Credential Manager | Update checks and downloads of models, from GitHub and Hugging Face |
 
 - With a local model your questions stay on the PC.
 - Echo can replace names, phone numbers and addresses before it asks a cloud AI. This is a best effort: check what matters.
@@ -139,13 +154,24 @@ Echo has no server of its own that collects anything.
 
 **Does it change Windows?** No system files are touched. While the bar is on, the Windows taskbar is hidden; a small second process brings it back if Echo stops for any reason. If it ever does not, run `echo-aide.exe --restore`.
 
-**Does it work without the internet?** Yes: the bar, search, clipboard history, recorder, speech recognition and local models. Weather, rates, news and cloud AI need a connection.
+**Does it work without the internet?** Yes: the bar, search, clipboard history, recorder, speech recognition and local models. Weather, rates, news, the calendar and cloud AI need a connection.
 
 **Windows 10?** Not supported.
 
 **How do I remove it?** Windows Settings > Apps > Installed apps > Echo Aide, or **Settings > About** in Echo.
 
 **Something does not work?** Look at the [last part of the guide](docs/guide.md#when-something-does-not-work), then open an [issue](https://github.com/UncleTioma/echo-aide/issues).
+
+## Code signing policy
+
+Releases are not signed yet; this is the policy they will be signed under.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [UncleTioma](https://github.com/UncleTioma). Changes from anyone else are reviewed before they are merged.
+- Approvers: [UncleTioma](https://github.com/UncleTioma). Every signing request is approved by hand.
+- Only what GitHub Actions builds from this repository is signed.
+- Privacy policy: see [Privacy](#privacy). Echo also looks for new versions on GitHub by itself; you can switch that off in **Settings > About**.
 
 ## Development
 

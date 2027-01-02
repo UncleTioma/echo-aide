@@ -1,4 +1,37 @@
 # English key<TAB>Ukrainian text; blank lines and # comments are ignored.
+# Home hub
+Now playing	Зараз грає
+AI limits	Ліміти ШІ
+Start a timer	Запустіть таймер
+Open weather forecast	Відкрити прогноз погоди
+Hub	Огляд
+Your name	Ваше ім’я
+Leave empty to use your Windows account name.	Залиште порожнім, щоб використовувати ім’я облікового запису Windows.
+Good morning	Доброго ранку
+Good afternoon	Добрий день
+Good evening	Добрий вечір
+Still up	Ще не спите
+This is your hub. Put here what you want to see first.	Це ваш огляд. Додайте сюди те, що хочете бачити насамперед.
+A timer is running. Your hub keeps the essentials close.	Таймер працює. Усе важливе у вашому огляді.
+Your next events are ready to view.	Ваші найближчі події вже в огляді.
+Your projects are ready when you are.	Ваші проєкти чекають на вас.
+Customize	Налаштувати
+Add a card	Додати картку
+Remove card	Прибрати картку
+Move earlier	Перемістити раніше
+Move later	Перемістити пізніше
+Pick a city	Виберіть місто
+Connect AI limits	Під’єднайте ліміти ШІ
+Play music in your player	Увімкніть музику у програвачі
+Choose project folders	Виберіть папки проєктів
+Choose currencies	Виберіть валюти
+Open system monitor	Відкрити монітор системи
+Choose a news topic	Виберіть тему новин
+No events today	Сьогодні подій немає
+1×1	1×1
+2×1	2×1
+1×2	1×2
+2×2	2×2
 # Spotlight
 Apps	Застосунки
 Files	Файли
@@ -402,6 +435,7 @@ Send	Надіслати
 Stop	Зупинити
 Continue	Продовжити
 Thinking…	Думаю…
+No reply received.	Відповідь не надійшла.
 Drop files to attach	Перетягніть файли, щоб прикріпити
 Remove attachment	Прибрати вкладення
 Scroll to the newest message	Перейти до найновішого повідомлення
@@ -866,7 +900,7 @@ Used Codex limits	Використані ліміти Codex
 Gemini Quota	Квота Gemini
 Used Antigravity model quotas	Використані квоти моделей Antigravity
 Windows Start menu	Меню запуску Windows
-Pinned apps: drag outside the bar to unpin	Закріплені програми: перетягніть за межі бару, щоб відкріпити
+Pinned apps: right-click, search, or drop a shortcut to pin; drag outside the bar to unpin	Закріплені програми: закріпіть через праву кнопку, пошук або перетягування ярлика; витягніть за бар, щоб відкріпити
 Apps, files, commands and settings	Програми, файли, команди й налаштування
 Work projects	Робочі проєкти
 Command line	Командний рядок
@@ -916,7 +950,7 @@ on bar	на барі
 On bar	На барі
 Required	Обов'язковий
 Add and remove	Додати й прибрати
-Click a preview to add it, the highlighted one to remove it. Or drag it off the bar, or right-click it.	Натисніть на вигляд, щоб додати, на підсвічений, щоб прибрати. Або перетягніть його з бару чи натисніть правою кнопкою.
+Click or drag a preview onto the bar to add it. Click the highlighted one or drag it off to remove it.	Натисніть на вигляд або перетягніть його на бар, щоб додати. Щоб прибрати, натисніть підсвічений чи стягніть з бару.
 Drop here to remove it from the bar	Відпустіть тут, щоб прибрати з бару
 Release to remove {name}	Відпустіть, щоб прибрати «{name}»
 Release to remove the group	Відпустіть, щоб прибрати групу
@@ -1225,6 +1259,7 @@ sound (muted),	звук (вимкнено),
 sound,	звук,
 battery	батарея
 , charging	, заряджається
+, plugged in	, живлення від мережі
 Gauge scale: 100 MiB/s	Шкала: 100 MiB/s
 Rates unavailable	Курси недоступні
 Crypto rates unavailable	Курси криптовалют недоступні
@@ -1719,7 +1754,6 @@ Window capture failed:	Помилка захоплення вікна:
 # Bar extras: mute, seek, System Load, undo and the group menu
 Mute	Вимкнути звук
 Unmute	Увімкнути звук
-Nothing is playing	Зараз нічого не грає
 Playback position	Позиція відтворення
 Processor (CPU)	Процесор (CPU)
 Memory (RAM)	Пам'ять (RAM)
@@ -1923,6 +1957,7 @@ There are no updates on the server yet	На сервері ще немає он�
 the update server does not answer	сервер оновлень не відповідає
 the update address in the settings must start with https://	адреса оновлень у налаштуваннях має починатися з https://
 the update information on the server is damaged	відомості про оновлення на сервері пошкоджені
+the update signature could not be verified	не вдалося перевірити підпис оновлення
 the update file is not on the server	файлу оновлення немає на сервері
 the downloaded file is damaged, nothing was changed	завантажений файл пошкоджений, нічого не змінено
 the downloaded version does not start, nothing was changed	завантажена версія не запускається, нічого не змінено
@@ -2021,3 +2056,127 @@ The Microsoft Visual C++ library is missing. Get it in Settings > Voice	Брак
 Microsoft Visual C++ library	Бібліотека Microsoft Visual C++
 Speech recognition, voices and the local AI on this PC need it. After installing it nothing has to be restarted	Вона потрібна розпізнаванню мовлення, голосам і локальному ШІ на цьому ПК. Після встановлення нічого перезапускати не треба
 Get it from Microsoft	Завантажити з Microsoft
+
+# Calendar popup
+Monday	Понеділок
+Tuesday	Вівторок
+Wednesday	Середа
+Thursday	Четвер
+Friday	П'ятниця
+Saturday	Субота
+Sunday	Неділя
+Connect a calendar	Підключити календар
+Calendar settings	Налаштування календаря
+No events	Подій немає
+All day	Весь день
+from {time}	з {time}
+until {time}	до {time}
+(No title)	(Без назви)
+Offline, updated {time}	Офлайн, оновлено {time}
+The calendar link no longer works	Посилання на календар більше не працює
+Change link	Змінити посилання
+Open the settings of Google Calendar	Відкрийте налаштування Google Календаря
+Choose your calendar on the left	Виберіть свій календар ліворуч
+Copy “Secret address in iCal format” and paste it here	Скопіюйте «Закриту адресу у форматі iCal» і вставте сюди
+Open Google Calendar	Відкрити Google Календар
+Calendar link	Посилання на календар
+Paste iCal link…	Вставте посилання iCal…
+Outlook and other calendars with an iCal link work too. The link stays on this PC.	Підійдуть також Outlook та інші календарі з посиланням iCal. Посилання лишається на цьому ПК.
+This is not a calendar link	Це не посилання на календар
+The link was refused	Посилання відхилено
+No calendar at this link	За цим посиланням немає календаря
+No connection	Немає з'єднання
+Could not save the link	Не вдалося зберегти посилання
+{n} event	{n} подія|{n} події|{n} подій
+calendar|Disconnect	Від'єднати
+Add event	Додати подію
+New event	Нова подія
+Event title	Назва події
+Start time	Початок
+End time	Кінець
+Add to calendar	Додати в календар
+Your browser will open. Press Save there.	Відкриється браузер. Натисніть там «Зберегти».
+The event file will open.	Відкриється файл події.
+Waiting for the calendar	Очікує на календар
+Dismiss	Прибрати
+Enter a title	Введіть назву
+Invalid start time	Некоректний час початку
+Invalid end time	Некоректний час завершення
+End time must differ from start	Час завершення має відрізнятися від початку
+Could not open the calendar	Не вдалося відкрити календар
+
+# Windows notifications
+Notification	Сповіщення
+Windows notifications history	Історія сповіщень Windows
+Windows blocked notification access for Echo	Windows заблокував Ехо доступ до сповіщень
+Open Windows settings	Відкрити налаштування Windows
+Notifications	Сповіщення
+Notifications ({n} unread)	Сповіщення ({n} непрочитаних)
+Clear all	Очистити все
+No notifications	Немає сповіщень
+Hide from pill	Прибрати з пілюлі
+Remove notification	Прибрати сповіщення
++{n} more	ще +{n}
+Just now	Щойно
+
+# Weather forecast variants
+Day	День
+Week	Тиждень
+Mon	Пн
+Tue	Вт
+Wed	Ср
+Thu	Чт
+Fri	Пт
+Sat	Сб
+weekday|Sun	Нд
+Max / Min	Макс. / Мін.
+
+# Hub 8a
+Next 5 days	Наступні 5 днів
+Clipboard board	Буфер обміну
+Open clipboard history	Відкрити історію буфера обміну
+No data yet	Даних поки немає
+The Daily Echo	Щоденне Ехо
+Items on the shelf	Елементи на полиці
+M	M
+L	L
+This PC	Цей ПК
+Open recordings	Відкрити записи
+Open map	Відкрити мапу
+Speed test	Спідтест
+Partly cloudy	Мінлива хмарність
+Processor	Процесор
+Disk	Диск
+Upload	Відвантаження
+
+Open player	Відкрити плеєр
+File search	Пошук файлів
+IP calc	IP-кальк.
+Timer 5 min	Таймер 5 хв
+Timer: {time} remaining	Таймер: залишилось {time}
+
+DAILY SUDOKU	ЩОДЕННЕ СУДОКУ
+Play →	Грати →
+Puzzle of the day	Головоломка дня
+{n}/81 filled	Заповнено {n}/81
+Choose	Обрати
+Main pair	Основна пара
+Extra pair 1	Додаткова пара 1
+Extra pair 2	Додаткова пара 2
+Downloads	Завантаження
+Recent files in your Downloads folder	Останні файли в теці «Завантаження»
+No files in Downloads	У завантаженнях порожньо
+Downloads folder unavailable	Тека завантажень недоступна
+{n} d	{n} дн.
+Change player	Змінити плеєр
+Player	Плеєр
+Music player opened from the bar and the Hub's "Now playing" card.	Музичний плеєр, який відкривають бар і картка «Зараз грає» в Огляді.
+Ask on first click	Запитати при першому натисканні
+Next days	Наступні дні
+From	З
+To	У
+rates|None	Немає
+
+# Action confirmations
+Invalid Remote Desktop address or user name	Недійсна адреса або ім’я користувача віддаленого робочого стола
+Only HTTP or HTTPS addresses can be opened	Можна відкривати лише адреси HTTP або HTTPS

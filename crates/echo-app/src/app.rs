@@ -33,7 +33,7 @@ use echo_ui::{Scheduler, Theme, Topics};
 
 use crate::shell::bar_layout_view;
 use crate::shell::config::BarConfig;
-use crate::shell::screen::{Context, IslandKind, Screen, BAR_INPUT, CLOCK, DATA, LAYOUT, PANEL, PANEL_INPUT};
+use crate::shell::screen::{Context, IslandKind, Screen, BAR_INPUT, CLOCK, DATA, LAYOUT, NOTIF, PANEL, PANEL_INPUT};
 use crate::shell::{bar_sources::Sources, bar_tray::BarTray};
 use crate::shell::{dialogs::Dialogs, services, updater};
 use crate::shell::{
@@ -47,6 +47,14 @@ use echo_platform::tray_icon::TrayIcon;
 
 /// Told the "Mode" setting at start and after every settings change (the taskbar follows it).
 pub type ShellModeSink = Box<dyn FnMut(&str)>;
+
+struct PinDrag {
+    gen: u64,
+    target: Option<echo_core::app_menu::PinTarget>,
+    icon: Option<echo_ui::ImageId>,
+    bitmap: Option<Arc<echo_platform::icons::IconBitmap>>,
+    gap: Option<usize>,
+}
 
 /// Runs the bar until quit; returns the process exit code.
 pub fn run(dir: &Path, try_mode: bool, mut shell_mode: ShellModeSink) -> i32 {
@@ -131,10 +139,15 @@ struct App {
     services: Services,
     worker: Option<AppWorker>,
     groups: Vec<AppGroup>,
+    windows_pins: Vec<echo_core::apps::PinnedApp>,
+    layout_gen: u64,
+    pin_preview_gen: u64,
+    pin_drag: Option<PinDrag>,
     jump_list: Option<std::sync::mpsc::Receiver<Vec<echo_core::app_menu::JumpListItem>>>,
     next_image: u32,
     app_icons: crate::shell::app_icons::Held,
     weather: Option<crate::shell::weather::WeatherWorker>,
+    calendar: Option<crate::shell::calendar::CalendarWorker>,
     quick: Option<QuickWorker>,
     /// The worker was told to keep the network list fresh.
     quick_watch: bool,
@@ -158,6 +171,15 @@ struct App {
     trim_due: bool,
     last_workflow_notice: Option<String>,
     volume_sound: echo_core::volume_sound::VolumeSound,
+    notif_worker: Option<echo_platform::notifications::NotificationWorker>,
+    notif_store: echo_core::notifications::NotificationStore,
+    notif_queue: echo_core::notifications::PillQueue,
+    notif_screen: Option<usize>,
+    notif_wiggled_id: Option<u32>,
+    notif_obstacles: Vec<echo_core::screen_side::Rect>,
+    language: echo_core::i18n::Language,
+    weather_preserve_on_error: bool,
+    layout_refresh: echo_core::keys::LayoutRefresh,
 }
 
 fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notification {
@@ -166,10 +188,18 @@ fn notify(notice: actions::Notice, now: Duration) -> echo_core::pill::Notificati
 
 /// Settings are only read here; a broken file falls back to the defaults.
 fn load_config(dir: &Path, try_mode: bool) -> (BarConfig, settings::Settings) {
-    let settings = match std::fs::read_to_string(dir.join("settings.json")) {
-        Ok(json) => settings::parse(&json).0,
-        Err(_) => Default::default(),
+    let (mut settings, broken) = match settings_store::read(dir) {
+        Ok((s, w)) => (s, w.iter().any(settings::Warning::requires_broken_backup)),
+        Err(_) => (Default::default(), true),
     };
+    if !broken
+        && settings::ensure_notifications_widget(&mut settings)
+        && !try_mode
+        && !echo_platform::quiet::quiet()
+        && dir.join(settings_store::SETTINGS_FILE).exists()
+    {
+        let _ = settings_store::save(dir, &settings);
+    }
     (BarConfig::new(&settings.bar_layout, try_mode, |name| std::env::var(name).ok()), settings)
 }
 
@@ -284,6 +314,7 @@ fn clock_text() -> String {
 
 impl App {
     fn new(dir: &Path, try_mode: bool) -> Result<App> {
+        echo_platform::hardware::baseline();
         crate::shell::perf::init(dir);
         let (config, settings) = load_config(dir, try_mode);
         services::apply_language(&settings.language);
@@ -291,12 +322,12 @@ impl App {
         echo_gfx::set_reduced_motion(!look.animations);
         let theme = crate::shell::look::theme(theme_choice(services::theme_id(&settings), &look));
         let services = Services::new();
-        let mut data = BarData {
-            clock: clock_text(),
-            system: services.snapshot(),
-            layout: settings.bar_layout.clone(),
-            ..BarData::default()
-        };
+        let mut system = services.snapshot();
+        if system.layout.is_empty() {
+            system.layout = echo_platform::system_widgets::thread_layout().unwrap_or_default();
+        }
+        let mut data =
+            BarData { clock: clock_text(), system, layout: settings.bar_layout.clone(), ..BarData::default() };
         let icon_px = monitors::enumerate()
             .iter()
             .filter(|m| m.primary)
@@ -321,6 +352,10 @@ impl App {
         )
         .map_err(|e| warn!("weather worker: {e}"))
         .ok();
+        let calendar = crate::shell::calendar::CalendarWorker::start().map_err(|e| warn!("calendar worker: {e}")).ok();
+        if let Some(worker) = &calendar {
+            worker.startup();
+        }
         let mode = ShellMode::effective(&settings, try_mode);
         info!("mode: {mode:?}");
         crate::shell::workflow_exec::set_recording_activity(actions.recording_activity());
@@ -360,10 +395,15 @@ impl App {
             services,
             worker,
             groups: Vec::new(),
+            windows_pins: Vec::new(),
+            layout_gen: 0,
+            pin_preview_gen: 0,
+            pin_drag: None,
             jump_list: None,
             next_image: 0,
             app_icons: Default::default(),
             weather,
+            calendar,
             quick: None,
             quick_watch: false,
             sources: Sources::system(dir, settings.clone()),
@@ -380,6 +420,15 @@ impl App {
             trim_due: false,
             last_workflow_notice: None,
             volume_sound: Default::default(),
+            notif_worker: None,
+            notif_store: Default::default(),
+            notif_queue: Default::default(),
+            notif_screen: None,
+            notif_wiggled_id: None,
+            notif_obstacles: Vec::new(),
+            language: echo_core::i18n::language(),
+            weather_preserve_on_error: false,
+            layout_refresh: Default::default(),
             popups: Default::default(),
             players: crate::shell::music_player::Players::new(dir, icon_px),
             tools: Default::default(),
@@ -387,6 +436,7 @@ impl App {
         app.follow_player();
         app.build_screens()?;
         app.sync_tray();
+        app.sync_notifications();
         app.icon = TrayIcon::new(tray_labels()).map_err(|e| warn!("tray icon: {e}")).ok();
         if !try_mode {
             let rolled_back = updater::start(&settings, dir);
@@ -465,7 +515,16 @@ impl App {
             }
         }
         if let Some(chat) = &mut self.chat {
-            chat.show(&self.gfx, &self.theme, monitor, anchor);
+            if popups::SpeedCard::needs_history(
+                &self.data.layout,
+                self.settings.hub_cards_8a.iter().any(|c| c.id == "speedtest"),
+            ) {
+                self.data.speed.sync_widget(&self.dir, unix_now());
+            }
+            self.actions.refresh(&mut self.data.actions);
+            self.actions
+                .hub_recorder(self.settings.hub_cards_8a.iter().any(|c| c.id == "recorder"), &mut self.data.actions);
+            chat.show(&self.gfx, &self.theme, monitor, anchor, &self.data);
         }
     }
 
@@ -474,6 +533,7 @@ impl App {
         self.bar_drops.clear();
         self.clip.close();
         self.screens.clear();
+        self.notif_screen = None;
         // The window that shows voice mode goes away with the screens.
         self.voice.cancel();
         if let Some(p) = &mut self.pill {
@@ -487,7 +547,7 @@ impl App {
             screen.show_page(self.data.layout.main_screen.max(0) as usize);
             screen.set_editing(self.data.edit.is_some());
             let index = self.screens.len();
-            for kind in [IslandKind::Bar, IslandKind::Panel] {
+            for kind in [IslandKind::Bar, IslandKind::Panel, IslandKind::Notif] {
                 self.scheduler.register((index, kind), kind.topics());
             }
             self.bar_drops.extend(self.clip.bar_drop(screen.id()));
@@ -519,13 +579,219 @@ impl App {
         bars.chain(pill).chain(self.spotlight.as_ref().and_then(|s| s.open_id())).collect()
     }
 
-    fn sync_clipboard(&mut self) {
-        use crate::shell::clip::Effect;
+    fn sync_bar_drops(&self) {
         for (drop, screen) in self.bar_drops.iter().zip(&self.screens) {
             let shelf = screen.button_anchor(&Msg::Clipboard { shelf: true });
             drop.set_spots(screen.pill_place().into_iter().chain(shelf).map(|(r, _)| r).collect());
+            drop.set_pin_area(screen.pin_area());
+        }
+    }
+
+    fn clear_pin_drag(&mut self) {
+        if let Some(id) = self.pin_drag.take().and_then(|d| d.icon) {
+            self.data.images.remove(&id);
+        }
+    }
+
+    fn optimistic_pin(
+        &mut self,
+        targets: &[echo_core::app_menu::PinTarget],
+        at: Option<usize>,
+        mut drag: Option<PinDrag>,
+    ) {
+        let Some(pos) = at else {
+            if let Some(id) = drag.and_then(|d| d.icon) {
+                self.data.images.remove(&id);
+            }
+            return;
+        };
+        let pinned_len = self.groups.iter().take_while(|g| g.pinned).count();
+        let mut insert_at = pos.min(pinned_len);
+        for (idx, target) in targets.iter().enumerate() {
+            if let Some(old) = self.groups.iter().position(|g| echo_core::apps::same_app(&g.identity, &target.identity))
+            {
+                let mut group = self.groups.remove(old);
+                let mut btn = self.data.apps.remove(old);
+                group.pinned = true;
+                btn.pinned = true;
+                if old < insert_at {
+                    insert_at -= 1;
+                }
+                let at_idx = insert_at.min(self.groups.len());
+                if idx == 0 {
+                    if let Some(id) = btn.icon {
+                        for s in &mut self.screens {
+                            s.land_app_icon(id);
+                        }
+                    }
+                    if let Some(id) = drag.as_mut().and_then(|d| d.icon.take()) {
+                        self.data.images.remove(&id);
+                    }
+                }
+                self.groups.insert(at_idx, group);
+                self.data.apps.insert(at_idx, btn);
+            } else {
+                let mut icon = None;
+                if idx == 0 {
+                    if let Some(mut d) = drag.take() {
+                        if let (Some(id), Some(bmp)) = (d.icon.take(), d.bitmap.take()) {
+                            self.app_icons.adopt(bmp, id);
+                            for s in &mut self.screens {
+                                s.land_app_icon(id);
+                            }
+                            icon = Some(id);
+                        } else if let Some(id) = d.icon.take() {
+                            self.data.images.remove(&id);
+                        }
+                    }
+                }
+                let at_idx = insert_at.min(self.groups.len());
+                self.groups.insert(
+                    at_idx,
+                    AppGroup {
+                        key: target.identity.key(),
+                        identity: target.identity.clone(),
+                        name: target.name.clone(),
+                        launch_target: target.launch_target.clone(),
+                        pinned: true,
+                        ..Default::default()
+                    },
+                );
+                self.data.apps.insert(
+                    at_idx,
+                    AppButton {
+                        key: target.identity.key(),
+                        name: target.name.clone(),
+                        icon,
+                        pinned: true,
+                        active: false,
+                        running: false,
+                        attention: false,
+                        windows: Vec::new(),
+                    },
+                );
+            }
+            insert_at += 1;
+        }
+        if let Some(id) = drag.and_then(|d| d.icon) {
+            self.data.images.remove(&id);
+        }
+    }
+
+    fn sync_clipboard(&mut self) {
+        use crate::shell::clip::Effect;
+        use crate::shell::view::AppDropPreview;
+        use echo_core::bar_edit::place::AppSlot;
+        self.sync_bar_drops();
+        if let Some(worker) = &self.worker {
+            for preview in worker.preview_rx.try_iter() {
+                let Some(drag) = &mut self.pin_drag else { continue };
+                if preview.gen != drag.gen {
+                    continue;
+                }
+                drag.target = preview.target;
+                drag.bitmap = preview.icon.clone();
+                if let Some(bmp) = preview.icon {
+                    let id = echo_ui::ImageId(self.next_image);
+                    self.next_image = self.next_image.wrapping_add(1);
+                    self.data.images.insert(id, echo_gfx::Image::from_pbgra(bmp.width, bmp.height, bmp.bgra.clone()));
+                    if let Some(old) = drag.icon.replace(id) {
+                        self.data.images.remove(&old);
+                    }
+                    if let Some(p) = &mut self.data.app_drop {
+                        p.icon = Some(id);
+                        if let Some(t) = &drag.target {
+                            p.name = t.name.clone();
+                        }
+                        self.scheduler.mark(DATA);
+                    }
+                }
+            }
+        }
+        let mut over = None;
+        let mut dropped = None;
+        let mut any_left = false;
+        let mut entered: Option<std::path::PathBuf> = None;
+        for (idx, drop) in self.bar_drops.iter().enumerate() {
             if drop.take_own() {
                 self.clip.shelve_dragged();
+            }
+            if drop.take_pin_left() {
+                any_left = true;
+            }
+            if let Some(files) = drop.take_pin_enter().filter(|_| entered.is_none()) {
+                entered = files.into_iter().next();
+            }
+            if let Some(pos) = drop.pin_over() {
+                over = Some((idx, pos.0, pos.1));
+            }
+            if let Some(pin) = drop.take_pin_drop() {
+                dropped = Some((idx, pin.x, pin.y, pin.files));
+            }
+        }
+        if let Some(path) = entered {
+            self.clear_pin_drag();
+            self.pin_preview_gen += 1;
+            let gen = self.pin_preview_gen;
+            if let Some(worker) = &self.worker {
+                worker.load_preview(gen, path);
+            }
+            self.pin_drag = Some(PinDrag { gen, target: None, icon: None, bitmap: None, gap: None });
+        }
+        if let Some((idx, x, y, pin_files)) = dropped {
+            self.data.app_drop = None;
+            let drag = self.pin_drag.take();
+            let prev_gap = drag.as_ref().and_then(|d| d.gap);
+            let at = self.screens.get(idx).and_then(|s| s.pin_slot_at(x, y, prev_gap));
+            let mut targets = Vec::new();
+            for path in pin_files {
+                let Some(pin) = echo_platform::windows::pins::pin_from_file(&path) else { continue };
+                let dup = targets
+                    .iter()
+                    .any(|t: &echo_core::app_menu::PinTarget| echo_core::apps::same_app(&t.identity, &pin.identity));
+                if !dup {
+                    targets.push(pin);
+                }
+            }
+            if targets.is_empty() {
+                if let Some(id) = drag.as_ref().and_then(|d| d.icon) {
+                    self.data.images.remove(&id);
+                }
+                self.scheduler.mark(DATA);
+            } else {
+                let windows_pins = self.windows_pins.clone();
+                let saved = app_actions::save_layout(&self.dir, |s| {
+                    echo_core::bar_apps::pin_at(s, &windows_pins, &targets, at);
+                });
+                if saved.is_some() {
+                    self.optimistic_pin(&targets, at, drag);
+                    self.take_layout(saved);
+                } else {
+                    if let Some(id) = drag.as_ref().and_then(|d| d.icon) {
+                        self.data.images.remove(&id);
+                    }
+                    self.scheduler.mark(DATA);
+                }
+            }
+        } else if let Some((idx, x, y)) = over {
+            let prev_gap = self.pin_drag.as_ref().and_then(|d| d.gap);
+            let next_gap = self.screens.get(idx).and_then(|s| s.pin_slot_at(x, y, prev_gap));
+            if let Some(drag) = &mut self.pin_drag {
+                drag.gap = next_gap;
+                let next_drop = next_gap.map(|gap| AppDropPreview {
+                    slot: AppSlot::Insert(gap),
+                    icon: drag.icon,
+                    name: drag.target.as_ref().map_or_else(String::new, |t| t.name.clone()),
+                });
+                if self.data.app_drop != next_drop {
+                    self.data.app_drop = next_drop;
+                    self.scheduler.mark(DATA);
+                }
+            }
+        } else if any_left {
+            self.clear_pin_drag();
+            if self.data.app_drop.take().is_some() {
+                self.scheduler.mark(DATA);
             }
         }
         for effect in self.clip.update(&self.gfx, &self.theme, &mut self.data) {
@@ -647,6 +913,7 @@ impl App {
             self.scheduler.mark(PANEL);
         }
         if let Some(s) = &mut self.spotlight {
+            s.set_pinned(self.groups.iter().filter(|g| g.pinned).map(|g| g.identity.clone()).collect());
             let monitor = index.and_then(|i| self.screens.get(i)).map(Screen::monitor);
             s.toggle(&self.gfx, &self.theme, requested, monitor);
         }
@@ -970,6 +1237,63 @@ impl App {
         self.data.pill.notifications.push(notify(actions::Notice(text), self.started.elapsed()));
     }
 
+    fn retranslate_weather(&mut self, lang: &str) {
+        if let Some(now) = &mut self.data.weather_card.now {
+            let (chip, detail, tooltip) = crate::shell::weather::retranslate(now, lang);
+            self.data.weather = Some(chip);
+            self.data.weather_detail = Some(detail);
+            self.data.weather_tooltip = Some(tooltip);
+        }
+    }
+
+    fn sync_language(&mut self) {
+        let lang = echo_core::i18n::language();
+        if lang == self.language {
+            return;
+        }
+        self.language = lang;
+        let lang_code = if lang == echo_core::i18n::Language::Uk { "uk" } else { "en" };
+        self.retranslate_weather(lang_code);
+        if let Some((old_text, shown)) = &mut self.data.news {
+            let news = match *shown {
+                popups::update::Shown::Offer => self.update.offer.as_ref().map(|m| News::Available(m.version.clone())),
+                popups::update::Shown::Installed => Some(News::Installed(
+                    self.update.installed.as_ref().map_or(env!("CARGO_PKG_VERSION"), |m| m.version.as_str()).into(),
+                )),
+            };
+            if let Some(news) = news {
+                let (title, detail) = news_text(&news);
+                let next_text = format!("{title}\n{detail}");
+                for item in &mut self.data.pill.notifications {
+                    if item.text == *old_text {
+                        item.text = next_text.clone();
+                    }
+                }
+                *old_text = next_text;
+            }
+        }
+        self.actions.refresh(&mut self.data.actions);
+        self.clip.close();
+        self.sources.refresh_quotas();
+        if !matches!(self.settings.news_language.as_str(), "uk" | "en") {
+            self.tools.reset_news();
+        }
+        if let Some(s) = &mut self.spotlight {
+            s.appearance_changed();
+        }
+        if let Some(p) = &mut self.pill {
+            p.refresh_language();
+        }
+        if let Some(chat) = &mut self.chat {
+            chat.refresh_language();
+        }
+        self.screens.iter_mut().for_each(Screen::appearance_changed);
+        self.label_tray_icon();
+        self.dialogs.invalidate();
+        self.refresh_update_card();
+        self.scheduler.mark(DATA | LAYOUT | PANEL | CLOCK | NOTIF);
+    }
+
     /// Takes over what the settings windows (or Windows itself) changed.
     fn apply_settings(&mut self) {
         if self.dialogs.leaving() {
@@ -977,7 +1301,9 @@ impl App {
         }
         let _frame = crate::shell::perf::Frame::start("apply-settings");
         let settings = settings_store::load(&self.dir).0;
-        services::apply_language(&settings.language);
+        if !self.dialogs.wizard_open() {
+            services::apply_language(&settings.language);
+        }
         crate::shell::downloads::app().follow(&self.dir, &settings);
         if !self.try_mode {
             self.dialogs.sync_recorder(&settings, || self.actions.recorder_handle());
@@ -1006,15 +1332,17 @@ impl App {
             self.actions.apply(&settings, &mut self.data.actions, &mut self.data.images, self.icon_px);
             self.bar_layout = settings.bar_layout.clone();
             self.data.layout = settings.bar_layout.clone();
-            if let Some(worker) = &self.worker {
-                worker.set_layout(&settings.bar_layout);
-            }
+            self.push_layout(&settings.bar_layout);
             self.configure_bar();
-            self.follow_player();
         }
-        let weather_changed = (&settings.default_city, &settings.weather_units, &settings.language)
-            != (&self.settings.default_city, &self.settings.weather_units, &self.settings.language);
+        let lang_changed = settings.language != self.settings.language;
+        let city_or_units_changed = (&settings.default_city, &settings.weather_units)
+            != (&self.settings.default_city, &self.settings.weather_units);
+        let weather_changed = city_or_units_changed || lang_changed;
         if weather_changed {
+            if let Some(old) = self.weather.take() {
+                old.abandon();
+            }
             self.weather = crate::shell::weather::WeatherWorker::start(
                 &self.dir,
                 settings.default_city.clone(),
@@ -1023,10 +1351,16 @@ impl App {
             )
             .map_err(|e| warn!("weather worker: {e}"))
             .ok();
-            self.data.weather = None;
-            self.data.weather_detail = None;
-            self.data.weather_tooltip = None;
-            self.data.weather_card.now = None;
+            if city_or_units_changed {
+                self.data.weather = None;
+                self.data.weather_detail = None;
+                self.data.weather_tooltip = None;
+                self.data.weather_card.now = None;
+                self.weather_preserve_on_error = false;
+            } else if self.data.weather_card.now.is_some() {
+                self.retranslate_weather(&settings.language);
+                self.weather_preserve_on_error = true;
+            }
             self.weather_due = Due::default();
         }
         let rate_changed =
@@ -1049,13 +1383,25 @@ impl App {
             self.feeds.network_back();
         }
         if rate_changed || crypto_changed || settings.gemini_model != self.settings.gemini_model {
-            self.sources = Sources::system(&self.dir, settings.clone());
+            let old = std::mem::replace(&mut self.sources, Sources::system(&self.dir, settings.clone()));
+            old.abandon();
+        } else if lang_changed {
+            self.sources.refresh_quotas();
+        }
+        if settings.news_language != self.settings.news_language
+            || (lang_changed && !matches!(settings.news_language.as_str(), "uk" | "en"))
+        {
+            self.tools.reset_news();
+        }
+        if lang_changed {
+            self.actions.refresh(&mut self.data.actions);
         }
         // The chat must see privacy and provider changes without a restart.
         if let Some(chat) = &mut self.chat {
             chat.set_settings(&settings);
         }
         self.settings = settings;
+        self.follow_player();
         self.label_tray_icon();
         self.refresh_update_card();
         self.set_mode(ShellMode::effective(&self.settings, self.try_mode));
@@ -1067,6 +1413,7 @@ impl App {
         self.clip.apply(&held_back(&self.settings, self.clip_held));
         self.sync_keys();
         self.sync_tray();
+        self.sync_notifications();
         self.scheduler.mark(DATA | LAYOUT | PANEL | CLOCK);
     }
 
@@ -1117,9 +1464,17 @@ impl App {
                     }
                     // The notification area goes back to Explorer before its taskbar shows.
                     self.sync_tray();
+                    self.sync_notifications();
                 }
                 Step::ShowChat => self.open_chat(None, false),
             }
+        }
+    }
+
+    fn push_layout(&mut self, layout: &settings::BarLayout) {
+        self.layout_gen += 1;
+        if let Some(worker) = &self.worker {
+            worker.set_layout(self.layout_gen, layout);
         }
     }
 
@@ -1130,6 +1485,10 @@ impl App {
         let Some(snapshot) = worker.rx.try_iter().last() else {
             return;
         };
+        if snapshot.layout_gen < self.layout_gen {
+            return;
+        }
+        self.windows_pins = snapshot.windows_pins;
         let ids = self.app_icons.update(&mut self.data.images, snapshot.icons, &mut self.next_image);
         self.data.apps = snapshot
             .groups
@@ -1147,6 +1506,9 @@ impl App {
             })
             .collect();
         self.groups = snapshot.groups;
+        if let Some(s) = &mut self.spotlight {
+            s.set_pinned(self.groups.iter().filter(|g| g.pinned).map(|g| g.identity.clone()).collect());
+        }
         self.sync_media_window();
         self.scheduler.mark(DATA | PANEL);
     }
@@ -1166,17 +1528,19 @@ impl App {
         let Some(settings) = saved else { return };
         self.data.layout = settings.bar_layout.clone();
         self.bar_layout = settings.bar_layout.clone();
-        if let Some(worker) = &self.worker {
-            worker.set_layout(&settings.bar_layout);
-        }
+        self.push_layout(&settings.bar_layout);
         self.settings = settings;
         self.follow_player();
+        self.sync_notifications();
+        if let Some(chat) = &mut self.chat {
+            chat.set_settings(&self.settings);
+        }
         self.scheduler.mark(DATA | LAYOUT);
     }
 
-    /// The music widget's player as the layout names it.
+    /// The music widget's player from the shared setting.
     fn follow_player(&mut self) {
-        self.players.follow(&self.data.layout, &mut self.data.actions.player, &mut self.data.images);
+        self.players.follow(&self.settings.hub_player, &mut self.data.actions.player);
     }
 
     fn player_open(&self) -> bool {
@@ -1193,18 +1557,22 @@ impl App {
     }
 
     fn player_message(&mut self, index: usize, msg: popups::PlayerMsg) {
-        if let Some(player) = crate::shell::music_player::picked(&self.data.actions.player, msg) {
-            let saved = app_actions::save_layout(&self.dir, |s| music_player::choose(&mut s.bar_layout, &player));
+        let choice = if let Some(player) = crate::shell::music_player::picked(&self.data.actions.player, msg) {
+            Some(echo_core::hub::PlayerChoice::App(player))
+        } else if msg == popups::PlayerMsg::Nothing {
+            Some(echo_core::hub::PlayerChoice::Nothing)
+        } else {
+            None
+        };
+        if let Some(choice) = choice {
+            let start = matches!(choice, echo_core::hub::PlayerChoice::App(_));
+            let saved = app_actions::save_layout(&self.dir, |s| s.hub_player = choice);
             self.take_layout(saved);
             if let Some(s) = self.screens.get_mut(index) {
                 s.close_panel();
             }
-            self.start_player(index);
-        } else if msg == popups::PlayerMsg::Nothing {
-            let saved = app_actions::save_layout(&self.dir, |s| music_player::choose_nothing(&mut s.bar_layout));
-            self.take_layout(saved);
-            if let Some(s) = self.screens.get_mut(index) {
-                s.close_panel();
+            if start {
+                self.start_player(index);
             }
         } else if msg == popups::PlayerMsg::Open {
             self.start_player(index);
@@ -1219,11 +1587,12 @@ impl App {
         self.scheduler.mark(DATA | PANEL);
     }
 
-    /// Brings the chosen player up, or starts it; without one asks.
+    /// Brings the chosen player up (or starts it), or shows the playing program / asks.
     fn start_player(&mut self, index: usize) {
-        use music_player::Click;
+        use echo_core::music_player::Click;
+        let playing = self.data.actions.music.is_some().then_some(self.actions.player.as_str());
         let card = &mut self.data.actions.player;
-        match music_player::click(card.chosen.as_ref(), &self.groups, card.starting, card.nothing) {
+        match echo_core::music_player::click(&card.choice, &self.groups, playing, card.starting) {
             Click::Choose => self.choose_player(index, String::new()),
             Click::Show(window) => {
                 echo_platform::windows::actions::activate(window);
@@ -1236,11 +1605,15 @@ impl App {
     /// What the player's threads found; a player that did not start brings the chooser up.
     fn receive_player(&mut self) {
         let open = self.player_open();
-        let (changed, failed) = self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
-        if changed {
+        let res = self.players.receive(&mut self.data.actions.player, &mut self.data.images, open);
+        if res.changed {
             self.scheduler.mark(DATA | PANEL);
         }
-        if let Some(note) = failed {
+        if res.missing {
+            let saved = app_actions::save_layout(&self.dir, |s| s.hub_player = echo_core::hub::PlayerChoice::Unset);
+            self.take_layout(saved);
+        }
+        if let Some(note) = res.failed {
             self.choose_player(0, note);
         }
     }
@@ -1527,12 +1900,31 @@ impl App {
             }
             Msg::Reorder { from, to } => {
                 self.data.app_drop = None;
+                let land_id = self.data.apps.get(from).and_then(|a| a.icon);
+                if let Some(id) = land_id {
+                    for s in &mut self.screens {
+                        s.land_app_icon(id);
+                    }
+                }
                 let saved = app_actions::reorder(&self.dir, &self.groups, from, to);
-                self.take_layout(saved);
+                if saved.is_some() {
+                    let pinned_len = self.groups.iter().take_while(|g| g.pinned).count();
+                    if from < pinned_len && to < pinned_len {
+                        let g = self.groups.remove(from);
+                        self.groups.insert(to, g);
+                        let b = self.data.apps.remove(from);
+                        self.data.apps.insert(to, b);
+                    }
+                    self.take_layout(saved);
+                } else {
+                    self.scheduler.mark(DATA);
+                }
             }
-            Msg::AppDrag(gap) => {
-                if self.data.app_drop != gap {
-                    self.data.app_drop = gap;
+            Msg::AppDrag(slot) => {
+                let next =
+                    slot.map(|slot| crate::shell::view::AppDropPreview { slot, icon: None, name: String::new() });
+                if self.data.app_drop != next {
+                    self.data.app_drop = next;
                     self.scheduler.mark(DATA);
                 }
             }
@@ -1545,6 +1937,7 @@ impl App {
             }
             Msg::Layout(layout) => {
                 echo_platform::system_widgets::switch_layout(layout);
+                self.layout_refresh.arm(self.started.elapsed());
                 if let Some(s) = self.screens.get_mut(index) {
                     s.close_panel();
                     self.scheduler.mark(PANEL);
@@ -1569,11 +1962,32 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::Tool(msg) => {
+                if matches!(
+                    msg,
+                    crate::shell::bar_tools::ToolMsg::DownloadOpen(_)
+                        | crate::shell::bar_tools::ToolMsg::DownloadReveal(_)
+                        | crate::shell::bar_tools::ToolMsg::DownloadsOpenFolder
+                ) {
+                    if let Some(s) = self.screens.get_mut(index) {
+                        if s.tool_popup() == Some(PanelKind::Downloads) {
+                            s.close_panel();
+                        }
+                    }
+                }
                 self.tools.apply(msg, &self.dir, &mut self.data);
                 self.scheduler.mark(DATA | PANEL);
             }
             Msg::Open(PanelKind::Quick) => self.open_quick(),
             Msg::Open(kind) if popups::is_popup(kind) => {
+                match kind {
+                    PanelKind::Notifications => crate::shell::feature_marks::mark(&["bar:notifications"]),
+                    PanelKind::Downloads => crate::shell::feature_marks::mark(&["bar:downloads"]),
+                    PanelKind::Calendar => crate::shell::feature_marks::mark(&["bar:clock"]),
+                    PanelKind::Weather => crate::shell::feature_marks::mark(&["bar:weather"]),
+                    PanelKind::Password => crate::shell::feature_marks::mark(&["bar:password"]),
+                    PanelKind::Player => crate::shell::feature_marks::mark(&["bar:music"]),
+                    _ => {}
+                }
                 self.popups.opened(kind, &mut self.data);
                 if kind == PanelKind::Recorder {
                     self.actions.recorder_opened(&mut self.data.actions);
@@ -1587,14 +2001,61 @@ impl App {
                 if kind == PanelKind::Projects {
                     self.tools.projects(&self.dir, &mut self.data);
                 }
+                if kind == PanelKind::Downloads {
+                    self.tools.sync_downloads(&mut self.data, true, true);
+                }
+                if kind == PanelKind::Calendar && self.data.calendar.needs_refresh(self.started.elapsed()) {
+                    if let Some(worker) = &self.calendar {
+                        self.data.calendar.refreshing = true;
+                        worker.refresh(self.data.calendar.seq);
+                    }
+                }
                 // The bar may have been left with a stale timer text.
                 self.scheduler.mark(PANEL);
             }
-            Msg::CalendarShift(delta) => {
-                self.data.calendar.shift(delta, self.data.system.date);
+            Msg::Calendar(msg) => {
+                use popups::CalendarMsg;
+                match msg {
+                    CalendarMsg::Shift(delta) => self.data.calendar.shift(delta, self.data.system.date),
+                    CalendarMsg::SelectDay(day) => self.data.calendar.select_day(day, self.data.system.date),
+                    CalendarMsg::Today => self.data.calendar.go_today(self.data.system.date),
+                    CalendarMsg::OpenConnect => {
+                        crate::shell::feature_marks::mark(&["popup:calendar.connect"]);
+                        self.data.calendar.open_connect();
+                    }
+                    CalendarMsg::OpenSettings => self.data.calendar.open_settings(),
+                    CalendarMsg::OpenNewEvent => {
+                        crate::shell::feature_marks::mark(&["popup:calendar.new_event"]);
+                        self.data.calendar.open_new_event(self.data.system.date, &self.data.clock)
+                    }
+                    CalendarMsg::Back => self.data.calendar.back(),
+                    CalendarMsg::OpenGoogle => popups::calendar::launch_google_calendar(),
+                    CalendarMsg::Submit => {
+                        if let Some(cmd) = self.data.calendar.submit() {
+                            if let Some(worker) = &self.calendar {
+                                worker.send(cmd);
+                            }
+                        }
+                    }
+                    CalendarMsg::ToggleAllDay => self.data.calendar.toggle_all_day(),
+                    CalendarMsg::SubmitNewEvent => {
+                        let now = self.started.elapsed();
+                        self.data.calendar.submit_new_event(self.data.system.date, now, unix_now());
+                    }
+                    CalendarMsg::DismissPending(id) => self.data.calendar.dismiss_pending(id),
+                    CalendarMsg::Disconnect => {
+                        let cmd = self.data.calendar.disconnect();
+                        if let Some(worker) = &self.calendar {
+                            worker.send(cmd);
+                        }
+                    }
+                }
                 self.scheduler.mark(PANEL);
             }
             Msg::PasswordPopup(msg) => {
+                if matches!(msg, popups::PasswordMsg::CopyHistory(_) | popups::PasswordMsg::Close) {
+                    crate::shell::feature_marks::mark(&["popup:password.history"]);
+                }
                 self.popups.password(msg, &mut self.data);
                 self.scheduler.mark(PANEL);
             }
@@ -1609,8 +2070,12 @@ impl App {
                 self.data.speed.apply(msg, &self.dir);
                 self.scheduler.mark(PANEL);
             }
-            Msg::Player(msg) => self.player_message(index, msg),
+            Msg::Player(msg) => {
+                crate::shell::feature_marks::mark(&["bar:music"]);
+                self.player_message(index, msg);
+            }
             Msg::Weather(msg) => {
+                crate::shell::feature_marks::mark(&["bar:weather"]);
                 self.popups.weather(msg, &mut self.data);
                 self.scheduler.mark(PANEL);
             }
@@ -1629,6 +2094,13 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::Action(action) => {
+                if matches!(
+                    action,
+                    crate::shell::actions_view::ActionMsg::ActivatePlayer
+                        | crate::shell::actions_view::ActionMsg::Media(_)
+                ) {
+                    crate::shell::feature_marks::mark(&["bar:music"]);
+                }
                 let effect = self.actions.click(action, &mut self.data.actions);
                 self.effect(index, effect);
                 self.scheduler.mark(DATA | PANEL);
@@ -1639,10 +2111,24 @@ impl App {
                 }
                 self.scheduler.mark(PANEL);
             }
+            Msg::Open(PanelKind::Notifications) => {
+                crate::shell::feature_marks::mark(&["bar:notifications"]);
+                self.notif_store.mark_all_read();
+                self.sync_notif_card();
+                self.data.notifications.scroll.scroll_to(0.0);
+                if let Some(worker) = &self.notif_worker {
+                    worker.refresh();
+                }
+                self.scheduler.mark(DATA | PANEL);
+            }
             Msg::Open(_) => {}
+            Msg::Notif(msg) => self.notif_message(index, msg),
             Msg::Card(msg) => self.card_message(index, msg),
             Msg::Clipboard { shelf } => self.show_clipboard(shelf, Some(index)),
-            Msg::Spotlight => self.toggle_spotlight(Some(index), Instant::now()),
+            Msg::Spotlight => {
+                crate::shell::feature_marks::mark(&["bar:filesearch"]);
+                self.toggle_spotlight(Some(index), Instant::now());
+            }
             Msg::PillClick(x) => self.click_pill(x),
             Msg::OpenUpdate => self.open_update(Some(popups::update::Shown::Offer)),
             Msg::Update(popups::update::UpdateMsg::Install) => updater::install(),
@@ -1691,7 +2177,10 @@ impl App {
                     BarMenuAction::Widgets => self.edit_bar(index, EditMsg::Toggle),
                     BarMenuAction::Settings => self.open_dialog(Dialog::Settings),
                     BarMenuAction::Update => self.open_update(Some(popups::update::Shown::Offer)),
-                    BarMenuAction::ChoosePlayer => self.choose_player(index, String::new()),
+                    BarMenuAction::ChoosePlayer => {
+                        crate::shell::feature_marks::mark(&["bar:music"]);
+                        self.choose_player(index, String::new());
+                    }
                     BarMenuAction::HideIdleMusic(on) => {
                         let hide = |s: &mut settings::Settings| music_player::set_hides_idle(&mut s.bar_layout, !on);
                         let saved = app_actions::save_layout(&self.dir, hide);
@@ -1734,6 +2223,160 @@ impl App {
             tray.stop(&mut self.data);
         }
     }
+
+    fn sync_notifications(&mut self) {
+        let wanted = !self.try_mode
+            && !echo_platform::quiet::quiet()
+            && self.mode.surfaces().bar
+            && self.data.layout.entries.iter().any(|e| e.id == "notifications");
+        self.data.notifications.enabled = wanted;
+        if wanted && self.notif_worker.is_none() {
+            self.notif_store = Default::default();
+            self.notif_queue = Default::default();
+            self.notif_screen = None;
+            self.notif_wiggled_id = None;
+            self.data.notifications.items.clear();
+            self.data.notifications.active = None;
+            self.data.notifications.unread = 0;
+            self.data.notifications.access_denied = false;
+            self.notif_worker = echo_platform::notifications::NotificationWorker::start(self.dir.clone(), || {
+                uiloop::post(Event::WorkerReady)
+            })
+            .map_err(|e| warn!("notifications worker: {e}"))
+            .ok();
+            self.scheduler.mark(NOTIF);
+        } else if !wanted {
+            if let Some(worker) = self.notif_worker.take() {
+                drop(worker);
+            }
+            self.notif_store = Default::default();
+            self.notif_queue = Default::default();
+            self.notif_screen = None;
+            self.notif_wiggled_id = None;
+            self.data.notifications.items.clear();
+            self.data.notifications.active = None;
+            self.data.notifications.unread = 0;
+            self.data.notifications.access_denied = false;
+            for screen in &mut self.screens {
+                if screen.tool_popup() == Some(PanelKind::Notifications) {
+                    screen.close_panel();
+                }
+            }
+            self.scheduler.mark(NOTIF);
+        }
+    }
+
+    fn sync_notif_card(&mut self) {
+        self.data.notifications.items = self.notif_store.items().to_vec();
+        self.data.notifications.unread = self.notif_store.unread_count();
+        self.data.notifications.now_ms = unix_now() * 1000;
+    }
+
+    fn receive_notifications(&mut self) {
+        let events: Vec<_> = match &self.notif_worker {
+            Some(worker) => worker.rx.try_iter().collect(),
+            None => return,
+        };
+        if events.is_empty() {
+            return;
+        }
+        let now = self.started.elapsed();
+        for ev in events {
+            self.data.notifications.access_denied = ev.access_denied;
+            if ev.access_denied {
+                continue;
+            }
+            for (aumid, bmp) in ev.logos {
+                if self.data.notifications.logos.contains_key(&aumid) {
+                    continue;
+                }
+                let id = echo_ui::ImageId(self.next_image);
+                self.next_image += 1;
+                self.data.images.insert(id, echo_gfx::Image::from_pbgra(bmp.width, bmp.height, bmp.bgra));
+                self.data.notifications.logos.insert(aumid, id);
+            }
+            let arrived = self.notif_store.sync(ev.items);
+            if let Some(cur) = self.notif_queue.current().map(|c| c.id) {
+                if self.notif_store.items().iter().all(|s| s.item.id != cur) {
+                    self.notif_queue.remove_id(cur, now);
+                }
+            }
+            let allow_pill = echo_core::notifications::should_pop_on_pill(echo_platform::notify::user_state())
+                && self.screens.iter().all(|s| !s.is_fullscreen());
+            if allow_pill && !arrived.is_empty() {
+                self.notif_queue.push(arrived, now);
+            }
+        }
+        self.sync_notif_card();
+        self.scheduler.mark(DATA | PANEL);
+    }
+
+    fn notif_message(&mut self, index: usize, msg: popups::NotifMsg) {
+        use popups::NotifMsg;
+        let now = self.started.elapsed();
+        match msg {
+            NotifMsg::Open(id) => {
+                let aumid = self
+                    .notif_store
+                    .remove(id)
+                    .map(|s| s.item.aumid)
+                    .or_else(|| self.notif_queue.current().filter(|c| c.id == id).map(|c| c.aumid.clone()));
+                self.notif_queue.remove_id(id, now);
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove(id);
+                }
+                if let Some(s) = self.screens.get_mut(index) {
+                    if s.tool_popup() == Some(PanelKind::Notifications) {
+                        s.close_panel();
+                    }
+                }
+                self.sync_notif_card();
+                if let Some(aumid) = aumid {
+                    if !echo_core::notifications::is_own_aumid(&aumid) {
+                        echo_platform::notifications::launch_app(&aumid);
+                    }
+                }
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::DismissPill => {
+                self.notif_queue.dismiss_current(now);
+                self.scheduler.mark(DATA | NOTIF);
+            }
+            NotifMsg::Remove(id) => {
+                self.notif_store.remove(id);
+                self.notif_queue.remove_id(id, now);
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove(id);
+                }
+                self.sync_notif_card();
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::ClearAll => {
+                let ids = self.notif_store.clear();
+                self.notif_queue.clear();
+                if let Some(worker) = &self.notif_worker {
+                    worker.remove_many(ids);
+                }
+                self.sync_notif_card();
+                self.scheduler.mark(DATA | PANEL | NOTIF);
+            }
+            NotifMsg::OpenSettings => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
+                if !self.try_mode && !echo_platform::quiet::quiet() {
+                    echo_platform::system_widgets::launch("ms-settings:privacy-notifications");
+                }
+                self.scheduler.mark(PANEL);
+            }
+            NotifMsg::Close => {
+                if let Some(s) = self.screens.get_mut(index) {
+                    s.close_panel();
+                }
+                self.scheduler.mark(PANEL);
+            }
+        }
+    }
     fn configure_bar(&mut self) {
         let config = BarConfig::new(&self.data.layout, self.try_mode, |name| std::env::var(name).ok());
         if config != self.config {
@@ -1748,6 +2391,9 @@ impl App {
         let Some(screen) = self.screens.get_mut(index) else { return };
         if msg == EditMsg::Toggle {
             let on = self.data.edit.is_none();
+            if !on {
+                crate::shell::feature_marks::mark(&["gallery:drag"]);
+            }
             self.data.edit = on.then(Default::default);
             screen.set_editing(on);
             if let Some(state) = self.data.edit.as_mut() {
@@ -1757,8 +2403,12 @@ impl App {
             return;
         }
         if msg == EditMsg::ChoosePlayer {
+            crate::shell::feature_marks::mark(&["bar:music"]);
             self.edit_bar(index, EditMsg::Toggle);
             return self.choose_player(index, String::new());
+        }
+        if matches!(msg, EditMsg::Help | EditMsg::Add { .. } | EditMsg::GalleryDrop(..) | EditMsg::Drop(..)) {
+            crate::shell::feature_marks::mark(&["gallery:drag"]);
         }
         let Some(state) = self.data.edit.as_mut() else { return };
         if let EditMsg::Scroll(notches) = msg {
@@ -1769,7 +2419,10 @@ impl App {
             }
             return;
         }
-        if let EditMsg::Drop(_, target @ None) | EditMsg::DropGroup(_, target @ None) = &mut msg {
+        if let EditMsg::Drop(_, target @ None)
+        | EditMsg::DropGroup(_, target @ None)
+        | EditMsg::GalleryDrop(_, _, target @ None) = &mut msg
+        {
             let (list, length) = screen.slots();
             let entries = &self.data.layout.entries;
             let slots: Vec<Slot> = list
@@ -1784,12 +2437,13 @@ impl App {
         }
         if edit::apply(&mut self.data.layout, state, &msg) {
             let layout = self.data.layout.clone();
-            match settings_store::update(&self.dir, |s| s.bar_layout = layout) {
+            match settings_store::update(&self.dir, |s| {
+                s.bar_layout = layout;
+                s.notifications_widget_added = true;
+            }) {
                 Ok(settings) => {
                     self.actions.apply(&settings, &mut self.data.actions, &mut self.data.images, self.icon_px);
-                    if let Some(worker) = &self.worker {
-                        worker.set_layout(&settings.bar_layout);
-                    }
+                    self.push_layout(&settings.bar_layout);
                     self.bar_layout = settings.bar_layout.clone();
                     self.settings = settings;
                     // An open settings panel shows the bar mode too.
@@ -1801,11 +2455,13 @@ impl App {
             }
             self.configure_bar();
             self.sync_tray();
+            self.sync_notifications();
             self.follow_player();
         }
         // Repaint only what a message can change.
         self.scheduler.mark(match msg {
-            EditMsg::Grab(..) | EditMsg::GrabGroup(..) | EditMsg::Drag(..) | EditMsg::Resize(_) => BAR_INPUT,
+            EditMsg::Grab(..) | EditMsg::GrabGroup(..) | EditMsg::Resize(_) | EditMsg::Drag(..) => BAR_INPUT,
+            EditMsg::GalleryGrab(..) => BAR_INPUT | PANEL_INPUT,
             // The gallery says what a release would do.
             EditMsg::Aim(_) | EditMsg::CancelDrag => BAR_INPUT | PANEL_INPUT,
             EditMsg::Family(_) | EditMsg::Help | EditMsg::Type(_) => PANEL_INPUT,
@@ -1833,13 +2489,7 @@ impl App {
                 self.open_recording_chat(&id);
             }
             Effect::ActivatePlayer => {
-                let ids: Vec<_> =
-                    self.groups.iter().map(|g| (g.identity.aumid.as_str(), g.identity.exe_path.as_str())).collect();
-                let window = echo_core::bar_actions::match_player(&self.actions.player, &ids)
-                    .and_then(|i| self.groups[i].windows.first());
-                if let Some(w) = window {
-                    echo_platform::windows::actions::activate(w.id);
-                }
+                self.start_player(index);
             }
         }
     }
@@ -2012,7 +2662,11 @@ impl App {
     /// ends its test.
     fn sync_speed_test(&mut self) {
         let test = crate::shell::speedtest::app();
-        if popups::SpeedCard::placed(&self.data.layout) && self.data.speed.sync_widget(&self.dir, unix_now()) {
+        if popups::SpeedCard::needs_history(
+            &self.data.layout,
+            self.chat.as_ref().is_some_and(|c| c.hub_has("speedtest")),
+        ) && self.data.speed.sync_widget(&self.dir, unix_now())
+        {
             self.scheduler.mark(DATA);
         }
         let shown = self.screens.iter().position(|s| !s.is_fullscreen());
@@ -2141,12 +2795,32 @@ impl App {
         );
     }
 
+    fn take_snapshot(&mut self) {
+        let prev_layout = std::mem::take(&mut self.data.system.layout);
+        self.data.system = self.services.snapshot();
+        if self.data.system.layout.is_empty() {
+            self.data.system.layout = prev_layout;
+        }
+    }
+
+    fn refresh_layout(&mut self) -> bool {
+        let Some(layout) = echo_platform::system_widgets::current_layout() else {
+            return false;
+        };
+        if layout == self.data.system.layout {
+            return false;
+        }
+        self.data.system.layout = layout;
+        self.scheduler.mark(DATA);
+        true
+    }
+
     fn set_volume(&mut self, value: f32) {
         if let Err(e) = self.services.set_volume(value) {
             warn!("set volume: {e}");
             return;
         }
-        self.data.system = self.services.snapshot();
+        self.take_snapshot();
         self.data.pill.volume =
             self.data.system.volume.map(|value| echo_core::pill::Volume { value, changed_at: self.started.elapsed() });
         self.scheduler.mark(DATA);
@@ -2159,7 +2833,7 @@ impl App {
             warn!("mute: {e}");
             return;
         }
-        self.data.system = self.services.snapshot();
+        self.take_snapshot();
         self.scheduler.mark(DATA);
     }
     fn volume_key(&mut self, key: echo_core::volume_keys::VolumeKey) {
@@ -2201,7 +2875,7 @@ impl App {
         match self.gfx.handle_device_loss() {
             Ok(true) => {
                 self.screens.iter_mut().for_each(|s| s.repaint_lost(&self.gfx));
-                self.scheduler.mark(DATA | LAYOUT | PANEL);
+                self.scheduler.mark(DATA | LAYOUT | PANEL | NOTIF);
             }
             Ok(false) => {}
             Err(e) => error!("graphics device could not be rebuilt: {e}"),
@@ -2434,7 +3108,7 @@ impl Handler for App {
                 }
                 let before = self.data.system.volume;
                 let before_battery = self.data.system.battery_state;
-                self.data.system = self.services.snapshot();
+                self.take_snapshot();
                 if self.data.system.volume != before {
                     self.data.pill.volume = self
                         .data
@@ -2451,14 +3125,21 @@ impl Handler for App {
                 // Dark or light may have been switched in Windows.
                 self.apply_settings();
             }
+            Event::LayoutChanged => {
+                self.refresh_layout();
+            }
+            Event::LayoutSwitchHint => {
+                self.layout_refresh.arm(self.started.elapsed());
+            }
             Event::AudioDeviceChanged => {
                 self.services.rebind_audio();
-                self.data.system = self.services.snapshot();
+                self.take_snapshot();
                 self.scheduler.mark(DATA);
             }
             Event::WorkerReady => {
                 self.receive_update();
                 self.receive_apps();
+                self.receive_notifications();
                 self.receive_jump_list();
                 if let Some(update) = self.quick.as_ref().and_then(|w| w.rx.try_iter().last()) {
                     self.save_airplane(update.airplane_prior);
@@ -2512,16 +3193,34 @@ impl Handler for App {
                         if let Some(wait) = news.retry_in {
                             self.weather_due.failed(self.started.elapsed(), wait);
                         }
-                        (
-                            self.data.weather,
-                            self.data.weather_detail,
-                            self.data.weather_tooltip,
-                            self.data.weather_card.now,
-                        ) = match news.reading {
-                            Some(r) => (Some(r.chip), Some(r.detail), Some(r.tooltip), Some(r.now)),
-                            None => (None, None, None, None),
-                        };
+                        match news.reading {
+                            Some(r) => {
+                                self.weather_preserve_on_error = false;
+                                self.data.weather = Some(r.chip);
+                                self.data.weather_detail = Some(r.detail);
+                                self.data.weather_tooltip = Some(r.tooltip);
+                                self.data.weather_card.now = Some(r.now);
+                            }
+                            None if !self.weather_preserve_on_error => {
+                                self.data.weather = None;
+                                self.data.weather_detail = None;
+                                self.data.weather_tooltip = None;
+                                self.data.weather_card.now = None;
+                            }
+                            None => {}
+                        }
                         self.scheduler.mark(DATA | PANEL);
+                    }
+                }
+                if let Some(calendar) = &self.calendar {
+                    let mut changed = false;
+                    let now = self.started.elapsed();
+                    let hhmm = clock_text();
+                    for news in calendar.rx.try_iter() {
+                        changed |= self.data.calendar.apply_news(news, self.data.system.date, now, &hhmm);
+                    }
+                    if changed {
+                        self.scheduler.mark(PANEL);
                     }
                 }
                 if let Some(city) = self.popups.new_city(&mut self.data) {
@@ -2555,6 +3254,7 @@ impl Handler for App {
                 self.feeds.network_back();
                 self.sources.woke(self.started.elapsed());
                 self.weather_due.woke(self.started.elapsed());
+                self.data.calendar.woke();
             }
             // Several windows hear the same broadcast: apply once, in `update`.
             Event::LookChanged => self.look_changed = true,
@@ -2569,6 +3269,10 @@ impl Handler for App {
                 self.clip.check_expiry();
                 self.data.clock = clock_text();
                 self.data.system.date = echo_platform::system_widgets::local_date();
+                if self.data.calendar.calendar.is_some() {
+                    self.data.calendar.events_range = None;
+                }
+                self.data.calendar.sync_date(self.data.system.date);
                 self.scheduler.mark(CLOCK);
             }
             Event::ExplorerRestarted => {
@@ -2653,9 +3357,76 @@ impl Handler for App {
         if self.dialogs.update(&self.gfx) {
             self.apply_settings();
         }
+        self.actions.hub_recorder(self.chat.as_ref().is_some_and(|c| c.hub_has("recorder")), &mut self.data.actions);
+        self.actions.hub_media(self.chat.as_ref().is_some_and(|c| c.hub_has("music")), &mut self.data.actions);
+        self.data.hub_notes =
+            if self.chat.as_ref().is_some_and(|c| c.hub_has("clipboard")) { self.clip.hub_notes() } else { Vec::new() };
+        let want_downloads = (self.screens.iter().any(Screen::shows_clock)
+            && self.data.layout.entries.iter().any(|e| e.r#type == "widget" && e.id == "downloads"))
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Downloads))
+            || self.chat.as_ref().is_some_and(|c| c.hub_has("downloads"));
+        if self.tools.sync_downloads(&mut self.data, want_downloads, false) {
+            self.scheduler.mark(DATA | PANEL);
+        }
         if let Some(chat) = &mut self.chat {
+            chat.hub_snapshot(&self.data);
             chat.update(&self.gfx, &self.theme);
             chat.follow_focus(self.mode.surfaces().bar);
+        }
+        if self.chat.as_ref().is_some_and(|c| c.hub_has("today"))
+            && self.data.calendar.connected
+            && self.data.calendar.needs_refresh(self.started.elapsed())
+        {
+            if let Some(worker) = &self.calendar {
+                self.data.calendar.refreshing = true;
+                worker.refresh(self.data.calendar.seq);
+            }
+        }
+        if let Some(command) = self.chat.as_mut().and_then(|c| c.take_hub_media()) {
+            self.action(0, Msg::Action(crate::shell::actions_view::ActionMsg::Media(command)));
+        }
+        if let Some(id) = self.chat.as_mut().and_then(|c| c.take_hub_open()) {
+            if id == "limits" {
+                self.open_dialog(Dialog::Settings);
+                if let Some(chat) = &mut self.chat {
+                    chat.show_claude_limits();
+                }
+            } else if id == "clipboard" {
+                self.show_clipboard(false, None);
+            } else if id == "downloads" {
+                self.tools.apply(crate::shell::bar_tools::ToolMsg::DownloadsOpenFolder, &self.dir, &mut self.data);
+            } else if id == "music-launch" {
+                use echo_core::hub::{click_player, PlayerClick};
+                let playing = self.data.actions.music.is_some().then_some(self.actions.player.as_str());
+                match click_player(&self.settings.hub_player, &self.groups, playing) {
+                    PlayerClick::Choose => {
+                        if let Some(chat) = &mut self.chat {
+                            chat.open_hub_player_chooser_from_app();
+                        }
+                    }
+                    PlayerClick::Nothing => {}
+                    PlayerClick::ShowWindow(window) => {
+                        if std::env::var_os("ECHO_TEST").is_none() {
+                            echo_platform::windows::actions::activate(window);
+                        }
+                    }
+                    PlayerClick::LaunchApp => {
+                        if let Some(chat) = &mut self.chat {
+                            chat.launch_hub_player();
+                        }
+                    }
+                }
+            } else {
+                let kind = match id {
+                    "recorder" => PanelKind::Recorder,
+                    "speedtest" => PanelKind::Network,
+                    _ => PanelKind::Calendar,
+                };
+                if let Some(screen) = self.screens.first_mut() {
+                    screen.open_panel(kind);
+                }
+                self.action(0, Msg::Open(kind));
+            }
         }
         if let (Some(chat), Some(pill)) = (&self.chat, &mut self.pill) {
             pill.sync_session(chat.current_session());
@@ -2717,7 +3488,10 @@ impl Handler for App {
         self.sync_news();
         let now = self.started.elapsed().as_millis() as u32;
         for screen in &mut self.screens {
-            let changed = screen.poll_reveal(now) | screen.poll_hover(now, &self.data) | screen.poll_motion();
+            let mut changed = screen.poll_reveal(now) | screen.poll_hover(now, &self.data) | screen.poll_motion();
+            if screen.poll_notif_close() {
+                changed |= NOTIF;
+            }
             self.scheduler.mark(changed);
         }
         self.follow_pill_focus();
@@ -2742,10 +3516,14 @@ impl Handler for App {
         }
         self.sync_workflow_notices();
         self.data.now = self.started.elapsed();
+        if self.layout_refresh.poll(self.data.now) {
+            self.refresh_layout();
+        }
         let clock = clock_text();
         if clock != self.data.clock {
             self.data.clock = clock;
             self.data.system.date = echo_platform::system_widgets::local_date();
+            self.data.calendar.sync_date(self.data.system.date);
             self.scheduler.mark(CLOCK);
         }
 
@@ -2765,6 +3543,65 @@ impl Handler for App {
         let reduced = echo_gfx::motion_prefs().reduced;
         if self.data.volume_motion.tick(self.data.now, shown, self.data.system.volume, reduced) {
             self.scheduler.mark(DATA);
+        }
+        let pill_obs = self.pill.as_ref().map_or_else(Vec::new, |p| p.obstacles_px());
+        if self.notif_obstacles != pill_obs {
+            self.notif_obstacles = pill_obs.clone();
+            if self.notif_screen.is_some() || self.notif_queue.current().is_some() {
+                self.scheduler.mark(NOTIF);
+            }
+        }
+        let blocked_state = !echo_core::notifications::should_pop_on_pill(echo_platform::notify::user_state())
+            || self.screens.iter().any(Screen::is_fullscreen);
+        let target_screen = if blocked_state || !self.data.notifications.enabled {
+            None
+        } else {
+            let with_pill: Vec<usize> =
+                self.screens.iter().enumerate().filter_map(|(i, s)| s.has_pill(&self.data).then_some(i)).collect();
+            with_pill.iter().copied().find(|&i| self.screens[i].has_pointer()).or_else(|| with_pill.first().copied())
+        };
+        if self.data.notifications.enabled && !blocked_state {
+            let over_notif = target_screen.is_some_and(|i| self.screens[i].pointer_over_notif());
+            let candidate = self.notif_queue.view();
+            let popup_blocks = match (target_screen, candidate.as_ref()) {
+                (Some(i), Some(n)) => self.screens[i].notif_blocked(&self.data, n, &pill_obs, &self.gfx),
+                _ => false,
+            };
+            self.notif_queue.set_held(over_notif || popup_blocks, self.data.now);
+            self.notif_queue.advance_to(self.data.now);
+            let next = if popup_blocks { None } else { self.notif_queue.view() };
+            if let (Some(i), Some(n)) = (target_screen, next.as_ref()) {
+                if self.notif_wiggled_id != Some(n.id) {
+                    self.notif_wiggled_id = Some(n.id);
+                    self.screens[i].wiggle_bell();
+                    self.scheduler.mark(DATA);
+                }
+            }
+            if next.is_none() && self.notif_queue.current().is_none() {
+                self.notif_wiggled_id = None;
+            }
+            if self.data.notifications.active != next || self.notif_screen != target_screen {
+                self.data.notifications.active = next;
+                self.notif_screen = target_screen;
+                self.scheduler.mark(NOTIF);
+            }
+            if self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Notifications)) {
+                let now_ms = unix_now() * 1000;
+                if (now_ms - self.data.notifications.now_ms).abs() >= 30_000 {
+                    self.data.notifications.now_ms = now_ms;
+                    self.scheduler.mark(PANEL);
+                }
+            }
+        } else {
+            if blocked_state {
+                self.notif_queue.clear();
+            }
+            self.notif_wiggled_id = None;
+            if self.data.notifications.active.is_some() || self.notif_screen.is_some() {
+                self.data.notifications.active = None;
+                self.notif_screen = None;
+                self.scheduler.mark(NOTIF);
+            }
         }
         let current_volume = self.data.system.volume.map(|v| (v, self.data.system.muted));
         if self.volume_sound.poll(self.data.now, self.sound_blocked(), current_volume) {
@@ -2786,6 +3623,12 @@ impl Handler for App {
         let popup_scrolls = self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::IpCalc))
             && self.data.tools.ip_ui.is_scrolling();
         let popup_scrolls = popup_scrolls
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Calendar))
+                && self.data.calendar.scroll.is_moving()
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Notifications))
+                && self.data.notifications.scroll.is_moving()
+            || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Downloads))
+                && self.data.tools.downloads_scroll.is_moving()
             || self.screens.iter().any(|s| s.tool_popup() == Some(PanelKind::Update))
                 && self.data.update.is_scrolling();
         if (self.screens.iter().any(Screen::aliases_open) && self.data.actions.aliases_panel.is_scrolling())
@@ -2801,12 +3644,15 @@ impl Handler for App {
             self.data.quota.now = unix_now();
             self.scheduler.mark(PANEL);
         }
+        self.sync_language();
         self.sync_visibility();
         let pending = self.scheduler.pending();
-        if pending.intersects(LAYOUT | PANEL) {
-            for screen in &mut self.screens {
+        if pending.intersects(LAYOUT | PANEL | NOTIF) {
+            for (i, screen) in self.screens.iter_mut().enumerate() {
                 screen.fit_panel(&self.data);
                 screen.arrange();
+                let item = (self.notif_screen == Some(i)).then_some(self.data.notifications.active.as_ref()).flatten();
+                screen.arrange_notif(&self.data, item, &pill_obs, &self.gfx);
             }
         }
         if pending != Topics::NONE {
@@ -2841,6 +3687,7 @@ impl Handler for App {
                 }
             }
             self.screens.iter_mut().for_each(|s| s.update_region(&self.data));
+            self.sync_bar_drops();
             self.log_first_frame();
             if let (Some(tray), Some(screen)) = (&self.tray, self.screens.first()) {
                 tray.set_fallback(screen.tray_anchor());
@@ -2887,6 +3734,10 @@ impl Handler for App {
         if let Some(d) = self.tools.next_wake() {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
+        if let Some(d) = self.layout_refresh.next_wake(self.data.now) {
+            let d = d + Duration::from_millis(5);
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
         if self.screens.iter().any(Screen::shows_clock) {
             let (_, _, s, ms) = uiloop::local_time();
             let left = 60_000u64.saturating_sub(u64::from(s) * 1000 + u64::from(ms));
@@ -2902,6 +3753,10 @@ impl Handler for App {
         // Frames only while the volume glides or fades.
         if self.data.volume_motion.moving() && self.screens.iter().any(Screen::shows_clock) {
             let d = Duration::from_millis(16);
+            wait = Some(wait.map_or(d, |w| w.min(d)));
+        }
+        if let Some(at) = self.notif_queue.next_change_at(self.data.now) {
+            let d = at.saturating_sub(self.data.now) + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         if let Some(d) = self.volume_sound.next_wake(self.data.now) {
@@ -2937,7 +3792,10 @@ impl Handler for App {
         }
         // Deadlines of timers always; seconds only while the bar shows them.
         let progress = self.screens.iter().any(|s| s.shows_progress(&self.data));
-        if let Some(d) = self.actions.next_wake(self.screens.iter().any(Screen::shows_clock), progress) {
+        if let Some(d) = self.actions.next_wake(
+            self.screens.iter().any(Screen::shows_clock) || self.chat.as_ref().is_some_and(|c| c.hub_has("timer")),
+            progress,
+        ) {
             let d = d + Duration::from_millis(5);
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
@@ -2948,7 +3806,7 @@ impl Handler for App {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
         // Readings are sampled only while a bar is on screen.
-        let needs = if self.screens.iter().any(Screen::shows_clock) {
+        let mut needs = if self.screens.iter().any(Screen::shows_clock) {
             let widgets = self.data.layout.entries.iter().filter(|e| e.r#type == "widget");
             let needs = Needs::from_widgets(widgets.map(|e| e.id.as_str()));
             if self.system_load_open() {
@@ -2959,6 +3817,10 @@ impl Handler for App {
         } else {
             Needs::default()
         };
+        if self.chat.as_ref().is_some_and(|c| c.hub_has("limits")) {
+            needs.quota[0] = true;
+            needs.quota[1] = true;
+        }
         if let Some(d) = self.sources.tick(needs, self.started.elapsed()) {
             wait = Some(wait.map_or(d, |w| w.min(d)));
         }
