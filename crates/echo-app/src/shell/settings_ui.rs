@@ -665,8 +665,8 @@ impl SettingsPage {
             let weight = if selected { 500 } else { 400 };
             let label = Rect::new(tile.x + 38.0, tile.y + 10.0, w - 44.0, 20.0);
             put(ui, tr(section.title()), label, style(13.0, weight), color);
-            if !marks::unseen(&tab_marks(section)).is_empty() {
-                marks::dot(ui, tile.right() - 14.0, tile.center().y, marks::Tone::New);
+            if let Some(tone) = marks::prefix_tone(&tab_marks(section)) {
+                marks::dot(ui, tile.right() - 14.0, tile.center().y, tone);
             } else if section == Section::About && updater::has_offer() {
                 marks::dot(ui, tile.right() - 14.0, tile.center().y, marks::Tone::Updated);
             }
@@ -1061,6 +1061,7 @@ impl Page for SettingsPage {
     }
 
     fn close(&mut self) {
+        marks::mark(&marks::unseen(&tab_marks(self.section)));
         self.capturing = None;
         self.close_player_picker();
         self.flush();

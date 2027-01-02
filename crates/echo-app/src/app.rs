@@ -1257,9 +1257,9 @@ impl App {
         if let Some((old_text, shown)) = &mut self.data.news {
             let news = match *shown {
                 popups::update::Shown::Offer => self.update.offer.as_ref().map(|m| News::Available(m.version.clone())),
-                popups::update::Shown::Installed => {
-                    self.update.installed.as_ref().map(|m| News::Installed(m.version.clone()))
-                }
+                popups::update::Shown::Installed => Some(News::Installed(
+                    self.update.installed.as_ref().map_or(env!("CARGO_PKG_VERSION"), |m| m.version.as_str()).into(),
+                )),
             };
             if let Some(news) = news {
                 let (title, detail) = news_text(&news);
@@ -1979,6 +1979,15 @@ impl App {
             }
             Msg::Open(PanelKind::Quick) => self.open_quick(),
             Msg::Open(kind) if popups::is_popup(kind) => {
+                match kind {
+                    PanelKind::Notifications => crate::shell::feature_marks::mark(&["bar:notifications"]),
+                    PanelKind::Downloads => crate::shell::feature_marks::mark(&["bar:downloads"]),
+                    PanelKind::Calendar => crate::shell::feature_marks::mark(&["bar:clock"]),
+                    PanelKind::Weather => crate::shell::feature_marks::mark(&["bar:weather"]),
+                    PanelKind::Password => crate::shell::feature_marks::mark(&["bar:password"]),
+                    PanelKind::Player => crate::shell::feature_marks::mark(&["bar:music"]),
+                    _ => {}
+                }
                 self.popups.opened(kind, &mut self.data);
                 if kind == PanelKind::Recorder {
                     self.actions.recorder_opened(&mut self.data.actions);
@@ -2010,9 +2019,13 @@ impl App {
                     CalendarMsg::Shift(delta) => self.data.calendar.shift(delta, self.data.system.date),
                     CalendarMsg::SelectDay(day) => self.data.calendar.select_day(day, self.data.system.date),
                     CalendarMsg::Today => self.data.calendar.go_today(self.data.system.date),
-                    CalendarMsg::OpenConnect => self.data.calendar.open_connect(),
+                    CalendarMsg::OpenConnect => {
+                        crate::shell::feature_marks::mark(&["popup:calendar.connect"]);
+                        self.data.calendar.open_connect();
+                    }
                     CalendarMsg::OpenSettings => self.data.calendar.open_settings(),
                     CalendarMsg::OpenNewEvent => {
+                        crate::shell::feature_marks::mark(&["popup:calendar.new_event"]);
                         self.data.calendar.open_new_event(self.data.system.date, &self.data.clock)
                     }
                     CalendarMsg::Back => self.data.calendar.back(),
@@ -2040,6 +2053,9 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::PasswordPopup(msg) => {
+                if matches!(msg, popups::PasswordMsg::CopyHistory(_) | popups::PasswordMsg::Close) {
+                    crate::shell::feature_marks::mark(&["popup:password.history"]);
+                }
                 self.popups.password(msg, &mut self.data);
                 self.scheduler.mark(PANEL);
             }
@@ -2054,8 +2070,12 @@ impl App {
                 self.data.speed.apply(msg, &self.dir);
                 self.scheduler.mark(PANEL);
             }
-            Msg::Player(msg) => self.player_message(index, msg),
+            Msg::Player(msg) => {
+                crate::shell::feature_marks::mark(&["bar:music"]);
+                self.player_message(index, msg);
+            }
             Msg::Weather(msg) => {
+                crate::shell::feature_marks::mark(&["bar:weather"]);
                 self.popups.weather(msg, &mut self.data);
                 self.scheduler.mark(PANEL);
             }
@@ -2074,6 +2094,13 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::Action(action) => {
+                if matches!(
+                    action,
+                    crate::shell::actions_view::ActionMsg::ActivatePlayer
+                        | crate::shell::actions_view::ActionMsg::Media(_)
+                ) {
+                    crate::shell::feature_marks::mark(&["bar:music"]);
+                }
                 let effect = self.actions.click(action, &mut self.data.actions);
                 self.effect(index, effect);
                 self.scheduler.mark(DATA | PANEL);
@@ -2085,6 +2112,7 @@ impl App {
                 self.scheduler.mark(PANEL);
             }
             Msg::Open(PanelKind::Notifications) => {
+                crate::shell::feature_marks::mark(&["bar:notifications"]);
                 self.notif_store.mark_all_read();
                 self.sync_notif_card();
                 self.data.notifications.scroll.scroll_to(0.0);
@@ -2097,7 +2125,10 @@ impl App {
             Msg::Notif(msg) => self.notif_message(index, msg),
             Msg::Card(msg) => self.card_message(index, msg),
             Msg::Clipboard { shelf } => self.show_clipboard(shelf, Some(index)),
-            Msg::Spotlight => self.toggle_spotlight(Some(index), Instant::now()),
+            Msg::Spotlight => {
+                crate::shell::feature_marks::mark(&["bar:filesearch"]);
+                self.toggle_spotlight(Some(index), Instant::now());
+            }
             Msg::PillClick(x) => self.click_pill(x),
             Msg::OpenUpdate => self.open_update(Some(popups::update::Shown::Offer)),
             Msg::Update(popups::update::UpdateMsg::Install) => updater::install(),
@@ -2146,7 +2177,10 @@ impl App {
                     BarMenuAction::Widgets => self.edit_bar(index, EditMsg::Toggle),
                     BarMenuAction::Settings => self.open_dialog(Dialog::Settings),
                     BarMenuAction::Update => self.open_update(Some(popups::update::Shown::Offer)),
-                    BarMenuAction::ChoosePlayer => self.choose_player(index, String::new()),
+                    BarMenuAction::ChoosePlayer => {
+                        crate::shell::feature_marks::mark(&["bar:music"]);
+                        self.choose_player(index, String::new());
+                    }
                     BarMenuAction::HideIdleMusic(on) => {
                         let hide = |s: &mut settings::Settings| music_player::set_hides_idle(&mut s.bar_layout, !on);
                         let saved = app_actions::save_layout(&self.dir, hide);
@@ -2357,6 +2391,9 @@ impl App {
         let Some(screen) = self.screens.get_mut(index) else { return };
         if msg == EditMsg::Toggle {
             let on = self.data.edit.is_none();
+            if !on {
+                crate::shell::feature_marks::mark(&["gallery:drag"]);
+            }
             self.data.edit = on.then(Default::default);
             screen.set_editing(on);
             if let Some(state) = self.data.edit.as_mut() {
@@ -2366,8 +2403,12 @@ impl App {
             return;
         }
         if msg == EditMsg::ChoosePlayer {
+            crate::shell::feature_marks::mark(&["bar:music"]);
             self.edit_bar(index, EditMsg::Toggle);
             return self.choose_player(index, String::new());
+        }
+        if matches!(msg, EditMsg::Help | EditMsg::Add { .. } | EditMsg::GalleryDrop(..) | EditMsg::Drop(..)) {
+            crate::shell::feature_marks::mark(&["gallery:drag"]);
         }
         let Some(state) = self.data.edit.as_mut() else { return };
         if let EditMsg::Scroll(notches) = msg {

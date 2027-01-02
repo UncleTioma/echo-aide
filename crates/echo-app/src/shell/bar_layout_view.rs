@@ -297,14 +297,41 @@ fn opens(kind: PanelKind, id: &str) -> bool {
     }
 }
 
+fn bar_mark(id: &str, data: &BarData) -> Option<&'static str> {
+    match id {
+        "notifications" => Some("bar:notifications"),
+        "downloads" => Some("bar:downloads"),
+        "clock" => Some("bar:clock"),
+        "weather" => Some("bar:weather"),
+        "password" => Some("bar:password"),
+        "filesearch" => Some("bar:filesearch"),
+        "music"
+            if data.actions.music.is_some()
+                || !matches!(data.actions.player.choice, echo_core::hub::PlayerChoice::Nothing) =>
+        {
+            Some("bar:music")
+        }
+        _ => None,
+    }
+}
+
 /// One widget with its tooltip, highlighted while its popup is open.
 fn unit(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, vertical: bool) {
+    draw_unit(ui, data, u, r, compact, vertical, true);
+}
+
+fn draw_unit(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, vertical: bool, show_marks: bool) {
     let id = &data.layout.entries[u.entry].id;
     if data.actions.open.is_some_and(|k| opens(k, id)) {
         let t = ui.theme();
         ui.fill(r, t.radius_md, t.accent_bg);
     }
     ui.tooltip_over(tooltip(data, u), |ui| face(ui, data, u, r, compact, vertical));
+    if show_marks && data.edit.is_none() && matches!(u.part, Part::Whole) {
+        if let Some(tone) = bar_mark(id, data).and_then(super::feature_marks::tone) {
+            super::feature_marks::dot(ui, r.right() - 7.0, r.y + 7.0, tone);
+        }
+    }
 }
 
 fn face(ui: &mut Ui<Msg>, data: &BarData, u: Unit, r: Rect, compact: bool, vertical: bool) {
@@ -398,7 +425,7 @@ fn bell_face(ui: &mut Ui<Msg>, data: &BarData, r: Rect) {
 
 /// One widget drawn as on the bar, for the gallery tiles.
 pub(super) fn preview(ui: &mut Ui<Msg>, data: &BarData, entry: usize, r: Rect) {
-    unit(ui, data, Unit { entry, part: Part::Whole, width: r.w, divided: false }, r, false, false);
+    draw_unit(ui, data, Unit { entry, part: Part::Whole, width: r.w, divided: false }, r, false, false, false);
 }
 
 /// The thin line between the pinned buttons and the running ones; `slot` spans the bar's row.

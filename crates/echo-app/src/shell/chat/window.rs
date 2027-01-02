@@ -2085,6 +2085,7 @@ impl Chat {
                 Ok(())
             }
             Msg::HubChooseRates => {
+                crate::shell::feature_marks::mark(&["hub:rates"]);
                 self.view.hub.rates_choosing = !self.view.hub.rates_choosing;
                 if !self.view.hub.rates_choosing {
                     for s in &mut self.view.hub.rate_select {
@@ -2137,6 +2138,7 @@ impl Chat {
                 Ok(())
             }
             Msg::HubCustomize => {
+                crate::shell::feature_marks::mark(&["hub:customize"]);
                 self.view.hub.cancel_drag();
                 self.view.hub.editing = !self.view.hub.editing;
                 if !self.view.hub.editing {
@@ -2148,6 +2150,9 @@ impl Chat {
                 Ok(())
             }
             Msg::HubEdit(edit) => {
+                if matches!(&edit, echo_core::hub::Edit::Add(id) if id == "downloads") {
+                    crate::shell::feature_marks::mark(&["hub:downloads"]);
+                }
                 self.view.hub.cancel_drag();
                 let mut cards = self.view.hub.cards.clone();
                 echo_core::hub::edit(&mut cards, edit);
@@ -2161,6 +2166,9 @@ impl Chat {
                 Ok(())
             }
             Msg::HubOpen(id) => {
+                if id == "downloads" {
+                    crate::shell::feature_marks::mark(&["hub:downloads"]);
+                }
                 if id == "music" {
                     if self.view.hub.music.is_none() {
                         match &self.view.hub.player {
@@ -2177,6 +2185,7 @@ impl Chat {
                 Ok(())
             }
             Msg::HubOpenDownload(index) => {
+                crate::shell::feature_marks::mark(&["hub:downloads"]);
                 if let Some(path) = self.view.hub.downloads.files.get(index).map(|f| f.path.clone()) {
                     let _ = std::thread::Builder::new().name("echo-hub-open-download".into()).spawn(move || {
                         let _ = echo_platform::downloads::open_file(&path);

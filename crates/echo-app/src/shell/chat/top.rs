@@ -297,8 +297,12 @@ impl ChatView {
                 continue;
             }
             style::icon(ui, key, rect, glyph, 16.0, name, action);
-            if key == "settings" && crate::shell::updater::has_offer() {
-                marks::dot(ui, rect.right() - 9.0, rect.y + 9.0, marks::Tone::Updated);
+            if key == "settings" {
+                let dot = marks::prefix_tone("settings:")
+                    .or_else(|| crate::shell::updater::has_offer().then_some(marks::Tone::Updated));
+                if let Some(tone) = dot {
+                    marks::dot(ui, rect.right() - 9.0, rect.y + 9.0, tone);
+                }
             }
         }
         response

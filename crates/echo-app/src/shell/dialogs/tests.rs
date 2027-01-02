@@ -358,7 +358,10 @@ fn about_tells_the_state_of_the_updates_and_opens_the_card() {
     d.click("About");
     let has = |d: &Driver<SettingsPage>, name: &str| d.session.frame().hits.iter().any(|h| h.name == name);
     assert!(d.shown().contains("Not checked yet") && d.shown().contains("once an hour"), "{}", d.shown());
-    assert!(!has(&d, "What's new") && has(&d, "Check for updates"));
+    assert!(has(&d, "What's new") && has(&d, "Check for updates"));
+    d.click("What's new");
+    assert_eq!(d.page.effects.last(), Some(&super::Effect::UpdateCard));
+    d.page.effects.clear();
     for (state, line) in [
         ("newest", "Newest version · checked at"),
         ("checking", "Checking…"),
@@ -377,7 +380,7 @@ fn about_tells_the_state_of_the_updates_and_opens_the_card() {
     assert_eq!(d.page.effects.last(), Some(&super::Effect::UpdateCard));
     updater::with(|u| *u = Default::default());
     d.settle();
-    assert!(!has(&d, "What's new"));
+    assert!(has(&d, "What's new"));
     let _ = std::fs::remove_dir_all(dir);
 }
 

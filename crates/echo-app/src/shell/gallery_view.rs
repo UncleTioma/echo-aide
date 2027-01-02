@@ -154,8 +154,13 @@ fn sidebar(ui: &mut Ui<Msg>, edit: &EditState, counts: &[usize; 8], active: usiz
         put(ui, tr(name), Rect::new(at.x + 34.0, at.y, at.w - 62.0, at.h), 13.0, 400, ink, TextAlign::Start);
         let count = Rect::new(at.right() - 34.0, at.y, 24.0, at.h);
         put(ui, &counts[i].to_string(), count, 11.0, 400, if on { t.icon } else { t.text_faint }, TextAlign::End);
-        if catalog::family(i).any(|w| marks::tone(&format!("bar:{}", w.id)).is_some()) {
-            marks::dot(ui, at.right() - 34.0, at.center().y, marks::Tone::New);
+        let family_tone = catalog::family(i).fold(None, |acc, w| match (acc, marks::tone(&format!("bar:{}", w.id))) {
+            (Some(marks::Tone::New), _) | (_, Some(marks::Tone::New)) => Some(marks::Tone::New),
+            (Some(t), _) | (_, Some(t)) => Some(t),
+            (None, None) => None,
+        });
+        if let Some(tone) = family_tone {
+            marks::dot(ui, at.right() - 34.0, at.center().y, tone);
         }
         y += 37.4;
     }
@@ -163,8 +168,12 @@ fn sidebar(ui: &mut Ui<Msg>, edit: &EditState, counts: &[usize; 8], active: usiz
     let line = r.bottom() - 59.0;
     ui.fill(Rect::new(search.x, line, search.w, 1.0), 0.0, t.line);
     let help = Rect::new(search.x, line + 9.0, search.w, 34.0);
-    if hot(ui, "how", help, tr("How it works"), EditMsg::Help) || edit.help {
+    let help_hover = hot(ui, "how", help, tr("How it works"), EditMsg::Help);
+    if help_hover || edit.help {
+        marks::mark(&["gallery:drag"]);
         ui.fill(help, 8.0, if edit.help { t.accent_bg } else { t.hover });
+    } else if let Some(tone) = marks::tone("gallery:drag") {
+        marks::dot(ui, help.right() - 14.0, help.center().y, tone);
     }
     icons::draw(ui, Mark::Help, Rect::new(help.x + 10.0, help.y, 15.0, help.h), 15.0, t.text_dim);
     put(
@@ -455,7 +464,14 @@ fn block(ui: &mut Ui<Msg>, page: &mut Page<'_>, w: &Widget, at: Rect, shown: Rec
         }
         if tiles(w.id).len() > 1 {
             let caption = Rect::new(tile.x - 5.0, tile.bottom() + 5.0, tile.w + 10.0, 14.0);
-            put(ui, tr(catalog::tile_label(w.id, v)), caption, 11.0, 400, t.text_dim, TextAlign::Center);
+            let label = tr(catalog::tile_label(w.id, v));
+            put(ui, label, caption, 11.0, 400, t.text_dim, TextAlign::Center);
+            if w.id == "weather" && matches!(*v, "day" | "week") {
+                if let Some(tone) = marks::tone("bar:weather") {
+                    let lw = width(ui, label, 11.0, 400);
+                    marks::dot(ui, caption.center().x + lw / 2.0 + 8.0, caption.center().y, tone);
+                }
+            }
         }
         x += tile.w + 10.0;
     }
