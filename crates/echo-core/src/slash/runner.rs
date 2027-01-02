@@ -181,7 +181,7 @@ fn match_browser(text: &str) -> Option<Option<String>> {
             }
             if rest.starts_with(char::is_whitespace) {
                 let url = rest.trim();
-                return Some(if url.is_empty() { None } else { Some(url.to_string()) });
+                return Some(if url.is_empty() { None } else { Some(super::normalize_browser_target(url)) });
             }
         }
     }
