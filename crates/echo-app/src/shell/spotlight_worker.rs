@@ -395,7 +395,10 @@ fn run_slash_outcome(
 pub(super) fn perform(action: &slash::Action, apps: &[slash::AppItem], admin: bool) -> bool {
     match action {
         slash::Action::OpenTerminal => open("wt.exe", "", None, admin),
-        slash::Action::OpenBrowser { url } => open(url.as_deref().unwrap_or("https://www.google.com"), "", None, false),
+        slash::Action::OpenBrowser { url } => {
+            let target = slash::normalize_browser_target(url.as_deref().unwrap_or("https://www.google.com"));
+            open(&target, "", None, false)
+        }
         slash::Action::OpenRecycleBin => open("shell:RecycleBinFolder", "", None, false),
         slash::Action::LaunchTarget { target, args } => open(target, args, None, admin),
         slash::Action::LaunchApp { slug, args } => match apps.iter().find(|a| &a.slug == slug) {

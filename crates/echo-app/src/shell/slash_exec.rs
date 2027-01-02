@@ -251,7 +251,8 @@ fn perform_launch(
     match action {
         slash::Action::OpenTerminal => open_result("wt.exe", "", None, admin),
         slash::Action::OpenBrowser { url } => {
-            open_result(url.as_deref().unwrap_or("https://www.google.com"), "", None, false)
+            let target = slash::normalize_browser_target(url.as_deref().unwrap_or("https://www.google.com"));
+            open_result(&target, "", None, false)
         }
         slash::Action::Clipboard { shelf } => {
             uiloop::post(uiloop::Event::ClipboardShow { shelf: *shelf });

@@ -1,3 +1,4 @@
+mod browser;
 pub mod catalog;
 pub mod parse;
 pub mod runner;
@@ -6,6 +7,7 @@ pub mod surface;
 #[cfg(test)]
 mod tests;
 
+pub use browser::normalize_browser_target;
 pub use catalog::{
     aliases_by_slug, builtin_names, canonical_builtin, canonicalize_command, complete, default_catalog, full_catalog,
     named_app, names_app, resolve_app, suggest, AppItem, CatalogExtras, Category, ProjectItem, SlashCommand,
