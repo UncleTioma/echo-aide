@@ -98,7 +98,8 @@ try {
         $x = & $pad32 $p.Q.X; $y = & $pad32 $p.Q.Y; $d = & $pad32 $p.D
         $priv = New-Object byte[] 96
         [Array]::Copy($x, 0, $priv, 0, 32); [Array]::Copy($y, 0, $priv, 32, 32); [Array]::Copy($d, 0, $priv, 64, 32)
-        $env:ECHO_UPDATE_KEY = [Convert]::ToBase64String($priv)
+        $keyB64 = [Convert]::ToBase64String($priv)
+        $env:ECHO_UPDATE_KEY = $keyB64
 
         $writeKey = {
             param([string]$path, [byte[]]$kx, [byte[]]$ky)
@@ -115,6 +116,13 @@ try {
         $sigBytes = [Convert]::FromBase64String($signed.signature)
         $msgBytes = [System.Text.Encoding]::UTF8.GetBytes("echo-aide update v1`n1.2.0`n$sha`n7`n")
         Check "підпис перевіряється" ($sigBytes.Length -eq 64 -and $ec.VerifyData($msgBytes, $sigBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+
+        $env:ECHO_UPDATE_KEY = "$([char]0xFEFF) $keyB64`n"
+        & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $keyFile
+        $bomSigned = ([System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes("$files\latest.json"))) | ConvertFrom-Json
+        $bomSigBytes = [Convert]::FromBase64String($bomSigned.signature)
+        Check "підпис перевіряється з BOM" ($bomSigBytes.Length -eq 64 -and $ec.VerifyData($msgBytes, $bomSigBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+        $env:ECHO_UPDATE_KEY = $keyB64
 
         $op = $otherEc.ExportParameters($false)
         $wrongKeyFile = Join-Path $Root "wrong_key.rs"

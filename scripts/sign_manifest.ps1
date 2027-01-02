@@ -27,11 +27,12 @@ $resolvedManifest = (Resolve-Path -LiteralPath $ManifestPath).ProviderPath
 $resolvedKeyFile = (Resolve-Path -LiteralPath $KeyFile).ProviderPath
 
 $rawKey = $env:ECHO_UPDATE_KEY
-if ([string]::IsNullOrWhiteSpace($rawKey)) {
+$cleanKey = if ($null -eq $rawKey) { "" } else { $rawKey.Trim().TrimStart([char]0xFEFF).Trim() }
+if ([string]::IsNullOrWhiteSpace($cleanKey)) {
     throw "ECHO_UPDATE_KEY environment variable is missing or empty"
 }
 try {
-    $keyBytes = [Convert]::FromBase64String($rawKey.Trim())
+    $keyBytes = [Convert]::FromBase64String($cleanKey)
 } catch {
     throw "ECHO_UPDATE_KEY is not valid base64"
 }
