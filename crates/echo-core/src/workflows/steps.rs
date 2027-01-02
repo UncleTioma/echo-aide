@@ -248,11 +248,7 @@ fn prepare_app(lang: Language, step: &WorkflowStep, ctx: &RunContext<'_>) -> Pre
 
 fn prepare_url(lang: Language, step: &WorkflowStep) -> PreparedStep {
     let trimmed = step.target.trim();
-    let target_url = if !trimmed.contains("://") && !trimmed.starts_with("www.") {
-        format!("https://{trimmed}")
-    } else {
-        trimmed.to_string()
-    };
+    let target_url = crate::slash::normalize_browser_target(trimmed);
     let ok_msg = if lang == Language::Uk {
         format!("Відкрито URL {target_url}")
     } else {

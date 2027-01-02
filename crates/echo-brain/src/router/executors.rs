@@ -1,6 +1,6 @@
 use super::{ActionResult, CommandDispatcher, RouterError, SlashExecutor, WidgetPayload};
 use echo_core::commands::timer_parse::LocalClock;
-use echo_core::commands::{args_from_json, Action as WhitelistAction, CommandsConfig};
+use echo_core::commands::{args_from_json, Action as WhitelistAction, ActionOrigin, CommandsConfig};
 use echo_core::i18n::Language;
 use echo_core::slash::{run as slash_run, Action as SlashAction, AppItem, ProjectItem, RunContext, WorkflowItem};
 use serde_json::{json, Value};
@@ -244,9 +244,24 @@ impl CoreCommandDispatcher {
 }
 
 impl CommandDispatcher for CoreCommandDispatcher {
-    fn dispatch(&self, cmd_name: &str, args: &Value, _lang: Language) -> Result<ActionResult, RouterError> {
+    fn dispatch(
+        &self,
+        cmd_name: &str,
+        args: &Value,
+        _lang: Language,
+        origin: ActionOrigin,
+    ) -> Result<ActionResult, RouterError> {
         let map_args = args_from_json(args);
-        let validated = self.cfg.read().unwrap_or_else(|e| e.into_inner()).validate(cmd_name, &map_args)?;
+        let validated =
+            self.cfg.read().unwrap_or_else(|e| e.into_inner()).validate_from(cmd_name, &map_args, origin).map_err(
+                |err| {
+                    if origin == ActionOrigin::Model && matches!(cmd_name, "browser" | "open_browser") {
+                        RouterError::Dispatch(echo_core::i18n::tr("Only HTTP or HTTPS addresses can be opened").into())
+                    } else {
+                        err.into()
+                    }
+                },
+            )?;
         let is_app_launch =
             matches!(cmd_name, "wt" | "terminal" | "open_terminal" | "browser" | "open_browser" | "open_app" | "rdp");
         match &validated.action {
@@ -257,7 +272,7 @@ impl CommandDispatcher for CoreCommandDispatcher {
                         "widget:render",
                         &WidgetPayload {
                             widget_type: "terminal".into(),
-                            data: json!({ "command": preview, "running": true }),
+                            data: json!({ "command": preview, "running": !validated.requires_confirm }),
                         },
                     );
                 }

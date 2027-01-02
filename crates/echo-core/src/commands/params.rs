@@ -217,6 +217,34 @@ pub fn check_host(v: &str) -> Result<(), Reject> {
     Ok(())
 }
 
+/// Validated Remote Desktop arguments, shared by direct and confirmed launches.
+pub fn rdp_arguments(host: &str, username: Option<&str>) -> Result<String, Reject> {
+    let host = validate_value(ParamKind::Host, host)?;
+    let host = if host.contains(':') { format!("[{host}]") } else { host };
+    let mut args = format!("/v:{host}");
+    if let Some(user) = username.filter(|u| !u.is_empty()) {
+        let user = validate_value(ParamKind::UserName, user)?;
+        args.push_str(&format!(" /u:{user}"));
+    }
+    Ok(args)
+}
+
+/// Model-selected destinations are web addresses, including a bare host.
+pub fn model_browser_url(value: &str) -> Result<String, Reject> {
+    if value.chars().any(char::is_control) {
+        return Err(Reject::ControlChar);
+    }
+    let value = value.trim();
+    let url = if value.to_ascii_lowercase().starts_with("http://") || value.to_ascii_lowercase().starts_with("https://")
+    {
+        value.to_string()
+    } else {
+        check_host(value)?;
+        format!("https://{value}")
+    };
+    validate_value(ParamKind::HttpUrl, &url)
+}
+
 fn check_url(v: &str) -> Result<(), Reject> {
     check_len(v, MAX_URL_LEN)?;
     let lower = v.to_ascii_lowercase();
@@ -340,6 +368,24 @@ pub fn sanitize_arg(val: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_desktop_arguments_keep_each_value_in_its_own_option() {
+        assert_eq!(rdp_arguments("192.0.2.1", None).unwrap(), "/v:192.0.2.1");
+        assert_eq!(rdp_arguments("::1", Some("DOMAIN\\user")).unwrap(), "/v:[::1] /u:DOMAIN\\user");
+        assert_eq!(rdp_arguments("desktop", Some("user@example.com")).unwrap(), "/v:desktop /u:user@example.com");
+        assert!(rdp_arguments("desktop extra", None).is_err());
+        assert!(rdp_arguments("desktop", Some("user extra")).is_err());
+    }
+
+    #[test]
+    fn model_web_addresses_use_the_strict_url_rule() {
+        assert_eq!(model_browser_url("example.com").unwrap(), "https://example.com");
+        assert_eq!(model_browser_url("HTTPS://example.com/a").unwrap(), "HTTPS://example.com/a");
+        for value in ["https://example.com\n", "https://example.com/\t", "custom:example", "//example.com"] {
+            assert!(model_browser_url(value).is_err());
+        }
+    }
 
     #[test]
     fn sanitize_matches_go() {

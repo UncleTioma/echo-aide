@@ -1449,6 +1449,9 @@ impl PillWindow {
 /// has not been done.
 fn widget_reply(widget: &Widget) -> VoiceReply {
     match widget {
+        Widget::LaunchConfirmation { address, .. } => {
+            VoiceReply::Failed(tr_args("Confirmation required: {input}", &[("input", address)]))
+        }
         Widget::Terminal { status: TermStatus::Ready, command, .. } => {
             VoiceReply::Failed(tr_args("Confirmation required: {input}", &[("input", command)]))
         }
@@ -1478,6 +1481,15 @@ fn copy_text(text: &str, secret: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_confirmation_is_announced_as_pending() {
+        let widget = Widget::LaunchConfirmation {
+            address: "https://example.com".into(),
+            launch: Some(("https://example.com".into(), String::new())),
+        };
+        assert!(matches!(widget_reply(&widget), VoiceReply::Failed(text) if text.contains("example.com")));
+    }
 
     const AREA: PxRect = PxRect::new(0, 0, 1920, 1080);
 

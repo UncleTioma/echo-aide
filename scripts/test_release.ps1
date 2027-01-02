@@ -30,6 +30,7 @@ $Temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetT
 $Root = Join-Path $Temp "echo-release-$PID"
 $Work = Join-Path $Root "work"
 $Hub = Join-Path $Root "hub.git"
+$SavedUpdateKey = $env:ECHO_UPDATE_KEY
 New-Item -ItemType Directory -Path "$Work\scripts", "$Work\crates\echo-app\src" -Force | Out-Null
 
 function Write-Text($Path, $Text) { [System.IO.File]::WriteAllText((Join-Path $Work $Path), $Text, $Utf8NoBom) }
@@ -78,6 +79,61 @@ try {
     Fails "інша адреса" "веде на" { Assert-ReleaseFiles $files "latest.json" "e.exe" "1.2.0" "https://example.com/e.exe" }
     [System.IO.File]::WriteAllText("$files\e.exe", "Program")
     Fails "підмінений файл" "SHA-256" { Assert-ReleaseFiles $files "latest.json" "e.exe" "1.2.0" $url }
+
+    # --- Signing ---
+    $signScript = Join-Path $PSScriptRoot "sign_manifest.ps1"
+    [System.IO.File]::WriteAllText("$files\e.exe", "program")
+    $sha = Write-ReleaseFiles $files "latest.json" "e.exe" "1.2.0" $url $notes
+    $ec = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+    $otherEc = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+    try {
+        $pad32 = {
+            param([byte[]]$b)
+            if ($b.Length -eq 32) { return $b }
+            $out = New-Object byte[] 32
+            [Array]::Copy($b, 0, $out, 32 - $b.Length, $b.Length)
+            return $out
+        }
+        $p = $ec.ExportParameters($true)
+        $x = & $pad32 $p.Q.X; $y = & $pad32 $p.Q.Y; $d = & $pad32 $p.D
+        $priv = New-Object byte[] 96
+        [Array]::Copy($x, 0, $priv, 0, 32); [Array]::Copy($y, 0, $priv, 32, 32); [Array]::Copy($d, 0, $priv, 64, 32)
+        $env:ECHO_UPDATE_KEY = [Convert]::ToBase64String($priv)
+
+        $writeKey = {
+            param([string]$path, [byte[]]$kx, [byte[]]$ky)
+            $hex = @($kx + $ky | ForEach-Object { "0x{0:x2}" -f $_ }) -join ", "
+            [System.IO.File]::WriteAllText($path, "pub const UPDATE_PUBLIC_KEY: &[u8] = &[$hex];`n", $Utf8NoBom)
+        }
+        $keyFile = Join-Path $Root "key.rs"
+        & $writeKey $keyFile $x $y
+        & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $keyFile
+
+        $raw = [System.IO.File]::ReadAllBytes("$files\latest.json")
+        Check "підписаний manifest без BOM" (-not ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF))
+        $signed = ([System.Text.Encoding]::UTF8.GetString($raw)) | ConvertFrom-Json
+        $sigBytes = [Convert]::FromBase64String($signed.signature)
+        $msgBytes = [System.Text.Encoding]::UTF8.GetBytes("echo-aide update v1`n1.2.0`n$sha`n7`n")
+        Check "підпис перевіряється" ($sigBytes.Length -eq 64 -and $ec.VerifyData($msgBytes, $sigBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+
+        $op = $otherEc.ExportParameters($false)
+        $wrongKeyFile = Join-Path $Root "wrong_key.rs"
+        & $writeKey $wrongKeyFile (& $pad32 $op.Q.X) (& $pad32 $op.Q.Y)
+        Fails "інший ключ" "Verification" { & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $wrongKeyFile }
+
+        $emptyKeyFile = Join-Path $Root "empty_key.rs"
+        [System.IO.File]::WriteAllText($emptyKeyFile, "pub const UPDATE_PUBLIC_KEY: &[u8] = &[];`n", $Utf8NoBom)
+        Fails "порожній ключ" "64 bytes" { & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $emptyKeyFile }
+
+        [System.IO.File]::WriteAllText("$files\e.exe", "Program")
+        Fails "підмінений exe перед підписом" "SHA-256" { & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $keyFile }
+
+        $env:ECHO_UPDATE_KEY = ""
+        Fails "без ECHO_UPDATE_KEY" "ECHO_UPDATE_KEY" { & $signScript -ManifestPath "$files\latest.json" -ExePath "$files\e.exe" -KeyFile $keyFile }
+    } finally {
+        $ec.Dispose()
+        $otherEc.Dispose()
+    }
 
     # --- Paths of the build PC ---
     $bin = Join-Path $Root "paths.bin"
@@ -199,6 +255,7 @@ try {
     Write-Host "$_" -ForegroundColor Red
     exit 1
 } finally {
+    $env:ECHO_UPDATE_KEY = $SavedUpdateKey
     Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue
 }
 exit 0

@@ -572,3 +572,14 @@ fn both_routers_agree_on_launch_verbs() {
         }
     }
 }
+
+#[test]
+fn typed_browser_domains_get_https() {
+    for input in ["/browser github.com", "/браузер github.com:8443/path?q=rust"] {
+        let target = input.split_once(' ').unwrap().1;
+        assert_eq!(
+            run(input, &RunContext::default()),
+            Ok(Action::OpenBrowser { url: Some(format!("https://{target}")) }),
+        );
+    }
+}

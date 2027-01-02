@@ -1957,6 +1957,7 @@ There are no updates on the server yet	На сервері ще немає он�
 the update server does not answer	сервер оновлень не відповідає
 the update address in the settings must start with https://	адреса оновлень у налаштуваннях має починатися з https://
 the update information on the server is damaged	відомості про оновлення на сервері пошкоджені
+the update signature could not be verified	не вдалося перевірити підпис оновлення
 the update file is not on the server	файлу оновлення немає на сервері
 the downloaded file is damaged, nothing was changed	завантажений файл пошкоджений, нічого не змінено
 the downloaded version does not start, nothing was changed	завантажена версія не запускається, нічого не змінено
@@ -2175,3 +2176,7 @@ Next days	Наступні дні
 From	З
 To	У
 rates|None	Немає
+
+# Action confirmations
+Invalid Remote Desktop address or user name	Недійсна адреса або ім’я користувача віддаленого робочого стола
+Only HTTP or HTTPS addresses can be opened	Можна відкривати лише адреси HTTP або HTTPS

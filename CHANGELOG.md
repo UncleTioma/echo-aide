@@ -22,7 +22,18 @@ Versions before 0.51 were a different program inside, written in Go with a brows
 
 ---
 
-## [0.53.0] - 2027-01-01
+## [0.53.0] - 2027-01-02
+
+### Security
+
+- Echo now checks a signature on updates before offering or installing them.
+- AI-selected web addresses now show the full address and wait for Open; only HTTP and HTTPS are accepted.
+- Remote Desktop checks host and user names and asks before connecting to an AI-selected destination.
+- AI-selected network checks wait for Run in chat and the pill.
+- Windows loads the app's imported DLLs from the system directory.
+- New Piper and voice downloads are checked against pinned sizes and SHA-256 checksums.
+- Claude Code chat starts without configured MCP servers.
+- `/browser github.com` now opens bare domains with HTTPS from Spotlight, chat, the pill, and workflows; explicit schemes and local paths are preserved.
 
 ### Added
 

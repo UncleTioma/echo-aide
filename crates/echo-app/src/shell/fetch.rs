@@ -259,7 +259,7 @@ pub(crate) fn tts_jobs(
         if !has_voice_file(data, voice, &json_file) {
             out.push(Job {
                 item: Item::VoiceConfig,
-                asset: Asset { url: spec.json_url, file: json_file, bytes: 0, sha256: "" },
+                asset: Asset { url: spec.json_url, file: json_file, bytes: spec.json_bytes, sha256: spec.json_sha256 },
                 dir: models_dir.clone(),
                 unpack: None,
             });
@@ -267,7 +267,7 @@ pub(crate) fn tts_jobs(
         if !has_voice_file(data, voice, &onnx_file) {
             out.push(Job {
                 item: Item::VoiceModel,
-                asset: Asset { url: spec.onnx_url, file: onnx_file, bytes: 0, sha256: "" },
+                asset: Asset { url: spec.onnx_url, file: onnx_file, bytes: spec.onnx_bytes, sha256: spec.onnx_sha256 },
                 dir: models_dir,
                 unpack: None,
             });
@@ -745,7 +745,12 @@ mod tests {
         );
         assert_eq!(all[1].asset.file, "en_US-kristin-medium.onnx.json");
         assert_eq!(all[2].asset.file, "en_US-kristin-medium.onnx");
-        assert!(all[0].asset.sha256.is_empty());
+        assert_eq!(all[0].asset.sha256, piper_archive().sha256);
+        assert_eq!(all[0].asset.bytes, 22_477_236);
+        assert_eq!(all[1].asset.sha256, "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c");
+        assert_eq!(all[1].asset.bytes, 4968);
+        assert_eq!(all[2].asset.sha256, "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4");
+        assert_eq!(all[2].asset.bytes, 63_531_379);
 
         fs::create_dir_all(voice.join("piper")).unwrap();
         fs::write(voice.join("piper").join("piper.exe"), b"piper").unwrap();
