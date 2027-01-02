@@ -28,6 +28,8 @@ pub struct UpdateManifest {
     pub notes_uk: Option<String>,
     #[serde(default)]
     pub mandatory: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature: String,
 }
 
 impl UpdateManifest {
@@ -99,6 +101,7 @@ pub enum UpdateError {
     /// Neither HTTPS nor this PC.
     BadUrl(String),
     InvalidManifest(String),
+    InvalidSignature(String),
     Http(String),
     Io(String),
     Cancelled,
@@ -124,6 +127,7 @@ impl fmt::Display for UpdateError {
             Self::EmptyUrl => f.write_str("update URL is empty"),
             Self::BadUrl(url) => write!(f, "the update address must be HTTPS: {url}"),
             Self::InvalidManifest(msg) => write!(f, "invalid update manifest: {msg}"),
+            Self::InvalidSignature(msg) => write!(f, "invalid update signature: {msg}"),
             Self::Http(msg) => write!(f, "HTTP error: {msg}"),
             Self::Io(msg) => write!(f, "I/O error: {msg}"),
             Self::Cancelled => f.write_str("update cancelled"),
@@ -159,6 +163,10 @@ pub trait UpdateTransport {
 
 pub trait BinaryVerifier {
     fn verify_version(&self, exe: &Path, expected_version: &str) -> Result<(), UpdateError>;
+}
+
+pub trait SignatureVerifier {
+    fn verify_p256(&self, public_key: &[u8; 64], digest: &[u8; 32], signature: &[u8; 64]) -> bool;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

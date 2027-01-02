@@ -69,10 +69,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repo
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: release
+      - name: Sign manifest
+        env:
+          ECHO_UPDATE_KEY: ${{ secrets.ECHO_UPDATE_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$ECHO_UPDATE_KEY" ]; then
+            echo "::error::ECHO_UPDATE_KEY secret is not set."
+            exit 1
+          fi
+          cd release
+          sha256sum --check --strict SHA256SUMS
+          pwsh -NoProfile -File ../repo/scripts/sign_manifest.ps1 \
+            -ManifestPath latest.json \
+            -ExePath "echo-aide_$TAG.exe" \
+            -KeyFile ../repo/crates/echo-core/src/update/key.rs
+          grep -v '  latest\.json$' SHA256SUMS > SHA256SUMS.tmp
+          sha256sum latest.json >> SHA256SUMS.tmp
+          mv SHA256SUMS.tmp SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
