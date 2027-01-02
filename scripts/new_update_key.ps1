@@ -58,7 +58,14 @@ try {
     $b64 = [Convert]::ToBase64String($priv)
 
     $prevOut = $OutputEncoding
+    $prevIn = $null
+    $hasConsoleIn = $false
     try {
+        try {
+            $prevIn = [Console]::InputEncoding
+            [Console]::InputEncoding = $Utf8NoBom
+            $hasConsoleIn = $true
+        } catch { }
         $OutputEncoding = $Utf8NoBom
         $b64 | & gh secret set ECHO_UPDATE_KEY --repo $Repo
         if ($LASTEXITCODE -ne 0) {
@@ -66,6 +73,9 @@ try {
         }
     } finally {
         $OutputEncoding = $prevOut
+        if ($hasConsoleIn -and $null -ne $prevIn) {
+            try { [Console]::InputEncoding = $prevIn } catch { }
+        }
     }
 
     $pub = New-Object byte[] 64
