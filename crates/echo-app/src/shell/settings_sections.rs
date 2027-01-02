@@ -334,7 +334,8 @@ impl SettingsPage {
             tr("Music player opened from the bar and the Hub's \"Now playing\" card."),
             Point::new(player_w, 32.0),
             false,
-        );
+        )
+        .feature("settings:general.hub_player");
         draw_group(ui, k, band, y, Some(tr("Hub")), &[name.height, r_player.height], |ui, i, area| {
             if i == 0 {
                 let c = name.draw_text(ui, k, area);

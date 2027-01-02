@@ -873,6 +873,11 @@ fn draw_unconnected_footer(ui: &mut Ui<Msg>, r: Rect) {
     let ink = if hovered { t.text } else { t.text_dim };
     lucide::draw(ui, Icon::Calendar, Rect::new(sx, btn.y, 14.0, btn.h), 14.0, ink);
     text(ui, label, Rect::new(sx + 20.0, btn.y, (total_w - 20.0).max(0.0), btn.h), 12.0, 400, ink, TextAlign::Start);
+    if hovered {
+        crate::shell::feature_marks::mark(&["popup:calendar.connect"]);
+    } else if let Some(tone) = crate::shell::feature_marks::tone("popup:calendar.connect") {
+        crate::shell::feature_marks::dot(ui, btn.right() - 12.0, btn.center().y, tone);
+    }
 }
 
 fn draw_agenda(ui: &mut Ui<Msg>, data: &BarData, scroll: &mut ScrollModel, auto_scroll: &mut bool, r: Rect) {
@@ -892,6 +897,11 @@ fn draw_agenda(ui: &mut Ui<Msg>, data: &BarData, scroll: &mut ScrollModel, auto_
         let add = Rect::new(gear.x - 30.0, head.y, 28.0, 28.0);
         let hovered = ghost(ui, "cal-new", add, tr("Add event"), Msg::Calendar(CalendarMsg::OpenNewEvent));
         lucide::draw(ui, Icon::Plus, add, 15.0, if hovered { t.text } else { t.text_dim });
+        if hovered {
+            crate::shell::feature_marks::mark(&["popup:calendar.new_event"]);
+        } else if let Some(tone) = crate::shell::feature_marks::tone("popup:calendar.new_event") {
+            crate::shell::feature_marks::dot(ui, add.right() - 5.0, add.y + 5.0, tone);
+        }
         add.x
     } else {
         gear.x

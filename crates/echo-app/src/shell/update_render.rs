@@ -212,6 +212,52 @@ mod tests {
     }
 
     #[test]
+    fn installed_card_falls_back_to_release_notes_and_follows_language() {
+        use echo_core::i18n::Language;
+        use echo_core::update::{desk::Status, notes, UpdateManifest};
+
+        let mut data = BarData::default();
+        data.update.open(Shown::Installed);
+        let mut paint_lang = |status: Status, lang: Language| {
+            data.update.set_in(status, false, lang, &Theme::dark(), &mut RecordingCanvas::new());
+            let (w, h) = crate::shell::popups::size(PanelKind::Update, &data).unwrap();
+            paint(Rect::new(0.0, 0.0, w as f32, h as f32), |ui| {
+                view::panel_mut(ui, &mut data, PanelKind::Update);
+            })
+        };
+
+        let version = env!("CARGO_PKG_VERSION");
+        let plain = |lang| {
+            let mut md = echo_ui::Markdown::parse(notes::release_notes(version, lang).unwrap());
+            md.layout(370.0, &Theme::dark(), &mut RecordingCanvas::new());
+            md.plain_text()
+        };
+        let en_f = paint_lang(Status::default(), Language::En);
+        assert_eq!(buttons(&en_f), [("Close".to_string(), Msg::Update(UpdateMsg::Close))]);
+        assert!(says(&en_f, &format!("Echo {version}")));
+        let expected_en = plain(Language::En);
+        assert!(!expected_en.is_empty());
+        assert!(says(&en_f, &expected_en));
+
+        let uk_f = paint_lang(Status::default(), Language::Uk);
+        let expected_uk = plain(Language::Uk);
+        assert!(!expected_uk.is_empty());
+        assert!(says(&uk_f, &expected_uk));
+
+        let server = Status {
+            installed: Some(UpdateManifest {
+                version: version.into(),
+                notes: "- Custom server note".into(),
+                notes_uk: Some("- Серверний опис".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(says(&paint_lang(server.clone(), Language::En), "Custom server note"));
+        assert!(says(&paint_lang(server, Language::Uk), "Серверний опис"));
+    }
+
+    #[test]
     fn the_menus_start_with_the_update() {
         let data = BarData::default();
         let (w, h) = view::bar_menu_size(echo_core::bar_menu::MenuOf::Bar, true);

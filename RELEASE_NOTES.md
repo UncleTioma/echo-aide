@@ -4,6 +4,15 @@
 
 The short version of each **Echo Aide** release. Echo shows it when it offers an update. Versions before 0.51 are in the [changelog](CHANGELOG.md).
 
+## [0.53.0] - 2027-01-01
+
+- **A new start screen.** An empty chat now greets you: the day, the weather, rates, your PC, news and music on cards that you can choose and move.
+- **Your calendar under the clock.** Connect Google Calendar or any calendar with an iCal link, and add events with `+`.
+- **Notifications in Echo.** A bell on the bar collects them. While it is there, Windows' own banners are hidden; remove the widget to get them back.
+- **An easier bar.** Drag widgets onto it, pin apps from search or by dropping a file, and add a Downloads icon.
+- **One music player.** Choose it once for the bar and the start screen. Echo Radio is gone.
+- **Forecasts for the day and the week,** and a number of fixes to voice answers, the text cursor, the clipboard, the language switch and the battery.
+
 ## [0.52.0] - 2026-12-30
 
 - **The search button opens Spotlight.** Clicking the magnifier on the bar now opens Spotlight, which finds apps, files, commands and settings, not files only.

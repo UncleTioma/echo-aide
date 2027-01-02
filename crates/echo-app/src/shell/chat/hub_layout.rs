@@ -1,5 +1,6 @@
 //! The scrolling hub viewport and pinned tools. Data stays in the parent module.
 use super::*;
+use crate::shell::feature_marks as marks;
 
 pub(in crate::shell::chat) fn palette(ui: &Ui<'_, Msg>) -> Palette {
     let mut p = Palette::of(ui.theme());
@@ -384,6 +385,11 @@ impl ChatView {
                                 text(11.0, 700),
                                 p.ink3,
                             );
+                            if card.id == "downloads" && !self.hub.editing {
+                                if let Some(tone) = marks::tone("hub:downloads") {
+                                    marks::dot(ui, r.right() - 12.0, r.y + 18.0, tone);
+                                }
+                            }
                         }
                         let body_top = if card.id == "today" && r.w >= 270.0 {
                             8.0
@@ -759,15 +765,21 @@ impl ChatView {
                     style::focus_ring(ui, &hit, 16.0);
                     if self.hub.editing {
                         if card.id == "rates" {
+                            let choose_r = Rect::new(r.right() - 86.0, r.y + 5.0, 78.0, 24.0);
                             control(
                                 ui,
                                 "hub-rates-choose",
                                 tr("Choose"),
                                 tr("Choose currencies"),
-                                Rect::new(r.right() - 86.0, r.y + 5.0, 78.0, 24.0),
+                                choose_r,
                                 Msg::HubChooseRates,
                                 self.hub.rates_choosing,
                             );
+                            if ui.input().pointer.is_some_and(|p| choose_r.contains(p)) || self.hub.rates_choosing {
+                                marks::mark(&["hub:rates"]);
+                            } else if let Some(tone) = marks::tone("hub:rates") {
+                                marks::dot(ui, choose_r.right() - 6.0, choose_r.y + 6.0, tone);
+                            }
                         }
                         dashed(ui, r, p);
                         let bar = Rect::new(r.x + 7.0, r.bottom() - 39.0, r.w - 14.0, 32.0);
@@ -806,20 +818,28 @@ impl ChatView {
                 let y = grid_y + rows as f32 * 162.0;
                 style::label(ui, tr("Add a card"), Rect::new(x, y, w, 24.0), text(12.0, 700), p.ink3);
                 for (i, id) in spare.iter().enumerate() {
+                    let btn_r = Rect::new(
+                        x + (i % add_cols) as f32 * (w / add_cols as f32),
+                        y + 30.0 + (i / add_cols) as f32 * 40.0,
+                        w / add_cols as f32 - 8.0,
+                        32.0,
+                    );
                     control(
                         ui,
                         &format!("add-{id}"),
                         &format!("+ {}", tr(appearance(id).0)),
                         tr(appearance(id).0),
-                        Rect::new(
-                            x + (i % add_cols) as f32 * (w / add_cols as f32),
-                            y + 30.0 + (i / add_cols) as f32 * 40.0,
-                            w / add_cols as f32 - 8.0,
-                            32.0,
-                        ),
+                        btn_r,
                         Msg::HubEdit(Edit::Add((*id).into())),
                         false,
                     );
+                    if *id == "downloads" {
+                        if ui.input().pointer.is_some_and(|p| btn_r.contains(p)) {
+                            marks::mark(&["hub:downloads"]);
+                        } else if let Some(tone) = marks::tone("hub:downloads") {
+                            marks::dot(ui, btn_r.right() - 8.0, btn_r.y + 8.0, tone);
+                        }
+                    }
                 }
             }
         });
@@ -840,15 +860,21 @@ impl ChatView {
             }
             style::focus_ring(ui, &hit, 10.0);
         }
+        let cust_r = Rect::new(x + w - 96.0, footer_y, 96.0, 38.0);
         control(
             ui,
             "customize",
             tr(if self.hub.editing { "Done" } else { "Customize" }),
             tr("Customize"),
-            Rect::new(x + w - 96.0, footer_y, 96.0, 38.0),
+            cust_r,
             Msg::HubCustomize,
             self.hub.editing,
         );
+        if !self.hub.editing {
+            if let Some(tone) = marks::tone("hub:customize") {
+                marks::dot(ui, cust_r.right() - 7.0, cust_r.y + 7.0, tone);
+            }
+        }
         if self.hub.editing && self.hub.rates_choosing {
             self.paint_rates_choice(ui, rect);
         }

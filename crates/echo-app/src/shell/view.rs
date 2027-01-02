@@ -567,17 +567,22 @@ fn bar_menu(ui: &mut Ui<Msg>, data: &BarData, of: MenuOf, update: bool, r: Rect)
                     t.text,
                     TextOpts { align: TextAlign::Start, ellipsis: true },
                 );
-                let prefix = match item.action {
-                    bar_menu::BarMenuAction::Widgets => Some("bar:"),
-                    bar_menu::BarMenuAction::Settings => Some("settings:"),
+                let dot_tone = match item.action {
+                    bar_menu::BarMenuAction::Widgets => {
+                        match (marks::prefix_tone("bar:"), marks::prefix_tone("gallery:")) {
+                            (Some(marks::Tone::New), _) | (_, Some(marks::Tone::New)) => Some(marks::Tone::New),
+                            (Some(t), _) | (_, Some(t)) => Some(t),
+                            (None, None) => None,
+                        }
+                    }
+                    bar_menu::BarMenuAction::Settings => {
+                        marks::prefix_tone("settings:").or_else(|| update.then_some(marks::Tone::Updated))
+                    }
+                    bar_menu::BarMenuAction::Update if update => Some(marks::Tone::Updated),
                     _ => None,
                 };
-                if prefix.is_some_and(|p| !marks::unseen(p).is_empty()) {
-                    marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::New);
-                } else if update
-                    && matches!(item.action, bar_menu::BarMenuAction::Settings | bar_menu::BarMenuAction::Update)
-                {
-                    marks::dot(ui, row.right() - 14.0, row.center().y, marks::Tone::Updated);
+                if let Some(tone) = dot_tone {
+                    marks::dot(ui, row.right() - 14.0, row.center().y, tone);
                 }
             });
         }

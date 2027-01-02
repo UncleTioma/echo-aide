@@ -2,6 +2,7 @@
 
 pub mod desk;
 pub mod flow;
+pub mod notes;
 pub mod restart;
 pub mod semver;
 pub mod sha256;

@@ -64,6 +64,14 @@ Click a widget to open its window. The most used ones are weather, timer with Po
 
 Quick settings hold Wi-Fi, Bluetooth, hotspot, airplane mode, sound output, projection, power mode, HDR, volume and the brightness of every display. The [full list of widgets](docs/guide.md#all-widgets) is in the guide.
 
+### Start screen
+
+An empty chat greets you with the day, a sky that follows the weather in your city, and cards: your agenda, the forecast, rates, this PC, news and music. **Customize** chooses which cards there are, their size and order.
+
+### Calendar and notifications
+
+The clock shows the events of Google Calendar or any calendar with an iCal link, and `+` starts a new one. A bell on the bar keeps your Windows notifications; while it is there, Windows' own banners are hidden.
+
 ### Search
 
 With the bar on, `Win`, `Win+S` or the search button on the bar opens Spotlight: one field for apps, files, commands, Windows settings, calculations and web addresses.
@@ -134,8 +142,8 @@ Echo has no server of its own that collects anything.
 | Stays on your PC | Goes to the internet |
 |---|---|
 | Chats, recordings and their transcripts | What you ask a cloud AI, to the service you chose |
-| Clipboard history (encrypted, a day unless pinned) and the shelf | Widgets: weather, exchange rates, news, map search, from public services |
-| AI keys, in Windows Credential Manager | Update checks and downloads of models, from GitHub and Hugging Face |
+| Clipboard history (encrypted, a day unless pinned) and the shelf | Widgets: weather, exchange rates, news, map search, from public services; your calendar, from its link |
+| AI keys and the calendar link, in Windows Credential Manager | Update checks and downloads of models, from GitHub and Hugging Face |
 
 - With a local model your questions stay on the PC.
 - Echo can replace names, phone numbers and addresses before it asks a cloud AI. This is a best effort: check what matters.
@@ -146,7 +154,7 @@ Echo has no server of its own that collects anything.
 
 **Does it change Windows?** No system files are touched. While the bar is on, the Windows taskbar is hidden; a small second process brings it back if Echo stops for any reason. If it ever does not, run `echo-aide.exe --restore`.
 
-**Does it work without the internet?** Yes: the bar, search, clipboard history, recorder, speech recognition and local models. Weather, rates, news and cloud AI need a connection.
+**Does it work without the internet?** Yes: the bar, search, clipboard history, recorder, speech recognition and local models. Weather, rates, news, the calendar and cloud AI need a connection.
 
 **Windows 10?** Not supported.
 
