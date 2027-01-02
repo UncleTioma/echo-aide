@@ -37,7 +37,8 @@ pub fn height(card: &Card) -> f32 {
     }
     h += card.meters.len() as f32 * METER_H;
     h += card.rows.iter().take(ROWS).map(row_height).sum::<f32>();
-    h += card.mono.len().min(MONO_LINES) as f32 * MONO_H;
+    let lines = if card.full_mono { card.mono.len() } else { card.mono.len().min(MONO_LINES) };
+    h += lines as f32 * MONO_H;
     h += card.buttons.len().div_ceil(PER_LINE) as f32 * (BUTTON_H + 6.0);
     h
 }
@@ -120,8 +121,8 @@ pub fn paint<M: Clone>(ui: &mut Ui<'_, M>, card: &Card, area: Rect, msg: impl Fn
         }
         y += rh;
     }
-    // The newest output matters most.
-    for line in card.mono.iter().skip(card.mono.len().saturating_sub(MONO_LINES)) {
+    // Terminal output keeps its tail; confirmation addresses remain complete.
+    for line in card.mono.iter().skip(if card.full_mono { 0 } else { card.mono.len().saturating_sub(MONO_LINES) }) {
         ui.draw_text(line, Rect::new(x, y, w, MONO_H), &t.font_caption, t.text, one_line);
         y += MONO_H;
     }
@@ -135,5 +136,68 @@ pub fn paint<M: Clone>(ui: &mut Ui<'_, M>, card: &Card, area: Rect, msg: impl Fn
             BUTTON_H,
         );
         button(ui, &format!("button-{i}"), rect, text, msg(cmd.clone()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn confirmation_card_draws_the_complete_address() {
+        let address = format!("https://example.com/{}", "a".repeat(1800));
+        let widget = echo_core::widgets::Widget::LaunchConfirmation {
+            address: address.clone(),
+            launch: Some((address, String::new())),
+        };
+        let card = widget.card(0);
+        assert!(card.mono.len() > MONO_LINES);
+        let area = Rect::new(0.0, 0.0, 420.0, 3000.0);
+        let mut canvas = echo_ui::RecordingCanvas::new();
+        let mut session = echo_ui::Session::new();
+        session.run(&mut canvas, &echo_ui::Theme::dark(), 1.0, &echo_ui::Input::default(), area, |ui| {
+            paint(ui, &card, area, std::convert::identity);
+        });
+        let drawn: Vec<_> = canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                echo_ui::DrawOp::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(&drawn[1..=card.mono.len()], card.mono.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn ready_terminal_card_exposes_a_run_action() {
+        let plan = echo_core::commands::ExecPlan {
+            program: "ping".into(),
+            args: vec!["example.com".into()],
+            line_filter: None,
+        };
+        let mut widget = echo_core::widgets::Widget::Terminal {
+            command: plan.preview(),
+            lines: Vec::new(),
+            status: echo_core::widgets::TermStatus::Ready,
+            plan: Some(plan),
+        };
+        let card = widget.card(0);
+        let area = Rect::new(0.0, 0.0, 480.0, 400.0);
+        let mut canvas = echo_ui::RecordingCanvas::new();
+        let mut session = echo_ui::Session::new();
+        session.run(&mut canvas, &echo_ui::Theme::dark(), 1.0, &echo_ui::Input::default(), area, |ui| {
+            paint(ui, &card, area, std::convert::identity);
+        });
+        let cmd = session
+            .frame()
+            .hits
+            .iter()
+            .find_map(|hit| match &hit.action {
+                Some(Cmd::Run) => Some(Cmd::Run),
+                _ => None,
+            })
+            .expect("Run button action");
+        assert!(matches!(widget.press(&cmd, 0), Some(echo_core::widgets::Effect::Run(_))));
     }
 }

@@ -2175,3 +2175,7 @@ Next days	Наступні дні
 From	З
 To	У
 rates|None	Немає
+
+# Action confirmations
+Invalid Remote Desktop address or user name	Недійсна адреса або ім’я користувача віддаленого робочого стола
+Only HTTP or HTTPS addresses can be opened	Можна відкривати лише адреси HTTP або HTTPS

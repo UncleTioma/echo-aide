@@ -396,6 +396,7 @@ fn claude_code_command_line() {
             "--no-session-persistence",
             "--tools",
             "",
+            "--strict-mcp-config",
             "--model",
             "sonnet",
             "--system-prompt",

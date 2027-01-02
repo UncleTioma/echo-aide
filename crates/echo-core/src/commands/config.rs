@@ -134,8 +134,17 @@ pub enum Action {
     Exec { plan: ExecPlan },
 }
 
+/// Who selected a command and its parameters.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ActionOrigin {
+    #[default]
+    User,
+    Model,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Validated {
+    pub origin: ActionOrigin,
     pub name: String,
     pub action: Action,
     /// Text shown in the confirmation dialog and logs.
@@ -190,6 +199,10 @@ impl CommandsConfig {
     /// Checks `name` against the whitelist, validates every parameter against its declared type,
     /// and only then builds the plan. Nothing is interpolated from an unchecked value.
     pub fn validate(&self, name: &str, args: &Args) -> Result<Validated, CommandError> {
+        self.validate_from(name, args, ActionOrigin::User)
+    }
+
+    pub fn validate_from(&self, name: &str, args: &Args, origin: ActionOrigin) -> Result<Validated, CommandError> {
         if self.commands.is_empty() {
             return Err(CommandError::NoCommands);
         }
@@ -212,7 +225,13 @@ impl CommandsConfig {
                 }
                 return Err(CommandError::EmptyParam(pname.to_string()));
             }
-            let kind: ParamKind = kind_for(pname, ty, is_exec);
+            let kind = if name == "rdp" && pname == "host" {
+                ParamKind::Host
+            } else if name == "rdp" && pname == "username" {
+                ParamKind::UserName
+            } else {
+                kind_for(pname, ty, is_exec)
+            };
             let value = validate_value(kind, raw).map_err(|r| CommandError::InvalidParam {
                 command: name.to_string(),
                 param: pname.to_string(),
@@ -220,12 +239,29 @@ impl CommandsConfig {
             })?;
             clean.insert(pname.to_string(), value);
         }
-        let requires_confirm = needs_confirmation(name, def);
+        let mut requires_confirm = needs_confirmation(name, def);
+        if origin == ActionOrigin::Model {
+            if matches!(name, "browser" | "open_browser") {
+                if let Some(url) = clean.get_mut("url") {
+                    let raw_url = args.get("url").or_else(|| args.get("url?")).map(String::as_str).unwrap_or(url);
+                    *url = super::params::model_browser_url(raw_url).map_err(|reason| CommandError::InvalidParam {
+                        command: name.to_string(),
+                        param: "url".into(),
+                        reason: reason.as_str(),
+                    })?;
+                    requires_confirm = true;
+                }
+            }
+            if matches!(name, "rdp" | "curl_head" | "ping" | "tracert" | "nslookup") {
+                requires_confirm = true;
+            }
+        }
         if !is_exec {
             let mut keys: Vec<_> = clean.iter().collect();
             keys.sort();
             let preview = keys.iter().fold(name.to_string(), |acc, (k, v)| format!("{acc} {k}={v}"));
             return Ok(Validated {
+                origin,
                 name: name.to_string(),
                 action: Action::Widget { args: clean },
                 preview,
@@ -234,6 +270,7 @@ impl CommandsConfig {
         }
         let plan = ExecTemplate::parse(name, &def.cmd)?.build(name, &clean)?;
         Ok(Validated {
+            origin,
             name: name.to_string(),
             preview: plan.preview(),
             action: Action::Exec { plan },
@@ -252,6 +289,52 @@ mod tests {
 
     fn cfg(json: &str) -> CommandsConfig {
         CommandsConfig::parse(json).unwrap()
+    }
+
+    #[test]
+    fn rdp_uses_host_and_user_name_rules_for_every_origin() {
+        let config = CommandsConfig::builtin();
+        for origin in [ActionOrigin::User, ActionOrigin::Model] {
+            for host in ["192.0.2.1", "::1", "desktop.example.com"] {
+                for username in ["user", "DOMAIN\\user", "user@example.com"] {
+                    let valid =
+                        config.validate_from("rdp", &a(&[("host", host), ("username", username)]), origin).unwrap();
+                    assert_eq!(valid.requires_confirm, origin == ActionOrigin::Model);
+                }
+            }
+            for host in ["desktop extra", "folder/desktop", "\\\\server\\share"] {
+                assert!(config.validate_from("rdp", &a(&[("host", host)]), origin).is_err());
+            }
+            for username in ["user extra", "folder/user", "C:\\user"] {
+                assert!(config
+                    .validate_from("rdp", &a(&[("host", "desktop"), ("username", username)]), origin)
+                    .is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn model_browser_destinations_are_web_addresses_and_need_confirmation() {
+        let mut config = CommandsConfig::builtin();
+        config.commands.insert("open_browser".into(), config.get("browser").unwrap().clone());
+        for name in ["browser", "open_browser"] {
+            for url in ["example.com", "http://example.com", "https://example.com/a?b=c"] {
+                let args = a(&[("url", url)]);
+                assert!(config.validate_from(name, &args, ActionOrigin::Model).unwrap().requires_confirm);
+                assert!(!config.validate(name, &args).unwrap().requires_confirm);
+            }
+            for url in [
+                "file:///example.txt",
+                "custom:example",
+                "C:\\example.exe",
+                "\\\\server\\share",
+                "https://user@example.com",
+                "https://example.com\n",
+            ] {
+                assert!(config.validate_from(name, &a(&[("url", url)]), ActionOrigin::Model).is_err());
+            }
+            assert!(!config.validate_from(name, &a(&[]), ActionOrigin::Model).unwrap().requires_confirm);
+        }
     }
 
     #[test]

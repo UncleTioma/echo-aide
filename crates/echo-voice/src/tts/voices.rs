@@ -28,9 +28,9 @@ pub struct PiperArchive {
 pub fn piper_archive() -> PiperArchive {
     PiperArchive {
         file: "piper_windows_amd64.zip",
-        bytes: 0,
+        bytes: 22_477_236,
         url: "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip",
-        sha256: "",
+        sha256: "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
     }
 }
 
@@ -40,6 +40,10 @@ pub struct VoiceDownloadSpec {
     pub subdir: &'static str,
     pub onnx_url: String,
     pub json_url: String,
+    pub onnx_bytes: u64,
+    pub onnx_sha256: &'static str,
+    pub json_bytes: u64,
+    pub json_sha256: &'static str,
 }
 
 const VOICE_SUBDIRS: [(&str, &str); 6] = [
@@ -63,8 +67,58 @@ pub fn normalize_voice_id(voice: &str) -> &str {
 pub fn voice_download_info(voice_id: &str) -> Option<VoiceDownloadSpec> {
     let id = normalize_voice_id(voice_id);
     let (id, subdir) = VOICE_SUBDIRS.iter().copied().find(|(v, _)| *v == id)?;
-    let base = format!("https://huggingface.co/rhasspy/piper-voices/resolve/main/{subdir}/{id}");
-    Some(VoiceDownloadSpec { id, subdir, onnx_url: format!("{base}.onnx"), json_url: format!("{base}.onnx.json") })
+    let (onnx_bytes, onnx_sha256, json_bytes, json_sha256) = match id {
+        "en_US-kristin-medium" => (
+            63531379,
+            "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+            4968,
+            "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c",
+        ),
+        "uk_UA-tetiana-high" => (
+            114204024,
+            "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c",
+            4905,
+            "c96a051028976afc74269f73470651384deb6872431f890cad3b6424d09e812b",
+        ),
+        "uk_UA-mykyta-high" => (
+            114204024,
+            "081d253cd246d7d4d698c6dd147b74cad498dafd213527887a3a490519138243",
+            4904,
+            "b5db6b4efb02d4a0e8f128253fd64e82dfa72d1105e9060b0c6fd9610eec6a4f",
+        ),
+        "uk_UA-oleksa-high" => (
+            114204024,
+            "e5524d8d6b3685abd6daa616edae22c782b1eaa1541c0e5922183cf5f2d155b7",
+            4904,
+            "296374263ad11d2c6c187a9e4cedf72a5b7ba3ddfc438da5eb8bf32fda3ede42",
+        ),
+        "uk_UA-ukrainian_tts-medium" => (
+            76735663,
+            "7920419ac5f6fd8b6450520f24b52ed5a319cb53dd018fbcd71c9e079cbac84f",
+            2002,
+            "4e96e72917ca9b94edc77d6ccfee03a73f450ba2fc1ca93c2e562bc014e5aa55",
+        ),
+        "uk_UA-lada-x_low" => (
+            20628813,
+            "f8d015d3fc19ea6bd8ac3ca1fd0c0fbac5054c609599ee73799235fd2cf5c786",
+            4186,
+            "2df74b622e78930e8a62432d1cc8380f79f34f02c8c58ebd68e6ccbc857d80aa",
+        ),
+        _ => return None,
+    };
+    let base = format!(
+        "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/{subdir}/{id}"
+    );
+    Some(VoiceDownloadSpec {
+        id,
+        subdir,
+        onnx_url: format!("{base}.onnx"),
+        json_url: format!("{base}.onnx.json"),
+        onnx_bytes,
+        onnx_sha256,
+        json_bytes,
+        json_sha256,
+    })
 }
 
 #[derive(Debug, Clone, Default)]
@@ -209,6 +263,24 @@ mod tests {
         assert_eq!(paths.find_model("").unwrap(), models.join("zz_custom.onnx"));
         assert_eq!(paths.find_piper().unwrap(), dir.join("voice").join("piper").join("piper.exe"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn downloadable_voices_have_pinned_revisions_sizes_and_checksums() {
+        let archive = piper_archive();
+        assert_eq!(archive.bytes, 22_477_236);
+        assert_eq!(archive.sha256, "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea");
+        for (id, _) in VOICE_SUBDIRS {
+            let spec = voice_download_info(id).unwrap();
+            for url in [&spec.onnx_url, &spec.json_url] {
+                assert!(url.contains("/resolve/8d2c956a41f53fda9e69322732b123196795ab29/"));
+            }
+            assert!(spec.onnx_bytes > 0 && spec.json_bytes > 0);
+            for hash in [spec.onnx_sha256, spec.json_sha256] {
+                assert_eq!(hash.len(), 64);
+                assert!(hash.bytes().all(|b| b.is_ascii_hexdigit()));
+            }
+        }
     }
 
     #[test]
